@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/keep_awake.dart';
 import '../../../core/utils/leave_guard.dart' as leave_guard;
 import '../../../core/utils/responsive.dart';
 import '../providers/student_provider.dart';
@@ -63,6 +64,8 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
     super.initState();
     _api = ref.read(apiClientProvider);
     WidgetsBinding.instance.addObserver(this);
+    // Auto-lock counts as leaving the app, which ends the attempt.
+    KeepAwake.set(true);
     _startAttempt();
   }
 
@@ -75,6 +78,7 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    KeepAwake.set(false);
     _autosaveTimer?.cancel();
     leave_guard.disableLeaveConfirmation();
     _submitOnLeave();
@@ -114,16 +118,22 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
         // answers; /start also finalizes the row server-side next time the
         // student opens the test, so it ends up submitted even if lost.
         final api = ref.read(apiClientProvider);
+        // Refresh the lists only once the submit has landed: refreshing
+        // alongside it raced the submit, so the Tests list reloaded first
+        // and kept showing the finished test with a Start button.
+        final container = _container;
         api
             .submitTest(
               widget.testId,
               Map<String, dynamic>.from(_answers),
               true,
             )
-            .catchError((_) => <String, dynamic>{});
-        ref.invalidate(pendingTestsProvider);
-        ref.invalidate(completedTestsProvider);
-        ref.invalidate(studentGradesProvider);
+            .catchError((_) => <String, dynamic>{})
+            .whenComplete(() {
+          container?.invalidate(pendingTestsProvider);
+          container?.invalidate(completedTestsProvider);
+          container?.invalidate(studentGradesProvider);
+        });
       }
     } else if (state == AppLifecycleState.resumed) {
       if (_pendingResultDialog) {
@@ -414,6 +424,15 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
     // The attempt is over — stop warning about leaving the page.
     leave_guard.disableLeaveConfirmation();
     if (!mounted) return;
+    // Close anything still open over the test, such as the "Before you
+    // begin" notice when the student left before tapping I understand.
+    // Otherwise _leaveTest's pop after this dialog closes that leftover
+    // instead of the test screen, stranding the student on a dead test with
+    // a running timer and no way back.
+    final self = ModalRoute.of(context);
+    if (self != null && !self.isCurrent) {
+      Navigator.of(context).popUntil((route) => route == self);
+    }
     await showDialog(
       context: context,
       useRootNavigator: false,

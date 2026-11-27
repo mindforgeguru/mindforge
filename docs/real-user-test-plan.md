@@ -1039,3 +1039,39 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 - **Not a bug:** one run showed a fresh attempt being finalized. That was caused by my deleting a row mid-flow: the result dialog's `/start` then created a new attempt, and my later Start tap, more than 10 s on, ended it.
 - **Clean-up:** probe attempts deleted, test 485's `expires_at` restored, bulk8_31 unchanged (15 XP, no test-485 XP).
 - `flutter test`: 303 passed.
+
+### 2026-11-27 — online test: auto-lock, the start notice, stale Tests list
+
+- **Bug fixed: the phone auto-locking ended an online test.**
+  - Leaving the app ends a single-attempt test, and iOS/Android treat a screen lock as leaving (the app is `paused`). Nothing kept the screen on, so a student reading a long question for longer than the auto-lock delay (30 s on many phones) had the test submitted.
+  - Reproduced on the iPhone SE simulator as bulk8_31 on a probe copy of test 485 (test 497): Start → answer → Lock → `/submit` 201 six seconds after `/start`, `auto_submitted = t`.
+  - Fix: new `KeepAwake` channel (`lib/core/utils/keep_awake.dart`, `com.mindforge.mindforge/keep_awake`). iOS turns `isIdleTimerDisabled` on (AppDelegate.swift); Android sets `FLAG_KEEP_SCREEN_ON` (MainActivity.kt). The test screen turns it on in `initState` and off in `dispose`.
+  - Verified on iOS: the debug log shows `KeepAwake: true` when the test opens and `KeepAwake: false` when it closes. The simulator never auto-locks, so the idle timer itself can't be watched there. Android compiled but was not run on a device.
+  - A deliberate press of the lock button still ends the test, as the "Before you begin" notice says.
+- **Bug fixed: leaving before tapping "I understand" stranded the student on a dead test.**
+  - With the "Before you begin" notice still open, Home → back → "Test Ended" → Done. Done's pop closed the leftover notice instead of the test screen. The student was left on a submitted test with a running timer, with no back button and the back swipe blocked. Only force-quitting the app got them out.
+  - Fix (`_showResultDialog`): before showing the result, pop anything above the test screen's own route. Re-test: the notice closes under the result, and Done returns to the Tests list.
+- **Bug fixed: after leaving a test, the Tests list still offered "Start Test" for it.**
+  - The paused handler refreshed the lists at the same moment it fired the submit. The log showed `GET /tests/pending` 4 ms before `POST /submit` landed, so the list reloaded stale.
+  - Fix: refresh in the submit's `whenComplete`. Re-test: `/submit` then `/tests/pending`, and the list is empty after Done.
+- **Bug fixed: an empty Tests tab couldn't be pulled to refresh.**
+  - The empty state ("No pending online tests.", likewise for Offline and Completed) sat outside the `RefreshIndicator`. A student who opened Tests before the teacher published was stuck until the app restarted. The log showed no request on the pull.
+  - Fix: `_EmptyState` is now a scrollable `RefreshIndicator`. Re-test: unpublish → empty tab → republish → pull → the test appears.
+  - The same pattern is in the teacher homework, faculty and admin teachers screens. Not changed: those lists only change through the user's own actions, or rarely.
+- **Clean-up / own debris:**
+  - Test 497, its attempts and grades deleted.
+  - Last round's probe runs had left five extra 0-mark grade rows for bulk8_31 on test 485. Submissions were deleted but grades were not. No app path deletes a submission, so this was QA debris only. The five rows were deleted; the one from the expiry sweep stays.
+  - Test 485 expired at 08:37 UTC and the sweep scored non-takers 0, as designed.
+  - bulk8_31 still has 15 XP.
+- `flutter test`: 303 passed.
+- **Bug fixed: a teacher could empty a published test** (J-05 by another route).
+  - The publish toggle refuses a test with no questions, but `PUT /teacher/tests/{id}/questions` accepted `[]` on a test that was already published and not yet started.
+  - Probe (test 498, a copy of 485, as iyer_maths) → 200: published, 0 questions, 0 marks, 0-minute limit. bulk8_32 saw it under pending and `/start` opened an empty paper.
+  - Fix: one rule, `app/core/test_publishing.empty_paper_error()`, now used by both the publish toggle and the question editor.
+  - Re-probe:
+    - `[]` while published → 400 "A published test needs at least one question. Unpublish it first…";
+    - editing down to 3 questions → 200;
+    - unpublish → empty → 200;
+    - republish while empty → 400.
+  - The teacher's editor already shows the server's message in its "Save failed" snackbar.
+  - `tests/test_test_publishing.py` (4 tests). Backend: 716 passed. Test 498 deleted.

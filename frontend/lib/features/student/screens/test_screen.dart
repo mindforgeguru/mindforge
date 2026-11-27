@@ -144,7 +144,8 @@ class _OnlineTestsTab extends ConsumerWidget {
       error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(pendingTestsProvider)),
       data: (tests) {
         if (tests.isEmpty) {
-          return const _EmptyState(
+          return _EmptyState(
+            onRefresh: () => ref.refresh(pendingTestsProvider.future),
             icon: Icons.check_circle_outline,
             message: 'No pending online tests.',
             sub: 'Check back later.',
@@ -271,7 +272,8 @@ class _OfflineTestsTab extends ConsumerWidget {
       error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(offlineTestsProvider)),
       data: (tests) {
         if (tests.isEmpty) {
-          return const _EmptyState(
+          return _EmptyState(
+            onRefresh: () => ref.refresh(offlineTestsProvider.future),
             icon: Icons.print_outlined,
             message: 'No offline tests yet.',
             sub: 'Offline tests assigned by your teacher will appear here.',
@@ -392,7 +394,8 @@ class _CompletedTestsTab extends ConsumerWidget {
       error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(completedTestsProvider)),
       data: (tests) {
         if (tests.isEmpty) {
-          return const _EmptyState(
+          return _EmptyState(
+            onRefresh: () => ref.refresh(completedTestsProvider.future),
             icon: Icons.assignment_turned_in_outlined,
             message: 'No completed tests yet.',
             sub: 'Tests you submit will appear here.',
@@ -467,10 +470,33 @@ class _EmptyState extends StatelessWidget {
   final IconData icon;
   final String message;
   final String sub;
-  const _EmptyState({required this.icon, required this.message, required this.sub});
+  // Pulling down must work on an empty tab too: a student who opened Tests
+  // before the teacher published would otherwise be stuck on "No pending
+  // online tests" until the app restarted.
+  final Future<Object?> Function() onRefresh;
+  const _EmptyState({
+    required this.icon,
+    required this.message,
+    required this.sub,
+    required this.onRefresh,
+  });
 
   @override
   Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: LayoutBuilder(
+        builder: (context, constraints) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            SizedBox(height: constraints.maxHeight, child: _body()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

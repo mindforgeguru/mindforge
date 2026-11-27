@@ -20,6 +20,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val channel = "com.mindforge.mindforge/screen_security"
+    private val keepAwakeChannel = "com.mindforge.mindforge/keep_awake"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -37,6 +38,27 @@ class MainActivity : FlutterActivity() {
                                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                             } else {
                                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            }
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Keeps the screen on during an online test: the screen timeout
+        // backgrounds the app, and leaving ends a single-attempt test. See
+        // KeepAwake in lib/core/utils/keep_awake.dart.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, keepAwakeChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setKeepAwake" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                             }
                         }
                         result.success(null)
