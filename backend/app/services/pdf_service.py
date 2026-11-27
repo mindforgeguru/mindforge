@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from xml.sax.saxutils import escape as _xml_escape
 
+from app.core.pdf_options import options_map as _options_map
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -503,7 +504,7 @@ async def generate_offline_test_pdf(
             story.append(Paragraph(q_text, styles["question"]))
 
             if q_type == "mcq" and q.get("options"):
-                opts = q["options"]
+                opts = _options_map(q["options"])
                 for key in ("A", "B", "C", "D"):
                     if key in opts:
                         story.append(Paragraph(f"({key}) {_safe(opts[key])}", styles["option"]))
@@ -667,7 +668,7 @@ async def generate_answer_key_pdf(
 
             # Show options for MCQ
             if q_type == "mcq" and q.get("options"):
-                opts = q["options"]
+                opts = _options_map(q["options"])
                 for key in ("A", "B", "C", "D"):
                     if key in opts:
                         story.append(Paragraph(f"({key}) {_safe(opts[key])}", styles["option"]))

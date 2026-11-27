@@ -1230,3 +1230,11 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 - **Unsaved-changes guard on the admin timetable form:** periods, weekends and timings are edited locally until "Save Configuration". The form now uses `UnsavedChangesGuard`, and the admin bottom nav asks too.
   - Verified on the SE: weekends switched off → Back → "Discard changes?" → Discard. The server config is unchanged (weekends on, 6 periods).
 - `flutter test`: 303 passed.
+
+### 2026-11-27 — oddly shaped test questions
+
+- **Clean:** a test whose questions had list options, no question text, a numeric question, a list answer, a string of options, or null fields went through the whole online flow without a 500: teacher edit, publish, pending list, start, save, submit (scored 2.0), review, and the teacher's submissions and test list. Grading reads questions defensively.
+- **Bug fixed: offline-test PDFs crashed on MCQ options that weren't a dict.** `pdf_service` did `opts["A"]` after `"A" in opts`, which is true for `"ABCD"` and false-but-harmless for lists, and indexing then raised `TypeError`. `/download-pdf` and `/download-answer-key` both returned 500. AI output or old data can carry list options; the app's editor writes dicts.
+  - Fix: `core/pdf_options.options_map()` letters a list (A, B, C…) and ignores anything else. It lives outside `pdf_service` because other test modules stub reportlab.
+  - Re-probe: both PDFs 200, about 45 KB each.
+  - Test 502 deleted. `tests/test_pdf_options.py` (3 tests). Backend: 738 passed.
