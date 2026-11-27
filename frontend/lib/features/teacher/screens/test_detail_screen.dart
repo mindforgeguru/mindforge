@@ -1129,9 +1129,16 @@ class _OnlineGradesTab extends ConsumerWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
+                    // Missed = zeroed by the expiry sweep without ever
+                    // opening the test; counted apart from those who took it.
                     _StatItem(
-                        label: 'Submitted',
-                        value: '${submissions.length}'),
+                        label: 'Took it',
+                        value:
+                            '${submissions.where((s) => s['missed'] != true).length}'),
+                    _StatItem(
+                        label: 'Missed',
+                        value:
+                            '${submissions.where((s) => s['missed'] == true).length}'),
                     _StatItem(
                         label: 'Avg Score',
                         value: _avgScore(submissions, test.totalMarks)),
@@ -1224,9 +1231,11 @@ class _SubmissionTile extends StatelessWidget {
         ),
         title: Text(submission['student_name'] as String? ?? 'Unknown',
             style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(submission['auto_submitted'] == true
-            ? 'Auto-submitted'
-            : 'Submitted'),
+        subtitle: Text(submission['missed'] == true
+            ? "Missed — didn't take it"
+            : submission['auto_submitted'] == true
+                ? 'Auto-submitted'
+                : 'Submitted'),
         trailing: score != null
             ? Text(
                 '${score.toStringAsFixed(1)} / ${totalMarks.toInt()}',

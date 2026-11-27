@@ -1160,3 +1160,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Fix: `_switchTo()` asks through the same "Discard changes?" prompt first.
   - Found while fixing: on "Keep editing" the dropdown kept showing the new choice (P2) while the screen stayed on P1, so a Submit would have saved P1 under a P2 label. A cancelled switch now bumps `_selectorEpoch`, part of each dropdown's key, so it rebuilds on the real value.
   - Verified on the SE: anya8 absent on P1 → choose P2 → prompt → Keep editing → back on P1 with anya8 still absent; again → Discard → P2 loads with everyone present. Nothing was submitted.
+
+### 2026-11-27 — teacher test results: "missed" vs "auto-submitted"
+
+- **Bug fixed: the teacher's results counted students who never opened a test as "Submitted / Auto-submitted".** Test 485 showed "64 Submitted", with 63 rows "Auto-submitted, 0.0 / 10". Those 63 were zeroed by the expiry sweep, but the label is the same one used for a student who left mid-test, so a teacher would think 63 students walked out.
+  - Fix:
+    - `attempt_policy.is_missed()`: a sweep row has `started_at == attempt_expires_at` (both the deadline), which a real attempt never has.
+    - `/teacher/tests/{id}/submissions` returns `missed`.
+    - The Grades tab header shows "Took it / Missed / Avg Score / Max Marks", and rows say "Missed — didn't take it".
+  - Verified on the SE as das_sci: "1 Took it · 63 Missed"; aarav8 "Submitted 1.0 / 10"; the others "Missed — didn't take it". The four stats fit on 375 pt.
+  - `tests/test_missed_attempt.py` (4 tests). Backend: 726 passed. `flutter test`: 303 passed.

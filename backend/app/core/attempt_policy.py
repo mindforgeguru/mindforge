@@ -50,3 +50,19 @@ def is_duplicate_start(*, seconds_since_start: float, has_saved_answers: bool) -
     student nothing.
     """
     return (not has_saved_answers) and 0 <= seconds_since_start < START_DEDUP_SECONDS
+
+
+def is_missed(*, auto_submitted: bool, started_at, attempt_expires_at) -> bool:
+    """A 0 the expiry sweep created for a student who never opened the test.
+
+    The sweep writes those rows with `started_at == attempt_expires_at` (both
+    the test's deadline); a real attempt always starts before it expires. The
+    teacher's list labelled them "Auto-submitted", the same as a student who
+    left mid-test, so 63 who never opened it looked like 63 who walked out.
+    """
+    return (
+        bool(auto_submitted)
+        and started_at is not None
+        and attempt_expires_at is not None
+        and started_at == attempt_expires_at
+    )

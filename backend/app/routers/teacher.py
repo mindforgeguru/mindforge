@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, delete, func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.core.attempt_policy import is_missed
 from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
 from app.core.test_publishing import empty_paper_error
 from app.core.push_recipients import can_receive_push
@@ -1589,6 +1590,11 @@ async def get_test_submissions(
             "total_marks": None,  # filled from test
             "submitted_at": s.submitted_at.isoformat(),
             "auto_submitted": s.auto_submitted,
+            "missed": is_missed(
+                auto_submitted=s.auto_submitted,
+                started_at=s.started_at,
+                attempt_expires_at=s.attempt_expires_at,
+            ),
         }
         for s, u in rows.all()
     ]
