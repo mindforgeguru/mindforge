@@ -412,6 +412,8 @@ class _TeacherAttendanceScreenState
   (int, String, int)? _loadedKey;
 
   bool _submitting = false;
+  // Bumped when a selector change is cancelled, to reset the dropdowns.
+  int _selectorEpoch = 0;
 
   String get _dateStr => DateFormat('yyyy-MM-dd').format(_selectedDate);
 
@@ -457,6 +459,23 @@ class _TeacherAttendanceScreenState
     _savedAttendance
       ..clear()
       ..addAll(newMap);
+  }
+
+  /// Another grade, date or period loads a fresh roster, which used to drop
+  /// unsaved toggles silently. Ask first; on "Keep editing" the selector
+  /// snaps back (its key follows the current value).
+  Future<void> _switchTo(VoidCallback apply) async {
+    if (hasUnsavedChanges && !await confirmDiscard()) {
+      // The dropdown already shows the new choice; rebuild it on the old one,
+      // or the screen would say P2 while a Submit saves P1.
+      if (mounted) setState(() => _selectorEpoch++);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      apply();
+      _loadedKey = null;
+    });
   }
 
   void _resetAll() {
@@ -587,18 +606,10 @@ class _TeacherAttendanceScreenState
             selectedDate: _selectedDate,
             selectedPeriod: _selectedPeriod,
             periodsPerDay: periodsPerDay,
-            onGradeChanged: (g) => setState(() {
-              _selectedGrade = g;
-              _loadedKey = null;
-            }),
-            onDateChanged: (d) => setState(() {
-              _selectedDate = d;
-              _loadedKey = null;
-            }),
-            onPeriodChanged: (p) => setState(() {
-              _selectedPeriod = p;
-              _loadedKey = null;
-            }),
+            epoch: _selectorEpoch,
+            onGradeChanged: (g) => _switchTo(() => _selectedGrade = g),
+            onDateChanged: (d) => _switchTo(() => _selectedDate = d),
+            onPeriodChanged: (p) => _switchTo(() => _selectedPeriod = p),
           ),
 
           // ── Content ─────────────────────────────────────────────────
@@ -712,6 +723,7 @@ class _FilterBar extends ConsumerWidget {
   final DateTime selectedDate;
   final int selectedPeriod;
   final int periodsPerDay;
+  final int epoch;
   final void Function(int) onGradeChanged;
   final void Function(DateTime) onDateChanged;
   final void Function(int) onPeriodChanged;
@@ -721,6 +733,7 @@ class _FilterBar extends ConsumerWidget {
     required this.selectedDate,
     required this.selectedPeriod,
     required this.periodsPerDay,
+    required this.epoch,
     required this.onGradeChanged,
     required this.onDateChanged,
     required this.onPeriodChanged,
@@ -776,6 +789,7 @@ class _FilterBar extends ConsumerWidget {
             SizedBox(
               width: gradeW,
               child: DropdownButtonFormField<int>(
+                key: ValueKey('grade-$selectedGrade-$epoch'),
                 initialValue: selectedGrade,
                 isExpanded: true,
                 decoration: dropDecoration.copyWith(labelText: 'Grade'),
@@ -827,6 +841,7 @@ class _FilterBar extends ConsumerWidget {
             SizedBox(
               width: periodW,
               child: DropdownButtonFormField<int>(
+                key: ValueKey('period-$selectedPeriod-$epoch'),
                 initialValue: selectedPeriod,
                 isExpanded: true,
                 decoration: dropDecoration.copyWith(labelText: 'Period'),

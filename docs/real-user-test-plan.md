@@ -1153,3 +1153,10 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Generated question content had "Any integer3" as an option.
   - Changing grade, date or period on the attendance screen still resets unsaved toggles (within the screen, not covered by the guard).
 - `flutter test`: 303 passed. Backend: 722 passed.
+
+### 2026-11-27 — attendance: switching grade, date or period with unsaved marks
+
+- **Bug fixed: changing grade, date or period on the attendance screen dropped unsaved toggles without asking.** Each change reloads the roster.
+  - Fix: `_switchTo()` asks through the same "Discard changes?" prompt first.
+  - Found while fixing: on "Keep editing" the dropdown kept showing the new choice (P2) while the screen stayed on P1, so a Submit would have saved P1 under a P2 label. A cancelled switch now bumps `_selectorEpoch`, part of each dropdown's key, so it rebuilds on the real value.
+  - Verified on the SE: anya8 absent on P1 → choose P2 → prompt → Keep editing → back on P1 with anya8 still absent; again → Discard → P2 loads with everyone present. Nothing was submitted.
