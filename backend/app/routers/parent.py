@@ -289,14 +289,15 @@ async def get_child_tests(
 
     profile = await _get_child_profile(current_parent, db, child_id)
     await _sweep_missed_tests_for_grade(profile.grade, profile.school_id, db)
-    result = await db.execute(
+    result = await db.execute(hide_untaken(
         select(Test)
         .where(Test.grade == profile.grade,
                Test.school_id == profile.school_id,
         since(Test.created_at, await year_started_at(db, profile.school_id)),
-               Test.is_published == True)
-        .order_by(Test.created_at.desc())
-    )
+               Test.is_published == True),
+        # Not optional-subject tests the child doesn't take.
+        Test.subject, profile.additional_subjects,
+    ).order_by(Test.created_at.desc()))
     # Never the answer key: it went to the parent for every published test,
     # including ones the child had not yet taken.
     return _tests_without_answers(result.scalars().all())

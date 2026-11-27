@@ -1116,3 +1116,17 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Test probe 500: the submission scored 4/10 because options are shuffled per student, so no XP was earned and the test-delete path couldn't be shown end to end. It uses the same helper with `test:{id}`.
   - Existing data: the local stack already has 3 orphaned awards (190 XP, 2 students) from earlier QA deletions. They were left as they are. The same query (XP rows whose `test:` or `homework:` reference no longer exists) would size this on production.
   - `tests/test_xp_revoke_reference.py` (2 tests). Backend: 722 passed.
+
+### 2026-11-27 — attendance board, two-child parent, marks and dates
+
+- **Clean:**
+  - Attendance leaderboard: only present/absent statuses exist, results are scoped to this year and to live accounts. Ties get different ranks for equal percentages, which is cosmetic.
+  - Parent with two children (aarav8_parent → aarav8 and anya8):
+    - every parent provider watches `selectedChildIdProvider`, which is cleared on logout;
+    - the API returns each child's own data (75 % vs 0 % attendance);
+    - another family's child gives 404.
+  - Marks above the maximum are refused when a mark is created, and no endpoint updates a mark.
+- **Noted, not changed:** `HomeworkCreate` accepts a past `due_date` via the API, which would make every completion "late" XP. The app's date picker starts at today, so only a hand-crafted call can do it.
+- **Bug fixed: the parent's view of the child's tests (`/parent/child/tests`) listed optional-subject tests the child doesn't take.** It was the one list missed in the optional-subject rounds. It now uses `hide_untaken`.
+  - Probe with an Economics test: aarav8 not opted in → hidden; temporarily opted in → shown. Reset and the test deleted.
+  - Backend: 722 passed.
