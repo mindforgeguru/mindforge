@@ -55,7 +55,7 @@ from app.core.cache import (
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_today
 from app.core.mpin_guard import mpin_matches
-from app.core.attempt_policy import is_duplicate_start, resolve_attempt_action
+from app.core.attempt_policy import is_duplicate_start, resolve_attempt_action, is_missed
 
 
 # How late a submit may arrive after the attempt's deadline and still have
@@ -1400,6 +1400,13 @@ async def get_test_review(
         "questions": questions,
         "student_answers": submission.answers or {},
         "answers_available_at": test.expires_at.isoformat() if still_open else None,
+        # Zeroed by the expiry sweep without ever opening it — the review says
+        # so instead of "Keep practising!" on a test they never saw.
+        "missed": is_missed(
+            auto_submitted=submission.auto_submitted,
+            started_at=submission.started_at,
+            attempt_expires_at=submission.attempt_expires_at,
+        ),
     }
 
 

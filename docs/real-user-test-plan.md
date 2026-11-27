@@ -1170,3 +1170,8 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
     - The Grades tab header shows "Took it / Missed / Avg Score / Max Marks", and rows say "Missed — didn't take it".
   - Verified on the SE as das_sci: "1 Took it · 63 Missed"; aarav8 "Submitted 1.0 / 10"; the others "Missed — didn't take it". The four stats fit on 375 pt.
   - `tests/test_missed_attempt.py` (4 tests). Backend: 726 passed. `flutter test`: 303 passed.
+- **Same fix for students:** the review of a missed test said "0% — Keep practising!" on a test the student never saw.
+  - `/student/tests/{id}/review` now returns `missed`, and the card says "You didn't take this test before it closed."
+  - The score column is `Expanded`, so the longer line wraps on 375 pt.
+  - Verified on the SE as bulk8_31 on test 485.
+  - Not changed: the parent's grade list still shows a missed test as a plain 0, because grades carry no such flag.

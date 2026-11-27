@@ -53,6 +53,8 @@ class TestReviewScreen extends ConsumerWidget {
           final availableAt = data['answers_available_at'] as String?;
           final answersHidden = availableAt != null;
           final score = (data['score'] as num).toDouble();
+          // Zeroed after the deadline without ever being opened.
+          final missed = data['missed'] == true;
           final total = (data['total_marks'] as num).toDouble();
           final pct = total > 0 ? score / total * 100 : 0.0;
           final pctColor = pct >= 75
@@ -89,7 +91,7 @@ class TestReviewScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      Column(
+                      Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -99,15 +101,17 @@ class TestReviewScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            pct >= 75
-                                ? 'Excellent!'
-                                : pct >= 50
-                                    ? 'Good effort!'
-                                    : 'Keep practising!',
+                            missed
+                                ? "You didn't take this test before it closed."
+                                : pct >= 75
+                                    ? 'Excellent!'
+                                    : pct >= 50
+                                        ? 'Good effort!'
+                                        : 'Keep practising!',
                             style: TextStyle(color: pctColor),
                           ),
                         ],
-                      ),
+                      )),
                     ],
                   ),
                 );
