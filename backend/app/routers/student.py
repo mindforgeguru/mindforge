@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import case, func, select, update
+from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
@@ -370,18 +370,36 @@ async def _attach_class_stats(db, grades, school_id):
     test_ids = {g.test_id for g in grades if g.test_id is not None}
     if not test_ids:
         return responses
-    rows = await db.execute(
-        select(Grade.test_id, Grade.marks_obtained, Grade.max_marks).where(
+    rows = (await db.execute(
+        select(
+            Grade.test_id, Grade.student_id, Grade.marks_obtained, Grade.max_marks,
+            TestSubmission.auto_submitted, TestSubmission.started_at,
+            TestSubmission.attempt_expires_at,
+        )
+        .outerjoin(TestSubmission, and_(
+            TestSubmission.test_id == Grade.test_id,
+            TestSubmission.student_id == Grade.student_id,
+        ))
+        .where(
             Grade.test_id.in_(test_ids),
             Grade.school_id == school_id,
         )
-    )
+    )).all()
+    # Students who never opened the test (zeroed by the expiry sweep) are left
+    # out of the class high/low: counting them made "class low" 0% on every
+    # online test anyone skipped, even for a student who scored 9/10.
+    missed = {
+        (tid, sid) for tid, sid, _mo, _mm, auto, started, expires in rows
+        if is_missed(auto_submitted=auto, started_at=started, attempt_expires_at=expires)
+    }
     extremes = class_extremes(
-        (tid, _pct(mo, mm)) for tid, mo, mm in rows.all()
+        (tid, _pct(mo, mm)) for tid, sid, mo, mm, *_ in rows
+        if (tid, sid) not in missed
     )
     for resp, g in zip(responses, grades):
         if g.test_id in extremes:
             resp.class_high, resp.class_low = extremes[g.test_id]
+        resp.missed = (g.test_id, g.student_id) in missed
     return responses
 
 

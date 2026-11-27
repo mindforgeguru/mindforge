@@ -1175,3 +1175,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - The score column is `Expanded`, so the longer line wraps on 375 pt.
   - Verified on the SE as bulk8_31 on test 485.
   - Not changed: the parent's grade list still shows a missed test as a plain 0, because grades carry no such flag.
+
+### 2026-11-27 — grades: class high/low and missed tests
+
+- **Bug fixed: "Class Low" was 0% on every online test anyone had skipped.** `_attach_class_stats` took high/low over every grade for the test, including the 0s the expiry sweep writes for students who never opened it. aarav8 saw "Class Low 0.0%" on tests 485 and 484, where they were the only taker (1/10, 2/10).
+  - Fix: the stats join each grade to its submission and leave out missed rows (`is_missed`). Real takers who started and scored 0 still count; test 482's 0% low comes from two such auto-submitted attempts.
+  - After: 485 high/low 10%/10%, 484 20%/20%.
+- **Missed tests now say so on the student and parent grade lists.** `GradeResponse.missed` is returned by both `/student/grades` and `/parent/child/grades`, and the card shows "Missed" instead of "0.0%".
+  - Verified on the SE as bulk8_31: both J-07 cards show "0.0/10.0 Missed" with Class High/Low 10%/10% and 20%/20%.
+  - Averages and analysis still count a missed test as 0, which is the school's rule.
+- Backend: 726 passed. `flutter test`: 303 passed.

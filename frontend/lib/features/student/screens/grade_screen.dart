@@ -1133,7 +1133,9 @@ class _GradeCard extends StatelessWidget {
                           fontSize: R.fs(context, 15, min: 13, max: 17)),
                     ),
                     Text(
-                      '${grade.percentage.toStringAsFixed(1)}%',
+                      grade.missed
+                        ? 'Missed'
+                        : '${grade.percentage.toStringAsFixed(1)}%',
                       style: TextStyle(
                           color: _pctColor,
                           fontWeight: FontWeight.bold),

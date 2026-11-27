@@ -51,6 +51,8 @@ class GradeResponse(BaseModel):
     # student's own score as if it were the class's (#19).
     class_high: Optional[float] = None
     class_low: Optional[float] = None
+    # An online test the student never opened, zeroed after its deadline.
+    missed: bool = False
 
     model_config = {"from_attributes": True}
 

@@ -15,6 +15,9 @@ class GradeModel {
   // Class High/Low row rather than inventing it from the student's own scores.
   final double? classHigh;
   final double? classLow;
+  // An online test the student never opened, zeroed after its deadline. The
+  // cards say "Missed" instead of a 0.0% that reads like a bad score.
+  final bool missed;
 
   const GradeModel({
     required this.id,
@@ -30,6 +33,7 @@ class GradeModel {
     required this.createdAt,
     this.classHigh,
     this.classLow,
+    this.missed = false,
   });
 
   factory GradeModel.fromJson(Map<String, dynamic> json) => GradeModel(
@@ -46,5 +50,6 @@ class GradeModel {
         createdAt: DateTime.parse(json['created_at'] as String),
         classHigh: (json['class_high'] as num?)?.toDouble(),
         classLow: (json['class_low'] as num?)?.toDouble(),
+        missed: json['missed'] == true,
       );
 }
