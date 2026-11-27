@@ -1009,3 +1009,15 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Student registration checks an existing parent's MPIN, so it could be used to guess that MPIN.
   - It goes through `mpin_matches`, which counts wrong tries toward the parent's lockout. The answer is the same generic 401 whether the parent exists or is locked. Clean.
 - `flutter test`: 303 passed.
+
+### 2026-11-27 — Pay tab; double "Start test"
+
+- **Pay tab (student and parent)** is read-only. There is no endpoint where a student or parent writes payment data, so nothing to abuse.
+- **Bug fixed: a double "Start test" ended the student's only attempt at zero.**
+  - The policy is deliberate: any exit ends the attempt, and a repeat `/start` on an in-progress attempt auto-submits its saved answers.
+  - But a repeat arriving at almost the same moment took that path too. That happens on a double tap, or when the app's connection-error retry re-sends Start after a dropped response.
+  - Probe: test 485's window was temporarily extended. Ten concurrent starts by bulk8_31 → one attempt, **finalized and auto-submitted, score 0.00, no answers, 62 ms after it began**. Two requests got 409; no 500s, since the unique index on (test, student) holds.
+  - Fix: `attempt_policy.is_duplicate_start()`. A repeat start within 10 s of the first, with nothing saved yet, returns the live attempt unchanged. Later re-entries, or any after an answer is saved, still end the attempt as before.
+  - Re-probe: ten concurrent starts → all 200, attempt in progress. Starting again 11 s later → finalized and auto-submitted, as the policy intends.
+  - `tests/test_duplicate_start.py` (5 tests). Backend: 712 passed.
+  - Clean-up: probe attempts deleted, test 485's `expires_at` restored to its original value, bulk8_31 unchanged (15 XP, no XP for test 485).

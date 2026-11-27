@@ -31,3 +31,22 @@ def resolve_attempt_action(
     if has_submission:
         return "result" if is_finalized else "grade"
     return "expired" if window_expired else "create"
+
+
+# A repeat /start this soon after the first, before any answer is saved, is
+# the same tap arriving twice (a double tap, or the client's retry after a
+# dropped response), not a student who left the test and came back.
+START_DEDUP_SECONDS = 10
+
+
+def is_duplicate_start(*, seconds_since_start: float, has_saved_answers: bool) -> bool:
+    """True when a repeat /start should return the in-progress attempt as is.
+
+    Without this, the second of two near-simultaneous starts took the
+    "left and came back" path and auto-submitted the attempt with no answers:
+    probe on 2026-11-27 finalized a student's only attempt at 0.00, 62 ms
+    after it began. Leaving the test still ends it — this only covers a
+    repeat inside the first few seconds with nothing saved, which gains a
+    student nothing.
+    """
+    return (not has_saved_answers) and 0 <= seconds_since_start < START_DEDUP_SECONDS

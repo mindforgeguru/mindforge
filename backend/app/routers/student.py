@@ -54,7 +54,7 @@ from app.core.cache import (
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_today
 from app.core.mpin_guard import mpin_matches
-from app.core.attempt_policy import resolve_attempt_action
+from app.core.attempt_policy import is_duplicate_start, resolve_attempt_action
 
 
 # How late a submit may arrive after the attempt's deadline and still have
@@ -1120,6 +1120,15 @@ async def start_test_attempt(
     # means the student left the test screen and came back — auto-submit
     # whatever answers were saved (graded normally, not zeroed).
     if not submission.is_finalized:
+        started = submission.started_at
+        if started is not None and started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        if started is not None and is_duplicate_start(
+            seconds_since_start=(now - started).total_seconds(),
+            has_saved_answers=bool(submission.answers),
+        ):
+            # The same Start arriving twice — hand back the live attempt.
+            return _attempt_response(submission, test, now=now)
         await _finalize_submission(
             submission,
             test,
