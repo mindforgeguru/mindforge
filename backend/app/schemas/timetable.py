@@ -5,21 +5,45 @@ Pydantic schemas for Timetable.
 from datetime import date, time
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.bounds import Period, SchoolGrade, Text
 
 
+_HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
 class PeriodTime(BaseModel):
-    period: int
-    start: str   # "HH:MM"
-    end: str     # "HH:MM"
+    period: int = Field(ge=1, le=12)
+    start: str = Field(pattern=_HHMM)   # "HH:MM"
+    end: str = Field(pattern=_HHMM)     # "HH:MM"
 
 
 class TimetableConfigCreate(BaseModel):
     periods_per_day: int = Field(ge=1, le=12)
     enable_weekends: bool = False
-    period_times: Optional[list[Any]] = None
+    # Was list[Any]: one malformed entry ("junk", or a period with no "end")
+    # was stored as-is, and every student and parent timetable and dashboard in
+    # the school then 500'd reading pt["period"] / pt["end"].
+    period_times: Optional[list[PeriodTime]] = None
+
+    @model_validator(mode="after")
+    def _periods_make_sense(self) -> "TimetableConfigCreate":
+        times = self.period_times or []
+        seen: set[int] = set()
+        for pt in times:
+            if pt.period > self.periods_per_day:
+                raise ValueError(f"Period {pt.period} is beyond the {self.periods_per_day} periods a day.")
+            if pt.period in seen:
+                raise ValueError(f"Period {pt.period} is listed twice.")
+            seen.add(pt.period)
+            if pt.end <= pt.start:
+                raise ValueError(f"Period {pt.period}: end time must be after start time.")
+        ordered = sorted(times, key=lambda p: p.period)
+        for a, b in zip(ordered, ordered[1:]):
+            if b.start < a.end:
+                raise ValueError(f"Period {b.period} starts before period {a.period} ends.")
+        return self
 
 
 class TimetableConfigResponse(BaseModel):

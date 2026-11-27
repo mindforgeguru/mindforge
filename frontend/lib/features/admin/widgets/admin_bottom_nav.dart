@@ -1,3 +1,4 @@
+import '../../../core/utils/unsaved_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -67,7 +68,10 @@ class _NavItem extends StatelessWidget {
     final active = _isActivePath(currentPath);
     final color = active ? AppColors.accent : AppColors.primary;
     return GestureDetector(
-      onTap: () { HapticFeedback.lightImpact(); onTap(); },
+      onTap: () async {
+        HapticFeedback.lightImpact();
+        if (await mayLeave()) onTap();
+      },
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: EdgeInsets.symmetric(

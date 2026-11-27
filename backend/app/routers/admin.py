@@ -1487,6 +1487,13 @@ async def get_timetable_config(
     return result.scalars().first()
 
 
+def _period_times_json(payload: TimetableConfigCreate):
+    """Validated period times as plain dicts for the JSON column."""
+    if payload.period_times is None:
+        return None
+    return [pt.model_dump() for pt in payload.period_times]
+
+
 @router.put("/timetable/config", response_model=TimetableConfigResponse)
 async def update_timetable_config(
     payload: TimetableConfigCreate,
@@ -1503,13 +1510,13 @@ async def update_timetable_config(
     if config:
         config.periods_per_day = payload.periods_per_day
         config.enable_weekends = payload.enable_weekends
-        config.period_times = payload.period_times
+        config.period_times = _period_times_json(payload)
         config.created_by_admin_id = current_admin.id
     else:
         config = TimetableConfig(
             periods_per_day=payload.periods_per_day,
             enable_weekends=payload.enable_weekends,
-            period_times=payload.period_times,
+            period_times=_period_times_json(payload),
             created_by_admin_id=current_admin.id,
             school_id=current_admin.school_id,
         )

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/unsaved_guard.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/providers/school_logo_provider.dart';
@@ -33,13 +34,27 @@ class AdminTimetableScreen extends ConsumerStatefulWidget {
       _AdminTimetableScreenState();
 }
 
-class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen> {
+class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
+    with UnsavedChangesGuard {
   int _periodsPerDay = 6;
   bool _enableWeekends = false;
   // List of {start: TimeOfDay, end: TimeOfDay} for each period
   List<_PeriodTime> _periodTimes = [];
   bool _initialized = false;
   bool _saving = false;
+  // The form as loaded or last saved, to warn before edits are dropped.
+  String? _savedSnapshot;
+
+  String get _snapshot => '$_periodsPerDay|$_enableWeekends|'
+      '${_periodTimes.map((p) => '${_formatTime(p.start)}-${_formatTime(p.end)}').join(',')}';
+
+  @override
+  bool get hasUnsavedChanges =>
+      _savedSnapshot != null && _snapshot != _savedSnapshot;
+
+  @override
+  String get unsavedMessage =>
+      "The timetable settings you changed haven't been saved yet.";
 
   void _initFromConfig(dynamic config) {
     if (_initialized) return;
@@ -57,6 +72,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen> {
     }
     _syncPeriodTimes();
     _initialized = true;
+    _savedSnapshot = _snapshot;
   }
 
   void _syncPeriodTimes() {
@@ -154,6 +170,18 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen> {
         ));
         return;
       }
+      // Periods may not overlap (the server refuses it too).
+      if (i > 0) {
+        final prev = _periodTimes[i - 1];
+        final prevEnd = prev.end.hour * 60 + prev.end.minute;
+        if (startMins < prevEnd) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Period ${i + 1} starts before period $i ends.'),
+            backgroundColor: AppColors.error,
+          ));
+          return;
+        }
+      }
     }
 
     setState(() => _saving = true);
@@ -173,6 +201,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen> {
             .toList(),
       });
       ref.invalidate(timetableConfigProvider);
+      _savedSnapshot = _snapshot;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Timetable configuration saved!'),
@@ -195,7 +224,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen> {
   Widget build(BuildContext context) {
     final configAsync = ref.watch(timetableConfigProvider);
 
-    return AdminScaffold(
+    return guardUnsaved(AdminScaffold(
       showMobileBottomNav: false,
       appBar: AppBar(
         title: const Text('Timetable Configuration'),
@@ -426,7 +455,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen> {
         },
       ),
       ),
-    );
+    ));
   }
 }
 

@@ -1218,3 +1218,15 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Fix (`core/widgets/report_problem_dialog.dart`): the content is scrollable, and the message is shortened to "Please write at least 3 characters." so it fits on one line.
   - Verified on the SE as sunrise_admin: an empty Send shows the one-line message with no overflow. Nothing was sent.
 - `flutter test`: 303 passed.
+
+### 2026-11-27 — timetable configuration: unchecked period times; unsaved edits
+
+- **Bug fixed: one malformed timetable config crashed every student and parent timetable in the school.** `TimetableConfigCreate.period_times` was `list[Any]`, and the student and parent timetable and dashboard endpoints read `pt["period"]`, `pt["start"]` and `pt["end"]` directly.
+  - Probe as sunrise_admin: `PUT /admin/timetable/config` with `[{"period":1,"start":"09:00"}, "junk"]` → 200. Then bulk8_32's `/student/timetable` and `/student/dashboard-summary` → **500**. The original config was restored, and the timetable went back to 200.
+  - The app also checked only "end after start", so overlapping periods (P1 09:00–10:00, P2 09:30–10:15) could be saved.
+  - Fix: `period_times: list[PeriodTime]` with `HH:MM` times, period numbers 1..`periods_per_day`, no duplicates, end after start, and no overlap with the previous period. It is stored as plain dicts. The admin screen gives the same overlap message before saving.
+  - Re-probe: junk → 422; overlap → 422 "Period 2 starts before period 1 ends."; the original config → 200; student timetable 200.
+  - `tests/test_timetable_config_schema.py` (9 cases). Backend: 735 passed.
+- **Unsaved-changes guard on the admin timetable form:** periods, weekends and timings are edited locally until "Save Configuration". The form now uses `UnsavedChangesGuard`, and the admin bottom nav asks too.
+  - Verified on the SE: weekends switched off → Back → "Discard changes?" → Discard. The server config is unchanged (weekends on, 6 periods).
+- `flutter test`: 303 passed.
