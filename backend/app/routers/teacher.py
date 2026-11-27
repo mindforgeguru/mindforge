@@ -1413,6 +1413,8 @@ async def delete_test(
     # Delete the test (submissions cascade via FK)
     await db.delete(test)
     await db.commit()
+    # Its XP goes with it (see xp_service.revoke_reference).
+    await xp_service.revoke_reference(db, f"test:{test_id}")
 
     # Notify affected students and their parents
     # Batch-fetch all profiles in one query instead of one per student
@@ -2142,6 +2144,8 @@ async def delete_homework(
     grade = hw.grade
     await db.delete(hw)
     await db.commit()
+    # Its XP goes with it (see xp_service.revoke_reference).
+    await xp_service.revoke_reference(db, f"homework:{homework_id}")
     # The same audience that was told it was assigned: without this the
     # deleted homework stays on their screens until they refresh.
     await publish_to_grade(

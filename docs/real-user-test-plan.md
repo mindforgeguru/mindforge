@@ -1104,3 +1104,15 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - The probe homework was deleted and bulk8_32's subjects reset.
   - Still open, a minor display issue: the generic `/teacher/students?grade=` roster (used for offline marks entry) lists the whole grade. Marks there are entered by hand, so nothing is created for non-takers.
   - Backend: 720 passed.
+
+### 2026-11-27 — XP when a test or homework is deleted
+
+- **Re-marking is clean.** Marking homework done then not done takes the XP back. Marking again awards it once. On-time and late awards can't stack. Attendance corrections behave the same.
+- **Bug fixed: deleting a test or homework left its XP behind.**
+  - The marks and completions went with the item, but the XP stayed. A teacher who deleted homework or a test (say, one with a wrong answer key) and re-created it paid students twice for the same work. The XP leaderboard is visible to the class.
+  - Probe: homework 1017 (dated yesterday), bulk8_32 marked done → 35 → 55 XP. Teacher deletes it → still 55, with the `homework:1017` award left pointing at nothing.
+  - Fix: `xp_service.revoke_reference()`, called from both `DELETE /teacher/homework/{id}` and `DELETE /teacher/tests/{id}`. It revokes every student's awards for that reference through `revoke_xp`, under the existing row lock and level recompute.
+  - Re-probe: homework 1018, done → 75; delete → 55, no transactions left. The leftover 20 XP from 1017 was removed by hand, so bulk8_32 is back to 35.
+  - Test probe 500: the submission scored 4/10 because options are shuffled per student, so no XP was earned and the test-delete path couldn't be shown end to end. It uses the same helper with `test:{id}`.
+  - Existing data: the local stack already has 3 orphaned awards (190 XP, 2 students) from earlier QA deletions. They were left as they are. The same query (XP rows whose `test:` or `homework:` reference no longer exists) would size this on production.
+  - `tests/test_xp_revoke_reference.py` (2 tests). Backend: 722 passed.

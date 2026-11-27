@@ -483,3 +483,23 @@ async def list_levels(db: AsyncSession) -> List[LevelInfo]:
         select(LevelConfig).order_by(LevelConfig.level)
     )).scalars().all()
     return [LevelInfo.model_validate(r) for r in rows]
+
+
+async def revoke_reference(db: AsyncSession, reference_id: str) -> int:
+    """Take back every award tied to `reference_id`, for every student.
+
+    Deleting a test or homework used to leave its XP behind: the marks were
+    gone but the points stayed, and re-creating the item (a teacher fixing a
+    wrong answer key) paid the same work twice. Returns the students affected.
+    """
+    rows = (await db.execute(
+        select(XPTransaction.student_id, XPTransaction.reason)
+        .where(XPTransaction.reference_id == reference_id)
+    )).all()
+    by_student: dict[int, set] = {}
+    for student_id, reason in rows:
+        by_student.setdefault(student_id, set()).add(reason)
+    for student_id, reasons in by_student.items():
+        await revoke_xp(db, student_id=student_id, reasons=list(reasons),
+                        reference_id=reference_id)
+    return len(by_student)
