@@ -1,3 +1,4 @@
+import '../utils/unsaved_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -156,7 +157,8 @@ class SideNav extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: () {
+          onTap: () async {
+            if (!await mayLeave() || !context.mounted) return;
             item.onTapSideEffect?.call();
             context.go(item.route);
           },

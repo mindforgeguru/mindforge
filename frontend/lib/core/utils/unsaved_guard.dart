@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+
+/// Lets a screen with unsaved edits stop the app's own navigation bars.
+///
+/// `PopScope` covers Back and the iOS edge swipe, but the bottom bar and the
+/// side nav switch tabs with `context.go`, which replaces the route without
+/// popping it, so a teacher's 64 unsaved homework marks vanished on a tab tap.
+/// A screen registers a check while it is open; the nav widgets ask it first.
+typedef LeaveCheck = Future<bool> Function();
+
+LeaveCheck? _check;
+
+/// Register [check] (or clear with null). Only the screen that set it should
+/// clear it, so pass the same function to [clearUnsavedCheck].
+void setUnsavedCheck(LeaveCheck check) => _check = check;
+
+void clearUnsavedCheck(LeaveCheck check) {
+  if (identical(_check, check)) _check = null;
+}
+
+/// True when navigation may go ahead (nothing unsaved, or the user agreed).
+Future<bool> mayLeave() async {
+  final check = _check;
+  return check == null ? true : await check();
+}
+
+/// Guard for a screen (or sheet) that edits locally until the user saves.
+///
+/// Wrap the screen's root in [guardUnsaved]: Back, the iOS edge swipe, a tap
+/// outside a sheet and the app's nav bars all ask before discarding.
+mixin UnsavedChangesGuard<T extends StatefulWidget> on State<T> {
+  /// True while there are edits the server doesn't have.
+  bool get hasUnsavedChanges;
+
+  /// The dialog's body, e.g. "The marks you entered haven't been saved yet."
+  String get unsavedMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    setUnsavedCheck(_mayLeave);
+  }
+
+  @override
+  void dispose() {
+    clearUnsavedCheck(_mayLeave);
+    super.dispose();
+  }
+
+  Future<bool> _mayLeave() async =>
+      !hasUnsavedChanges || await confirmDiscard();
+
+  /// Ask whether to throw the edits away. True = discard.
+  Future<bool> confirmDiscard() async {
+    if (!mounted) return true;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: Text(unsavedMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    return leave == true;
+  }
+
+  Widget guardUnsaved(Widget child) => PopScope(
+        canPop: !hasUnsavedChanges,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          if (await confirmDiscard() && mounted) {
+            clearUnsavedCheck(_mayLeave);
+            Navigator.of(context).pop();
+          }
+        },
+        child: child,
+      );
+}

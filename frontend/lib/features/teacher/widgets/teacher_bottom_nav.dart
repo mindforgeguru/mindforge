@@ -1,3 +1,4 @@
+import '../../../core/utils/unsaved_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,7 +126,10 @@ class _NavItem extends StatelessWidget {
 
     return Expanded(
       child: GestureDetector(
-        onTap: () { HapticFeedback.lightImpact(); onTap(); },
+        onTap: () async {
+          HapticFeedback.lightImpact();
+          if (await mayLeave()) onTap();
+        },
         behavior: HitTestBehavior.opaque,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),

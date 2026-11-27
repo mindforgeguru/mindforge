@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/unsaved_guard.dart';
 import '../../../core/utils/school_time.dart';
 import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
@@ -388,13 +389,23 @@ class TeacherAttendanceScreen extends ConsumerStatefulWidget {
 }
 
 class _TeacherAttendanceScreenState
-    extends ConsumerState<TeacherAttendanceScreen> {
+    extends ConsumerState<TeacherAttendanceScreen> with UnsavedChangesGuard {
   int _selectedGrade = 8;
   DateTime _selectedDate = schoolNow();
   int _selectedPeriod = 1;
 
   // student_id → present (true) / absent (false)
   final Map<int, bool> _attendance = {};
+  // What was loaded (or last submitted), to tell whether marks are unsaved.
+  final Map<int, bool> _savedAttendance = {};
+
+  @override
+  bool get hasUnsavedChanges => _attendance.entries
+      .any((e) => (_savedAttendance[e.key] ?? true) != e.value);
+
+  @override
+  String get unsavedMessage =>
+      "The attendance you marked hasn't been submitted yet.";
 
   // Tracks which (grade, date, period) we last initialised _attendance for,
   // so we don't reset user edits on every rebuild.
@@ -443,6 +454,9 @@ class _TeacherAttendanceScreenState
     _attendance
       ..clear()
       ..addAll(newMap);
+    _savedAttendance
+      ..clear()
+      ..addAll(newMap);
   }
 
   void _resetAll() {
@@ -475,6 +489,9 @@ class _TeacherAttendanceScreenState
         'date': _dateStr,
         'records': records,
       });
+      _savedAttendance
+        ..clear()
+        ..addAll(_attendance);
 
       // Invalidate so the provider re-fetches fresh data next time.
       // Also invalidate the HW completions family + workflow card so
@@ -534,7 +551,7 @@ class _TeacherAttendanceScreenState
       },
     );
 
-    return TeacherScaffold(
+    return guardUnsaved(TeacherScaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.primary,
@@ -684,7 +701,7 @@ class _TeacherAttendanceScreenState
         ],
       ),
 
-    );
+    ));
   }
 }
 

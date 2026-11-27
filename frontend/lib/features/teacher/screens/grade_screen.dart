@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/unsaved_guard.dart';
 import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/grade.dart';
@@ -423,6 +424,9 @@ class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      // A drag closes the sheet without asking, even past PopScope, and
+      // threw typed marks away. Close with X or a tap outside (both ask).
+      enableDrag: false,
       builder: (_) => _GradeEntrySheet(test: test, ref: ref),
     );
   }
@@ -640,8 +644,26 @@ class _GradeEntrySheet extends ConsumerStatefulWidget {
   ConsumerState<_GradeEntrySheet> createState() => _GradeEntrySheetState();
 }
 
-class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet> {
+class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
+    with UnsavedChangesGuard {
   final Map<int, TextEditingController> _marksCtrls = {};
+  // Text each field opened with, so a tap outside the sheet or a swipe down
+  // can warn before throwing typed marks away.
+  final Map<int, String> _initialText = {};
+  bool _wasDirty = false;
+
+  @override
+  bool get hasUnsavedChanges => _marksCtrls.entries
+      .any((e) => e.value.text.trim() != (_initialText[e.key] ?? '').trim());
+
+  @override
+  String get unsavedMessage => "The marks you entered haven't been saved yet.";
+
+  // Typing doesn't rebuild the sheet; rebuild when the guard's answer flips.
+  void _onEdit() {
+    final dirty = hasUnsavedChanges;
+    if (dirty != _wasDirty && mounted) setState(() => _wasDirty = dirty);
+  }
   bool _saving = false;
 
   @override
@@ -719,7 +741,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet> {
     };
     final maxH = MediaQuery.of(context).size.height * 0.88;
 
-    return Container(
+    return guardUnsaved(Container(
       constraints: BoxConstraints(maxHeight: maxH),
       decoration: const BoxDecoration(
         color: AppColors.background,
@@ -778,7 +800,8 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet> {
                 IconButton(
                   tooltip: 'Close',
                   icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
+                  // maybePop, so unsaved marks get the discard prompt.
+                  onPressed: () => Navigator.maybePop(context),
                 ),
               ],
             ),
@@ -810,7 +833,9 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet> {
                             ? existing.toInt().toString()
                             : existing.toString())
                         : '';
-                    return TextEditingController(text: text);
+                    _initialText[s.id] = text;
+                    return TextEditingController(text: text)
+                      ..addListener(_onEdit);
                   });
                 }
                 return ListView.separated(
@@ -892,6 +917,6 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet> {
           ),
         ],
       ),
-    );
+    ));
   }
 }

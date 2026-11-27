@@ -1130,3 +1130,26 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 - **Bug fixed: the parent's view of the child's tests (`/parent/child/tests`) listed optional-subject tests the child doesn't take.** It was the one list missed in the optional-subject rounds. It now uses `hide_untaken`.
   - Probe with an Economics test: aarav8 not opted in → hidden; temporarily opted in → shown. Reset and the test deleted.
   - Backend: 722 passed.
+
+### 2026-11-27 — teacher app on iPhone SE: unsaved marks; list sort order
+
+- **Bug fixed: unsaved homework status, attendance and offline marks were thrown away without asking.** All three screens edit locally until Submit/Save. Leaving lost everything:
+  - Homework status (64 toggles): Back, the iOS edge swipe, or any bottom-nav tab. Reproduced as das_sci: marked anya8 done, Back, reopened → Incomplete again.
+  - Attendance: the same, via the nav tabs and Back.
+  - Offline marks sheet: a tap outside the sheet, a swipe down, or X (`Navigator.pop`). Reproduced: typed a mark, swiped the sheet down → gone.
+  - Fix:
+    - `core/utils/unsaved_guard.dart`. The `UnsavedChangesGuard` mixin wraps the screen in `PopScope` and registers a check that the teacher bottom nav and the side nav ask before `context.go`. The prompt is "Discard changes? — Keep editing / Discard".
+    - Each screen compares its edits with what was loaded or last saved.
+    - The marks sheet's X now uses `maybePop`. Drag-to-close is off for that sheet, because a drag closes it past `PopScope`.
+  - Verified on the SE (das_sci):
+    - homework status: Back → prompt; Keep editing keeps the toggle; the edge swipe is blocked; Grades tab → prompt; Discard → goes to Grades; other tabs then switch freely;
+    - attendance: toggle → Home tab → prompt;
+    - marks: tap outside → prompt; swipe down → stays open; X → prompt; Discard → closes; an untouched sheet closes with no prompt.
+  - Nothing was written: no completions, no attendance for today, no mark for anya8. The probe homework 1019 was deleted.
+- **Bug fixed: school and username lists sorted capitals first on this database.** The login school picker showed "metas" after "Workflow Test School"; rosters put "IYER_MATHS" and "Ab Cd" ahead of everyone. The Postgres collation decides this, so production may differ, but now all 9 `order_by(User.username / School.name)` sites sort by `lower()` and then by name. Verified: "metas" sits between "Hansel & Gretel" and "Riverdale High"; the grade-8 roster reads Aarav8, aarav8, anya8, …
+- **Seen, not changed:**
+  - The homework form's subject defaults to Mathematics for a science teacher; it would be nicer to default to the teacher's first subject.
+  - Logout takes about 1 s with no feedback after the confirm.
+  - Generated question content had "Any integer3" as an option.
+  - Changing grade, date or period on the attendance screen still resets unsaved toggles (within the screen, not covered by the guard).
+- `flutter test`: 303 passed. Backend: 722 passed.

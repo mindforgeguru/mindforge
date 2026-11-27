@@ -8,6 +8,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/models/homework.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/utils/unsaved_guard.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../providers/teacher_provider.dart';
@@ -40,9 +41,16 @@ class TeacherHomeworkCompletionScreen extends ConsumerStatefulWidget {
 }
 
 class _TeacherHomeworkCompletionScreenState
-    extends ConsumerState<TeacherHomeworkCompletionScreen> {
+    extends ConsumerState<TeacherHomeworkCompletionScreen>
+    with UnsavedChangesGuard {
   // student_id → completed
   final Map<int, bool> _state = {};
+  // What the server last had, so leaving with unsaved toggles can warn first.
+  // Edits are local until "Submit", and back used to drop them silently.
+  final Map<int, bool> _saved = {};
+
+  bool get _dirty =>
+      _state.entries.any((e) => (_saved[e.key] ?? false) != e.value);
   // Tracks the homeworkId the local map was last seeded from, so that a
   // rebuild from a provider refresh doesn't wipe the teacher's edits.
   int? _seededFor;
@@ -54,7 +62,17 @@ class _TeacherHomeworkCompletionScreenState
     _state
       ..clear()
       ..addEntries(records.map((r) => MapEntry(r.studentId, r.completed)));
+    _saved
+      ..clear()
+      ..addAll(_state);
   }
+
+  @override
+  bool get hasUnsavedChanges => _dirty;
+
+  @override
+  String get unsavedMessage =>
+      "The homework status you marked hasn't been submitted yet.";
 
   void _resetAll(List<HomeworkCompletionDetail> records) {
     setState(() {
@@ -77,6 +95,9 @@ class _TeacherHomeworkCompletionScreenState
               })
           .toList();
       await api.upsertHomeworkCompletions(widget.homeworkId, records);
+      _saved
+        ..clear()
+        ..addAll(_state);
       ref.invalidate(
           teacherHomeworkCompletionsProvider(widget.homeworkId));
       ref.invalidate(teacherTodayWorkflowProvider);
@@ -131,7 +152,7 @@ class _TeacherHomeworkCompletionScreenState
     final detailsAsync =
         ref.watch(teacherHomeworkCompletionsProvider(widget.homeworkId));
 
-    return TeacherScaffold(
+    return guardUnsaved(TeacherScaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.primary,
@@ -247,6 +268,7 @@ class _TeacherHomeworkCompletionScreenState
           );
         },
       ),
+    ),
     );
   }
 }
