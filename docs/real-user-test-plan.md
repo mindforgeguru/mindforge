@@ -1185,3 +1185,14 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Verified on the SE as bulk8_31: both J-07 cards show "0.0/10.0 Missed" with Class High/Low 10%/10% and 20%/20%.
   - Averages and analysis still count a missed test as 0, which is the school's rule.
 - Backend: 726 passed. `flutter test`: 303 passed.
+
+### 2026-11-27 — parent app pass on iPhone SE (two children)
+
+- **Verified:** the parent's grade list (aarav8_parent → anya8) shows both J-07 tests as "0.0/10.0 Missed", with class high/low counting takers only. This closes the item left unverified last round.
+- **Clean:**
+  - The child switcher works on Home, Grades, Fees and Attendance.
+  - Fees per child: aarav8 ₹20,000 paid of ₹40,000 with the payment history; anya8 ₹0 paid.
+  - Attendance month view: aarav8 November 1/1 present. That matches the DB, where the other three records, including a partial day, are in October.
+  - Analysis asks for a subject first.
+- **Cosmetic, not changed:** "summary" cards tinted with a 4–7 % alpha colour (fee summary, student test-review score card, teacher test header) render as a flat grey over the grey-blue page, so they read as disabled. They need a white base under the tint.
+- **Not a bug (QA artefact):** a red "Please enter your 6-digit MPIN" behind the keyboard was my ✓ tap landing on Sign in before the keyboard had risen; the username field has no submit action.
