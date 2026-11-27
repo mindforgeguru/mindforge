@@ -1201,3 +1201,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Fix: below 180 pt of space the empty state drops the icon and uses an 8 pt gap.
   - Verified on the SE as aarav8_parent: "No classes scheduled / Pull down to refresh" is visible under "Friday · Today".
 - **Noted:** the timetable calendar starts weeks on Monday and the attendance calendar on Sunday.
+
+### 2026-11-27 — admin app pass on iPhone SE
+
+- **Clean:**
+  - Dashboard: setup road complete, "Close Year" step.
+  - Users → Pending: Devanagari, Gujarati, apostrophe, 60-character and emoji names wrap cleanly. Emoji and Indic usernames are allowed on purpose (J-02).
+  - Fees → Fee Structures shows the ₹40,000–₹48,000 range.
+  - The pending cards pick up the new tint blend and look fine.
+- **Known test data, not a bug:** Payments shows Collected ₹1,00,71,999.50 against Due ₹25,60,000, because bulk8_03 holds ₹1,00,51,999.50 of October test payments (one of ₹99,99,999) made before over-balance payments were refused. Already noted in earlier rounds.
+- **Fixed (cosmetic):** the "N user(s) awaiting approval" banner used a 10 % warning tint straight over the grey-blue page and looked drab grey. It is now blended onto white, like the cards. Verified on the SE: cream with a brown border.

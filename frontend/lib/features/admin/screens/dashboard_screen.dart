@@ -86,7 +86,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
             margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.1),
+              // On white, like the cards: a translucent tint over the
+              // grey-blue page came out a drab grey.
+              color: Color.alphaBlend(AppColors.warning.withValues(alpha: 0.1),
+                  AppColors.cardBackground),
               border: Border.all(color: AppColors.warning),
               borderRadius: BorderRadius.circular(12),
             ),
