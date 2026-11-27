@@ -247,8 +247,16 @@ class AppTheme {
 
 /// Shared card decoration used across the app.
 BoxDecoration mindForgeCardDecoration({Color? color, double radius = 16}) {
+  // A faint tint (e.g. error at 4 %) used to be drawn translucent, so the
+  // card's own shadow showed through it and the card came out a flat grey
+  // that read as "disabled". Blend the tint onto the solid card colour.
+  final fill = color == null
+      ? AppColors.cardBackground
+      : (color.a < 1.0
+          ? Color.alphaBlend(color, AppColors.cardBackground)
+          : color);
   return BoxDecoration(
-    color: color ?? AppColors.cardBackground,
+    color: fill,
     borderRadius: BorderRadius.circular(radius),
     boxShadow: const [
       BoxShadow(
