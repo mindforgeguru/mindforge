@@ -231,18 +231,24 @@ class _StudentTimetableScreenState
                 onRefresh: () =>
                     ref.refresh(studentTimetableProvider(_dateString).future),
                 child: slots.isEmpty
-                    ? ListView(
+                    ? LayoutBuilder(builder: (context, box) {
+                        // A short phone leaves ~60 pt under the calendar;
+                        // the 60 pt gap + icon hid the message below it.
+                        final compact = box.maxHeight < 180;
+                        return ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
-                          const SizedBox(height: 60),
+                          SizedBox(height: compact ? 8 : 60),
                           Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.event_busy_outlined,
+                              if (!compact) ...[
+                                Icon(Icons.event_busy_outlined,
                                   size: 48,
                                   color: AppColors.textMuted
                                       .withValues(alpha: 0.4)),
                               const SizedBox(height: 12),
+                              ],
                               Text(
                                 gradeLabel != null
                                     ? 'No classes scheduled for $gradeLabel'
@@ -261,7 +267,8 @@ class _StudentTimetableScreenState
                             ],
                           ),
                         ],
-                      )
+                      );
+                      })
                     : ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),

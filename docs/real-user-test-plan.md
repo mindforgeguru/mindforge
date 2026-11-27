@@ -1197,3 +1197,7 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 - **Cosmetic, not changed:** "summary" cards tinted with a 4–7 % alpha colour (fee summary, student test-review score card, teacher test header) render as a flat grey over the grey-blue page, so they read as disabled. They need a white base under the tint.
 - **Not a bug (QA artefact):** a red "Please enter your 6-digit MPIN" behind the keyboard was my ✓ tap landing on Sign in before the keyboard had risen; the username field has no submit action.
 - **Fixed the grey cards:** the cause was the card's own `BoxShadow` showing through a 4–7 % alpha fill. `mindForgeCardDecoration` now alpha-blends a translucent tint onto the white card colour, which fixes all 19 tinted uses at once. Verified on the SE: the fee summary renders near-white with a faint red tint.
+- **Fixed: on the iPhone SE the parent and student timetables showed blank space on a day with no classes.** The calendar leaves about 60 pt for the list, and the empty state began with a 60 pt gap plus a 48 pt icon, so "No classes scheduled" sat below the fold.
+  - Fix: below 180 pt of space the empty state drops the icon and uses an 8 pt gap.
+  - Verified on the SE as aarav8_parent: "No classes scheduled / Pull down to refresh" is visible under "Friday · Today".
+- **Noted:** the timetable calendar starts weeks on Monday and the attendance calendar on Sunday.
