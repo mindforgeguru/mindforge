@@ -48,7 +48,7 @@ class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
   Future<void> _submit() async {
     final msg = _controller.text.trim();
     if (msg.length < 3) {
-      setState(() => _error = 'Please describe the issue (at least 3 characters).');
+      setState(() => _error = 'Please write at least 3 characters.');
       return;
     }
     setState(() {
@@ -76,7 +76,9 @@ class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Report a problem'),
-      content: Column(
+      // Scrollable: with the keyboard up on a short phone (iPhone SE) the
+      // two-line validation message overflowed the dialog by 11 px.
+      content: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -96,7 +98,7 @@ class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
             Text(_error!, style: const TextStyle(color: Colors.red)),
           ],
         ],
-      ),
+      )),
       actions: [
         TextButton(
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),

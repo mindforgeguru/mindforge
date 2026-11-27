@@ -1211,3 +1211,10 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - The pending cards pick up the new tint blend and look fine.
 - **Known test data, not a bug:** Payments shows Collected ₹1,00,71,999.50 against Due ₹25,60,000, because bulk8_03 holds ₹1,00,51,999.50 of October test payments (one of ₹99,99,999) made before over-balance payments were refused. Already noted in earlier rounds.
 - **Fixed (cosmetic):** the "N user(s) awaiting approval" banner used a 10 % warning tint straight over the grey-blue page and looked drab grey. It is now blended onto white, like the cards. Verified on the SE: cream with a brown border.
+
+### 2026-11-27 — "Report a problem" dialog on iPhone SE
+
+- **Bug fixed: "Send" with an empty report overflowed the dialog on the SE.** The bug button is on all four dashboards. With the keyboard up, the dialog's plain `Column` had no room for the two-line validation message: debug builds showed "BOTTOM OVERFLOWED BY 11 PIXELS" and release builds cut the message off.
+  - Fix (`core/widgets/report_problem_dialog.dart`): the content is scrollable, and the message is shortened to "Please write at least 3 characters." so it fits on one line.
+  - Verified on the SE as sunrise_admin: an empty Send shows the one-line message with no overflow. Nothing was sent.
+- `flutter test`: 303 passed.
