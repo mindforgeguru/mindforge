@@ -886,7 +886,7 @@ async def list_teachers_for_admin(
         .where(User.role == UserRole.teacher)
         .where(User.school_id == current_admin.school_id)
         .where(User.deleted_at == None)
-        .order_by(User.username)
+        .order_by(sqlfunc.lower(User.username), User.username)
     )
     return [
         {

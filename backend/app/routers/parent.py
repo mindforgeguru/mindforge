@@ -516,7 +516,7 @@ async def get_faculty_for_parent(
         .where(User.deleted_at == None)
         .where(User.is_approved == True)
         .where(User.is_active == True)
-        .order_by(User.username)
+        .order_by(func.lower(User.username), User.username)
     )
     return [
         {

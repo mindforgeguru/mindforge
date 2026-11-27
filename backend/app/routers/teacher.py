@@ -225,7 +225,7 @@ async def get_students_in_grade(
             User.is_active == True,
             User.is_approved == True,
         )
-        .order_by(User.username)
+        .order_by(func.lower(User.username), User.username)
     )
     students = result.scalars().all()
     return [
@@ -510,7 +510,7 @@ async def get_all_teachers(
             User.is_active == True,
             User.is_approved == True,
         )
-        .order_by(User.username)
+        .order_by(func.lower(User.username), User.username)
     )
     teachers = result.scalars().all()
     return [
@@ -1578,7 +1578,7 @@ async def get_test_submissions(
             TestSubmission.test_id == test_id,
             TestSubmission.is_finalized == True,  # noqa: E712
         )
-        .order_by(User.username)
+        .order_by(func.lower(User.username), User.username)
     )
     return [
         {
@@ -1611,7 +1611,7 @@ async def get_test_grades(
         select(Grade, User)
         .join(User, User.id == Grade.student_id)
         .where(Grade.test_id == test_id)
-        .order_by(User.username)
+        .order_by(func.lower(User.username), User.username)
     )
     return [
         {
@@ -2192,7 +2192,7 @@ async def _build_completions_response(
             User.created_at <= hw.created_at,
             *_takers_of(hw.subject),
         )
-        .order_by(User.username)
+        .order_by(func.lower(User.username), User.username)
     )).scalars().all()
 
     existing = {

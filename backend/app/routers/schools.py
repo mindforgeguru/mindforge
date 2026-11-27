@@ -11,7 +11,7 @@ schools is publicly visible — is normal for B2B SaaS and intentional.
 from typing import List
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -26,6 +26,6 @@ router = APIRouter()
 async def list_schools(db: AsyncSession = Depends(get_db)):
     """List active schools for the login/registration picker, ordered by name."""
     result = await db.execute(
-        select(School).where(School.is_active.is_(True)).order_by(School.name)
+        select(School).where(School.is_active.is_(True)).order_by(func.lower(School.name), School.name)
     )
     return result.scalars().all()
