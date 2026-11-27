@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, delete, func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.core.test_publishing import empty_paper_error
 from app.core.push_recipients import can_receive_push
 from app.core.test_ownership import decide_test_change
 from app.core.config import settings
@@ -1360,6 +1361,9 @@ async def update_test_questions(
         )
 
     questions = payload.questions
+    refusal = empty_paper_error(published=test.is_published, questions=questions)
+    if refusal:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=refusal)
 
     # Re-number questions sequentially
     for i, q in enumerate(questions):
@@ -1759,11 +1763,11 @@ async def publish_test(
     if target == test.is_published:
         return {"is_published": test.is_published}
     going_live = target
-    if going_live and not (test.questions or []):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This test has no questions. Add at least one question before publishing.",
-        )
+    refusal = empty_paper_error(
+        published=going_live, questions=test.questions, publishing=True
+    )
+    if refusal:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=refusal)
     test.is_published = target
     start_window_on_first_publish(test)
     await db.commit()
