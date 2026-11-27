@@ -13,7 +13,7 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
-from app.core.optional_subjects import OPTIONAL_SUBJECTS, takes_subject, takes_subject_clause
+from app.core.optional_subjects import OPTIONAL_SUBJECTS, hide_untaken, takes_subject, takes_subject_clause
 from app.core.database import get_db
 from app.core.redis_client import redis_manager
 from app.core.security import get_current_student
@@ -1486,16 +1486,16 @@ async def get_student_homework(
     if not profile:
         raise HTTPException(status_code=404, detail="Student profile not found")
 
-    hw_result = await db.execute(
+    hw_result = await db.execute(hide_untaken(
         select(Homework)
         .where(
             Homework.grade == profile.grade,
             Homework.school_id == current_student.school_id,
             since(Homework.created_at, await year_started_at(db, current_student.school_id)),
             Homework.is_no_homework == False,  # noqa: E712
-        )
-        .order_by(Homework.created_at.desc())
-    )
+        ),
+        Homework.subject, profile.additional_subjects,
+    ).order_by(Homework.created_at.desc()))
     return hw_result.scalars().all()
 
 
@@ -1720,14 +1720,15 @@ async def get_student_dashboard_summary(
     ]
 
     # Homework ("no homework" markers are workflow-only)
-    homework = (await db.execute(
+    homework = (await db.execute(hide_untaken(
         select(Homework).where(
             Homework.grade == profile.grade,
             Homework.school_id == current_student.school_id,
             since(Homework.created_at, await year_started_at(db, current_student.school_id)),
             Homework.is_no_homework == False,  # noqa: E712
-        ).order_by(Homework.created_at.desc())
-    )).scalars().all()
+        ),
+        Homework.subject, profile.additional_subjects,
+    ).order_by(Homework.created_at.desc()))).scalars().all()
 
     # Attendance summary
     att_row = (await db.execute(

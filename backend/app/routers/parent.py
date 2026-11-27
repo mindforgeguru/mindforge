@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 
+from app.core.optional_subjects import hide_untaken
 from app.core.database import get_db
 from app.core.security import get_current_parent
 from app.core.academic_year import since, year_started_at
@@ -407,16 +408,16 @@ async def get_child_homework(
     """List all homework assigned to the linked child's grade."""
     child_profile = await _get_child_profile(current_parent, db, child_id)
 
-    hw_result = await db.execute(
+    hw_result = await db.execute(hide_untaken(
         select(Homework)
         .where(
             Homework.grade == child_profile.grade,
             Homework.school_id == child_profile.school_id,
             since(Homework.created_at, await year_started_at(db, child_profile.school_id)),
             Homework.is_no_homework == False,  # noqa: E712
-        )
-        .order_by(Homework.created_at.desc())
-    )
+        ),
+        Homework.subject, child_profile.additional_subjects,
+    ).order_by(Homework.created_at.desc()))
     return hw_result.scalars().all()
 
 
@@ -600,14 +601,15 @@ async def get_parent_dashboard_summary(
     ]
 
     # Child's homework ("no homework" markers are workflow-only)
-    homework = (await db.execute(
+    homework = (await db.execute(hide_untaken(
         select(Homework).where(
             Homework.grade == profile.grade,
             Homework.school_id == profile.school_id,
             since(Homework.created_at, await year_started_at(db, profile.school_id)),
             Homework.is_no_homework == False,  # noqa: E712
-        ).order_by(Homework.created_at.desc())
-    )).scalars().all()
+        ),
+        Homework.subject, profile.additional_subjects,
+    ).order_by(Homework.created_at.desc()))).scalars().all()
 
     # Child's grades
     child_grades = (await db.execute(

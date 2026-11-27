@@ -23,3 +23,10 @@ def test_every_optional_subject_has_a_code():
     assert optional_code_for("Artificial Intelligence") == "ai"
     assert optional_code_for("Computer Applications") == "computer"
     assert optional_code_for("Science") is None
+
+
+def test_untaken_names_hide_only_what_the_student_skipped():
+    from app.core.optional_subjects import untaken_optional_names
+    assert untaken_optional_names(["economics"]) == {"Artificial Intelligence", "Computer Applications"}
+    assert untaken_optional_names(["ai", "economics", "computer"]) == set()
+    assert "Economics" in untaken_optional_names(None)

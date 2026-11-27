@@ -40,3 +40,15 @@ def takes_subject_clause(profile_column, subject: Optional[str]):
     if code is None:
         return None
     return cast(profile_column, JSONB).contains([code])
+
+
+def untaken_optional_names(additional_subjects: Optional[Iterable[Any]]) -> set:
+    """Optional subjects this student did not choose (full names)."""
+    chosen = set(additional_subjects or [])
+    return {name for code, name in OPTIONAL_SUBJECTS.items() if code not in chosen}
+
+
+def hide_untaken(query, subject_column, additional_subjects: Optional[Iterable[Any]]):
+    """Drop rows in optional subjects the student didn't choose."""
+    names = untaken_optional_names(additional_subjects)
+    return query.where(subject_column.notin_(names)) if names else query

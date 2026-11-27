@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, delete, func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
 from app.core.test_publishing import empty_paper_error
 from app.core.push_recipients import can_receive_push
 from app.core.test_ownership import decide_test_change
@@ -1800,6 +1801,13 @@ async def publish_test(
 # homework, and the teacher could not assign anything until they recorded the
 # newcomer as not having done homework they never got. Same rule in the gate,
 # the completions screen, its save, and the list's "reviewed" flag.
+def _takers_of(subject):
+    """Roster filter for homework in `subject`: an optional subject's
+    homework is reviewed only for the students who chose it."""
+    clause = takes_subject_clause(StudentProfile.additional_subjects, subject)
+    return [] if clause is None else [clause]
+
+
 async def _pending_hw_review_ids(
     grade: int,
     school_id: int,
@@ -1855,6 +1863,7 @@ async def _pending_hw_review_ids(
                 User.is_approved == True,  # noqa: E712
                 # Only those who were here when it was set (note above).
                 User.created_at <= latest.created_at,
+                *_takers_of(latest.subject),
             )
         )).all()
     }
@@ -2070,11 +2079,11 @@ async def list_teacher_homework(
         return []
 
     # Current roster (active, approved students) for each grade in the list.
-    roster_by_grade: dict[int, dict[int, datetime]] = {}
+    roster_by_grade: dict[int, dict[int, tuple]] = {}
     for g in {h.grade for h in homeworks}:
         roster_by_grade[g] = {
-            row[0]: row[1] for row in (await db.execute(
-                select(User.id, User.created_at)
+            row[0]: (row[1], row[2]) for row in (await db.execute(
+                select(User.id, User.created_at, StudentProfile.additional_subjects)
                 .join(StudentProfile, User.id == StudentProfile.user_id)
                 .where(
                     StudentProfile.grade == g,
@@ -2096,8 +2105,8 @@ async def list_teacher_homework(
     # Review is complete when every current roster student has a status —
     # the same rule the daily workflow gate uses (see _pending_hw_review_ids).
     def _reviewed(h: Homework) -> bool:
-        roster = {sid for sid, joined in roster_by_grade.get(h.grade, {}).items()
-                  if joined <= h.created_at}
+        roster = {sid for sid, (joined, subjects) in roster_by_grade.get(h.grade, {}).items()
+                  if joined <= h.created_at and takes_subject(subjects, h.subject)}
         return bool(roster) and roster.issubset(marked_by_hw.get(h.id, set()))
 
     return [
@@ -2177,6 +2186,7 @@ async def _build_completions_response(
             User.is_active == True,
             User.is_approved == True,
             User.created_at <= hw.created_at,
+            *_takers_of(hw.subject),
         )
         .order_by(User.username)
     )).scalars().all()
@@ -2303,16 +2313,17 @@ async def upsert_homework_completions(
                 User.is_active == True,
                 User.is_approved == True,
                 User.created_at <= hw.created_at,
+                *_takers_of(hw.subject),
             )
         )).all()
     }
     if not valid_student_ids:
+        who = (f"No student in grade {hw.grade} takes {hw.subject}"
+               if optional_code_for(hw.subject)
+               else f"No active students are enrolled in grade {hw.grade}")
         raise HTTPException(
             status_code=400,
-            detail=(
-                f"No active students are enrolled in grade {hw.grade}, "
-                "so there is no homework status to record."
-            ),
+            detail=f"{who}, so there is no homework status to record.",
         )
 
     attendance_date = school_today()

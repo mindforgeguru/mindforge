@@ -1091,3 +1091,16 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - The opt-in was reset and the probe test deleted.
   - Existing data: no wrongly-zeroed optional-subject rows on the local stack. **Production is unchecked.** Once this is deployed, a read-only query for auto-submitted, empty-answer submissions on optional-subject tests by students not opted in would show whether any real students got such a 0.
   - `tests/test_optional_subjects.py` (3 tests). Backend: 719 passed.
+
+### 2026-11-27 — optional-subject homework
+
+- **Bug fixed: homework in an optional subject went to the whole grade, and its review needed a status for students who don't take the subject.**
+  - The student and parent homework lists and both dashboards listed Economics, AI and Computer Applications homework for every student in the grade.
+  - Worse, the teacher's review roster (the daily workflow gate, the "review complete" flag, the completions screen and its save check) was every student in the grade. For Economics homework the teacher had to mark students who don't take Economics before the workflow moved on.
+  - Fix: `optional_subjects.hide_untaken()` on the four list queries, and `_takers_of(subject)` on the four roster queries in `teacher.py`. If nobody in the grade takes the subject, the save error now says so instead of "No active students are enrolled".
+  - Probe: Economics homework 1016 dated yesterday, with bulk8_32 temporarily opted into Economics.
+    - bulk8_31's list and dashboard, and aarav8_parent's list: no longer shown. bulk8_32: shown.
+    - Review roster: only bulk8_32. A crafted save for bulk8_31 wrote nothing. Marking bulk8_32 → `review_complete = true`.
+  - The probe homework was deleted and bulk8_32's subjects reset.
+  - Still open, a minor display issue: the generic `/teacher/students?grade=` roster (used for offline marks entry) lists the whole grade. Marks there are entered by hand, so nothing is created for non-takers.
+  - Backend: 720 passed.
