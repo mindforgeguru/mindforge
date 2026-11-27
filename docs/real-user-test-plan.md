@@ -992,3 +992,20 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - bulk8_32 was reactivated afterwards and signs in (200). Its parent bulk8_32_p was already inactive and is unchanged.
   - Tests: two added to `tests/test_websocket_auth.py`, both falsified by disabling the re-check. Backend: 707 passed.
   - Register updated (refresh-token / session row).
+
+### 2026-11-27 — live events across schools; faculty lists; cached profile; sign-up as an MPIN oracle
+
+- **Live events:** every publisher targets explicit user ids resolved from the database (13 × `user`, 1 × `users`). Nothing publishes the all-sockets `broadcast` type, and the grade index is never filled, so no event crosses schools. Clean.
+- **Faculty lists** (student and parent) filter on active, approved, non-deleted teachers. Clean.
+- **Bug fixed: a restored session showed a stale photo and username indefinitely.**
+  - On a cold start the app restores the photo and username from secure storage and never asks the server again.
+  - Example: das_sci's photo, cleared in the database yesterday, was still on screen after a relaunch, though `/auth/me` returned `profile_pic_url: null`.
+  - The same would keep a photo an admin removed, a change made on another device, or an admin's rename.
+  - Login also left a stale stored photo in place when the server had none, so it came back on the next restart.
+  - Fix (`auth_provider.dart`): after restoring, `_refreshIdentity()` fetches `/auth/me` in the background and updates the photo and username in state and storage, deleting the stored photo when the server has none. Login does the same delete.
+  - Verified on the SE: das_sci now shows the "D" initial.
+- **Request Access form on the SE:** long but scrolls; fine.
+- **Sign-up as an MPIN-guessing oracle:**
+  - Student registration checks an existing parent's MPIN, so it could be used to guess that MPIN.
+  - It goes through `mpin_matches`, which counts wrong tries toward the parent's lockout. The answer is the same generic 401 whether the parent exists or is locked. Clean.
+- `flutter test`: 303 passed.

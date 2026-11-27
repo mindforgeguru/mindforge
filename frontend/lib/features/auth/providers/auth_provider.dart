@@ -163,6 +163,39 @@ class AuthNotifier extends StateNotifier<AuthState> {
     // Register FCM token now that we have a valid session.
     final fcmToken = await NotificationService.getToken();
     if (fcmToken != null) unawaited(_registerFcmToken(fcmToken));
+
+    unawaited(_refreshIdentity());
+  }
+
+  /// Brings the cached photo and username up to date with the server.
+  ///
+  /// A restored session showed whatever was stored on the phone, for good: a
+  /// photo an admin removed (or that was changed on another device) and a
+  /// username an admin renamed stayed on screen indefinitely. Runs in the
+  /// background after restore; a failure just leaves the cached values.
+  Future<void> _refreshIdentity() async {
+    try {
+      final me = await _api.getMe();
+      final pic = me['profile_pic_url'] as String?;
+      final name = me['username'] as String?;
+      if (state.token == null) return; // logged out meanwhile
+      state = state.copyWith(
+        profilePicUrl: pic,
+        clearProfilePic: pic == null,
+        username: name,
+      );
+      try {
+        if (pic == null) {
+          await _storage.delete(key: AppConstants.profilePicUrlStorageKey);
+        } else {
+          await _storage.write(
+              key: AppConstants.profilePicUrlStorageKey, value: pic);
+        }
+        if (name != null) {
+          await _storage.write(key: AppConstants.usernameStorageKey, value: name);
+        }
+      } catch (_) {}
+    } catch (_) {}
   }
 
   /// Signs in, optionally with a second factor.
@@ -220,13 +253,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
       try {
         final me = await _api.getMe();
         profilePicUrl = me['profile_pic_url'] as String?;
-        if (profilePicUrl != null) {
-          try {
+        try {
+          // Clear a stale stored photo too, or the next restart restores it.
+          if (profilePicUrl != null) {
             await _storage.write(
                 key: AppConstants.profilePicUrlStorageKey,
                 value: profilePicUrl);
-          } catch (_) {}
-        }
+          } else {
+            await _storage.delete(key: AppConstants.profilePicUrlStorageKey);
+          }
+        } catch (_) {}
       } catch (_) {}
 
       state = AuthState(
