@@ -346,27 +346,36 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
     }
   }
 
+  /// Back from a transient overlay or a screen lock ('inactive' → 'resumed'
+  /// with no 'paused'): the student never left, so the attempt must go on.
+  ///
+  /// This used to call /start, which on an in-progress attempt means "left and
+  /// came back" and finalizes it. Locking the phone, letting it auto-lock while
+  /// thinking, or pulling down Notification Center ended the test ("You left
+  /// the test…", 0 marks) — reproduced on the iPhone SE simulator. /save
+  /// stores the answers and returns the time left without ending anything; it
+  /// answers 410 once the deadline has passed and 409 if the attempt was
+  /// already finalized (another device, or the backstop).
   Future<void> _refreshAttemptOnResume() async {
     final api = ref.read(apiClientProvider);
+    _flushAnswers();
     try {
-      final data = await api.startTestAttempt(widget.testId);
-      if (data['is_finalized'] == true) {
-        if (!mounted) return;
-        _submitted = true;
-        await _showResultDialog(
-          score: (data['score'] as num?)?.toDouble() ?? 0,
-          autoSubmitted: data['auto_submitted'] == true,
-          leftTest: attemptEndedByLeaving(data),
-        );
-        _leaveTest();
-        return;
-      }
+      final data = await api.saveTestAnswers(
+        widget.testId,
+        Map<String, dynamic>.from(_answers),
+      );
+      _lastSavedSnapshot = _answers.toString();
       // Resync remaining time so the on-screen timer reflects real time spent
-      // backgrounded.
+      // locked or behind an overlay.
       if (!mounted) return;
       setState(() {
         _initialSeconds = (data['remaining_seconds'] as num?)?.toInt() ?? 0;
       });
+    } on DioException catch (e) {
+      final code = e.response?.statusCode;
+      if (code == 410 || code == 409) {
+        await _handleServerFinalization();
+      }
     } catch (_) {
       // Stale UI is fine; the next autosave will eventually surface a 410.
     }

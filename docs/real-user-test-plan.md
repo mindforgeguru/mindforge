@@ -1021,3 +1021,21 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Re-probe: ten concurrent starts → all 200, attempt in progress. Starting again 11 s later → finalized and auto-submitted, as the policy intends.
   - `tests/test_duplicate_start.py` (5 tests). Backend: 712 passed.
   - Clean-up: probe attempts deleted, test 485's `expires_at` restored to its original value, bulk8_31 unchanged (15 XP, no XP for test 485).
+
+### 2026-11-27 — online test: Notification Center / screen overlays ended the attempt
+
+- **Bug fixed: glancing at Notification Center during a test ended the test** (score of whatever was saved).
+  - The test screen already skips `inactive` (overlays) and submits only on `paused`/`hidden`.
+  - But on the way back (`inactive` → `resumed`) it called `/start` to resync the timer, and on an in-progress attempt the server reads `/start` as "left and came back" and finalizes it.
+  - Reproduced on the iPhone SE simulator as bulk8_31 on test 485 (window temporarily extended):
+    1. answered Q1 and waited for autosave;
+    2. pulled down Notification Center, then pressed Home to dismiss it;
+    3. the log shows `/start` and no `/submit`, so the app was never paused;
+    4. the attempt was finalized and auto-submitted, and the app showed "Test Ended — You left the test…".
+  - Any return from a transient overlay takes the same path: Control Center, call banners, and the system sheets that put the app in `inactive` without backgrounding it.
+  - Fix (`test_attempt_screen.dart`): the resume refresh calls `/save` instead. That stores the answers and returns `remaining_seconds` without ending anything. A 410 (time up) or 409 (already finalized elsewhere) goes to the normal end-of-test handling.
+  - Re-test: Notification Center → Home → the test continues, the log shows `/save` only, the attempt stays in progress with its answer, and the timer resyncs.
+  - A real exit (Home to the home screen) still submits: `/submit` 201, "You left the test…".
+- **Not a bug:** one run showed a fresh attempt being finalized. That was caused by my deleting a row mid-flow: the result dialog's `/start` then created a new attempt, and my later Start tap, more than 10 s on, ended it.
+- **Clean-up:** probe attempts deleted, test 485's `expires_at` restored, bulk8_31 unchanged (15 XP, no test-485 XP).
+- `flutter test`: 303 passed.
