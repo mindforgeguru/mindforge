@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, Response, JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
+import asyncio
 import logging
 
 from sqlalchemy.exc import DBAPIError
@@ -361,6 +362,17 @@ async def _ws_account_allows(user_id: int, payload: dict) -> bool:
     )
 
 
+WS_RECHECK_SECONDS = 30
+
+
+async def _ws_session_still_valid(user_id: int, payload: dict) -> bool:
+    """The handshake's session checks, for a socket that is already open."""
+    jti = payload.get("jti")
+    if jti and await redis_manager.is_access_jti_revoked(jti):
+        return False
+    return await _ws_account_allows(user_id, payload)
+
+
 @app.websocket("/ws/{user_id}")
 async def websocket_endpoint(
     websocket: WebSocket,
@@ -414,9 +426,28 @@ async def websocket_endpoint(
 
     await ws_manager.connect(websocket, user_id)
     try:
+        next_check = asyncio.get_running_loop().time() + WS_RECHECK_SECONDS
         while True:
-            # Keep connection alive; receive any client-side pings
-            data = await websocket.receive_text()
+            # Keep connection alive; receive any client-side pings. The
+            # timeout makes the loop wake even when a client never sends.
+            try:
+                data = await asyncio.wait_for(
+                    websocket.receive_text(), timeout=WS_RECHECK_SECONDS)
+            except asyncio.TimeoutError:
+                data = None
+            # The handshake checks ran once; an open socket outlived them.
+            # After "end every session" (MPIN change, refresh-token theft) or
+            # a deactivation, the old token got 401 over HTTP but the socket
+            # kept streaming live events. Re-check at least every
+            # WS_RECHECK_SECONDS and close the socket when the session is over.
+            # Plain token expiry is not a reason: the app keeps its socket
+            # across refreshes and reconnects with a fresh token on close.
+            now = asyncio.get_running_loop().time()
+            if now >= next_check:
+                next_check = now + WS_RECHECK_SECONDS
+                if not await _ws_session_still_valid(user_id, payload):
+                    await websocket.close(code=POLICY_VIOLATION)
+                    break
             if data == "ping":
                 await websocket.send_text("pong")
     except WebSocketDisconnect:

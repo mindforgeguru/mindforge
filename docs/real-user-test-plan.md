@@ -977,3 +977,18 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Reach: the app doesn't call this endpoint (`createGrade` has no caller), so this was only reachable by a teacher calling the API directly.
   - **Noted:** offline marks saved through the app's bulk path award no XP, while this endpoint does. That's a product inconsistency, left as is.
 - Backend: 705 passed.
+
+### 2026-11-27 — open WebSockets after a session ends
+
+- **Bug fixed (security): "end every session" didn't reach an open live connection.**
+  - The `/ws/{user_id}` handshake checks the token, revoked JTIs and the account (deleted, deactivated, unapproved, issued before an MPIN reset), but only once.
+  - Probe on bulk8_32: open socket → `ping`/`pong` → MPIN change (which ends all sessions) → the old token gets **401** over HTTP, but the socket still answered **pong**. It would have kept receiving live grades, homework and broadcasts.
+  - The same held after an admin deactivated the account. A stolen session cut off by replay detection or an MPIN change kept its live feed.
+  - Fix (`main.py`): the receive loop wakes at least every 30 s (`WS_RECHECK_SECONDS`), re-runs the session checks, and closes with 1008 when they fail. Plain token expiry doesn't close the socket; the app reconnects with a fresh token anyway.
+  - **Verified live:**
+    - revoke all sessions → socket closed **1008** within 30 s;
+    - admin deactivation → closed **1008**;
+    - a healthy session stayed up through about 80 s of re-checks.
+  - bulk8_32 was reactivated afterwards and signs in (200). Its parent bulk8_32_p was already inactive and is unchanged.
+  - Tests: two added to `tests/test_websocket_auth.py`, both falsified by disabling the re-check. Backend: 707 passed.
+  - Register updated (refresh-token / session row).

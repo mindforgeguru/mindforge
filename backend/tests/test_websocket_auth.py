@@ -226,3 +226,50 @@ def test_account_check_refuses_a_deactivated_account():
 
 def test_account_check_refuses_an_unapproved_account():
     assert _account_allows(_account(is_approved=False)) is False
+
+
+# ── Re-check on an open socket ────────────────────────────────────────────────
+# The handshake checks ran once. After "end every session" (MPIN change,
+# refresh-token theft) or a deactivation, HTTP answered 401 but an open socket
+# kept streaming live events. The loop now re-runs the session checks at least
+# every WS_RECHECK_SECONDS. Here the interval is 1 ms and each receive takes
+# 2 ms, so every wake-up is a timed re-check. Falsified: remove the re-check
+# and the first test fails (close never awaited).
+
+async def _run_open_socket(account_results, wakeups=3):
+    from fastapi import WebSocketDisconnect
+    from main import websocket_endpoint
+    token = create_access_token(data={"sub": "42", "role": "student"})
+    ws = _fake_ws()
+
+    calls = {"n": 0}
+
+    async def _slow_receive():
+        calls["n"] += 1
+        if calls["n"] > wakeups:
+            raise WebSocketDisconnect()
+        await asyncio.sleep(0.002)
+        return "ping"
+
+    ws.receive_text = _slow_receive
+    check = AsyncMock(side_effect=list(account_results))
+    with patch("main.ws_manager") as wsm, \
+         patch("main.WS_RECHECK_SECONDS", 0.001), \
+         patch("main._ws_account_allows", check):
+        wsm.connect = AsyncMock()
+        wsm.disconnect = AsyncMock()
+        await websocket_endpoint(websocket=ws, user_id=42, token=token)
+    return ws, check, wsm
+
+
+def test_open_socket_is_closed_when_the_session_ends():
+    # Handshake passes, then the account check fails on the first re-check.
+    ws, _, _ = asyncio.run(_run_open_socket([True, False]))
+    ws.close.assert_awaited_once_with(code=POLICY_VIOLATION)
+
+
+def test_open_socket_stays_up_while_the_session_is_live():
+    ws, check, wsm = asyncio.run(_run_open_socket([True] * 10))
+    ws.close.assert_not_awaited()
+    assert check.await_count >= 3  # handshake plus re-checks
+    wsm.disconnect.assert_awaited()  # left through the client's disconnect
