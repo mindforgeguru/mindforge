@@ -13,6 +13,7 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
+from app.core.optional_subjects import OPTIONAL_SUBJECTS, takes_subject, takes_subject_clause
 from app.core.database import get_db
 from app.core.redis_client import redis_manager
 from app.core.security import get_current_student
@@ -65,11 +66,7 @@ router = APIRouter()
 
 # Maps the short code stored in StudentProfile.additional_subjects
 # → the full subject name stored in Test.subject (from the teacher dropdown).
-_OPTIONAL_SUBJECT_MAP = {
-    "ai": "Artificial Intelligence",
-    "economics": "Economics",
-    "computer": "Computer Applications",
-}
+_OPTIONAL_SUBJECT_MAP = OPTIONAL_SUBJECTS
 
 
 def _apply_subject_filter(query, profile):
@@ -503,6 +500,10 @@ async def _expected_takers(db: AsyncSession, test: Test) -> set[int]:
     )
     if test.expires_at is not None:
         query = query.where(User.created_at <= test.expires_at)
+    # An optional-subject test only counts for students who chose the subject.
+    opted = takes_subject_clause(StudentProfile.additional_subjects, test.subject)
+    if opted is not None:
+        query = query.where(opted)
     return {row[0] for row in (await db.execute(query)).all()}
 
 
@@ -778,7 +779,8 @@ async def _ensure_test_in_student_grade(
     profile = await get_student_profile_cached(student_id, db)
     if (profile is None
             or profile.grade != test.grade
-            or profile.school_id != test.school_id):
+            or profile.school_id != test.school_id
+            or not takes_subject(profile.additional_subjects, test.subject)):
         raise HTTPException(status_code=404, detail="Test not found.")
 
 

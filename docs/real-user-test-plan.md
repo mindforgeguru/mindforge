@@ -1075,3 +1075,19 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
     - republish while empty → 400.
   - The teacher's editor already shows the server's message in its "Save failed" snackbar.
   - `tests/test_test_publishing.py` (4 tests). Backend: 716 passed. Test 498 deleted.
+
+### 2026-11-27 — optional-subject tests zeroed the whole grade
+
+- **Bug fixed: when an optional-subject quiz closed, every student in the grade who doesn't take that subject got a 0.**
+  - The pending and offline lists hide Economics, AI and Computer Applications tests from students who didn't choose them (`_apply_subject_filter`). But the missed-test sweep (`_expected_takers`) went by grade alone.
+  - Probe: an expired, published Economics online test in Sunrise grade 8 (no student there takes Economics). One `/tests/pending` call → **64 finalized 0/10 submissions and 64 grade rows**. The test then appeared in bulk8_32's Completed list.
+  - The same blind spot was in two more places:
+    - the "New quiz available" push went to every student and parent in the grade;
+    - `/start` by test ID only checked the grade.
+  - Fix: `app/core/optional_subjects.py` (`takes_subject`, `takes_subject_clause`), now used by the sweep, the push recipients and `/start` (404, the same as an out-of-grade test). The subject filter reads its map from the same module.
+  - Re-probe, with bulk8_32 temporarily opted into Economics:
+    - the sweep created exactly one 0 (bulk8_32's) and marked the test fully graded;
+    - bulk8_31 (not opted in) calling `/start` → 404.
+  - The opt-in was reset and the probe test deleted.
+  - Existing data: no wrongly-zeroed optional-subject rows on the local stack. **Production is unchecked.** Once this is deployed, a read-only query for auto-submitted, empty-answer submissions on optional-subject tests by students not opted in would show whether any real students got such a 0.
+  - `tests/test_optional_subjects.py` (3 tests). Backend: 719 passed.

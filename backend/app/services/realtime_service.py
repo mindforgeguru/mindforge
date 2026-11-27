@@ -22,6 +22,7 @@ from typing import Iterable, Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.optional_subjects import takes_subject
 from app.core.push_recipients import can_receive_push
 from app.core.redis_client import redis_manager
 from app.models.user import StudentProfile, User, UserRole
@@ -191,6 +192,8 @@ async def announce_test_to_students(db: AsyncSession, test) -> None:
         )
     )).scalars().all()
 
+    # Only students who take the subject (an optional one is opt-in).
+    profiles = [p for p in profiles if takes_subject(p.additional_subjects, test.subject)]
     all_user_ids = {p.user_id for p in profiles}
     all_user_ids.update(p.parent_user_id for p in profiles if p.parent_user_id)
     token_map = {
