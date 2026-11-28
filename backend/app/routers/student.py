@@ -19,7 +19,7 @@ from app.core.redis_client import redis_manager
 from app.core.security import get_current_student
 from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
 from app.models.attendance import Attendance
-from app.models.grade import Grade
+from app.models.grade import GradeType, Grade
 from app.models.test import Test, TestSubmission, TestType
 from app.models.timetable import TimetableSlot
 from app.models.user import StudentProfile, User
@@ -406,19 +406,20 @@ async def _attach_class_stats(db, grades, school_id):
 @router.get("/grades", response_model=List[GradeResponse])
 async def get_my_grades(
     subject: Optional[str] = Query(None),
-    grade_type: Optional[str] = Query(None),
+    # The enum, not a str: GradeType("bogus") used to raise inside the handler
+    # and come back as a 500; FastAPI now answers 422.
+    grade_type: Optional[GradeType] = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     current_student: User = Depends(get_current_student),
 ):
     """Get the current student's grades, optionally filtered by subject and/or grade_type."""
-    from app.models.grade import GradeType as GT
     query = select(Grade).where(Grade.student_id == current_student.id)
     if subject:
         query = query.where(Grade.subject == subject)
     if grade_type:
-        query = query.where(Grade.grade_type == GT(grade_type))
+        query = query.where(Grade.grade_type == grade_type)
     result = await db.execute(query.order_by(Grade.created_at.desc()).offset(skip).limit(limit))
     grades = result.scalars().all()
     return await _attach_class_stats(db, grades, current_student.school_id)

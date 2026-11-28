@@ -15,6 +15,7 @@ from app.core.security import get_current_parent
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_today
 from app.core.mpin_guard import mpin_matches
+from app.models.grade import GradeType
 from app.models.attendance import Attendance, AttendanceStatus
 from app.models.fees import FeePayment, FeeStructure, PaymentInfo
 from app.models.grade import Grade
@@ -232,7 +233,7 @@ async def get_child_timetable(
 @router.get("/child/grades", response_model=List[GradeResponse])
 async def get_child_grades(
     subject: Optional[str] = Query(None),
-    grade_type: Optional[str] = Query(None),  # "online" | "offline"
+    grade_type: Optional[GradeType] = Query(None),  # online | offline | manual
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),

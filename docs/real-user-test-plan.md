@@ -1238,3 +1238,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Fix: `core/pdf_options.options_map()` letters a list (A, B, C…) and ignores anything else. It lives outside `pdf_service` because other test modules stub reportlab.
   - Re-probe: both PDFs 200, about 45 KB each.
   - Test 502 deleted. `tests/test_pdf_options.py` (3 tests). Backend: 738 passed.
+
+### 2026-11-28 — day rollover; presentations; report ranges; GET sweep
+
+- **Clean:**
+  - Day rollover to Saturday 28 Nov (IST): Sunrise has weekend classes on, so the teacher workflow treats it as a school day ("create_timetable", review complete).
+  - Presentation progress is clamped to the slide count and can't go backwards; editing a log recomputes the furthest slide.
+  - Admin attendance and marks reports: start after end → 422, a bad date → 422, 1900→today and →2099 → PDF 200 in under 0.3 s.
+- **GET sweep (`docs/qa-tools/fuzz_get.py`, local only):** every GET in `/openapi.json` was called as admin, teacher, student and parent, with path ids 1, 999999, -5 and "abc", and each query parameter set to 0, -1, a huge number, "", `%00`, 2026-02-30 and 300 characters. That is 1,672 requests.
+- **Bug fixed:** `/student/grades?grade_type=<anything else>` → **500**, because `GradeType(grade_type)` raised inside the handler. `grade_type` is now typed as `GradeType` on `/student/grades` and `/parent/child/grades`, so FastAPI answers 422. Re-sweep: 1,648 requests, no 500s. `online` (3) and `offline` (1) still filter; `bogus` → 422.
+- Backend: 738 passed.
