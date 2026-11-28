@@ -1368,3 +1368,12 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - **Noted, not changed:** `slot_date` has no bounds. Slots dated 1900-01-01 and 2099-06-01 were accepted (and then deleted; those days had no other slots). The app's week navigator is unbounded too, so this is reachable but harmless: only that day's view shows it, and only period 1 of a new day sends a push.
 - **Oversized and zero path IDs:** every path-parameter endpoint, on all methods, as all four roles, with `99999999999` (past int32), `9223372036854775808` (past int64) and `0`. That was 624 requests, with no 500s, no timeouts, and no DELETE succeeding.
 - **Realtime coverage:** the server sends 26 event types. Student, teacher (and admin) and parent handlers in `realtime_sync.dart` refresh the matching lists for homework, attendance, grades, fees, tests, timetable, broadcasts (including deletes) and presentations. `profile_updated` is handled on each dashboard. A revoked account and a closed year are covered by the session checks (next request 401; sockets closed, see 2026-11-27). No gaps found.
+
+### 2026-11-28 — live updates on the phone; unread dots on a shared phone
+
+- **Live updates, checked end to end on the SE** (bulk8_32 on Home, untouched): a homework and a Grade 8 broadcast created via the teacher API appeared within seconds. That covered Recent Homework, the Homework Status pie ("Pending · 1") and Announcements. Deleting both made them disappear again, which exercises the new broadcast-delete event. No test data left.
+- **Bug fixed: unread dots were per phone, not per account.** The "last seen" times behind the red dots (Announcements, Tests, Grades for students; Announcements and Tests for parents; teacher Announcements and Grades) were stored under one key per device. On a phone shared by siblings, or by a parent and child, one account opening Announcements cleared the dot for every other account's older unread items. Nothing cleared them on an account switch.
+  - The keys now include the user id (`badgeKeyFor` in `badge_provider.dart`, unit-tested), and the notifiers rebuild when the account changes.
+  - After this update everyone sees their dots once more, since the old shared keys are no longer read.
+  - Checked on the SE: bulk8_32 opened Announcements and the dot cleared. Signed in as bulk8_31 on the same phone, the dot is still there. Stored keys: `badge_student_broadcast:12007` only.
+- `flutter test` 307 passed.

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/auth/providers/auth_provider.dart';
+
 // ─── Keys ─────────────────────────────────────────────────────────────────────
 const _kStudentBroadcast = 'badge_student_broadcast';
 const _kTeacherBroadcast = 'badge_teacher_broadcast';
@@ -44,44 +46,55 @@ class BadgeNotifier extends StateNotifier<DateTime?> {
 final studentBroadcastBadgeNotifier =
     StateNotifierProvider<BadgeNotifier, DateTime?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
-  return BadgeNotifier(prefs, _kStudentBroadcast);
+  return BadgeNotifier(prefs, _perUser(_kStudentBroadcast, ref));
 });
 
 final teacherBroadcastBadgeNotifier =
     StateNotifierProvider<BadgeNotifier, DateTime?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
-  return BadgeNotifier(prefs, _kTeacherBroadcast);
+  return BadgeNotifier(prefs, _perUser(_kTeacherBroadcast, ref));
 });
 
 final parentBroadcastBadgeNotifier =
     StateNotifierProvider<BadgeNotifier, DateTime?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
-  return BadgeNotifier(prefs, _kParentBroadcast);
+  return BadgeNotifier(prefs, _perUser(_kParentBroadcast, ref));
 });
 
 final studentTestBadgeNotifier =
     StateNotifierProvider<BadgeNotifier, DateTime?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
-  return BadgeNotifier(prefs, _kStudentTest);
+  return BadgeNotifier(prefs, _perUser(_kStudentTest, ref));
 });
 
 final parentTestBadgeNotifier =
     StateNotifierProvider<BadgeNotifier, DateTime?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
-  return BadgeNotifier(prefs, _kParentTest);
+  return BadgeNotifier(prefs, _perUser(_kParentTest, ref));
 });
 
 final studentGradeBadgeNotifier =
     StateNotifierProvider<BadgeNotifier, DateTime?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
-  return BadgeNotifier(prefs, _kStudentGrade);
+  return BadgeNotifier(prefs, _perUser(_kStudentGrade, ref));
 });
 
 final teacherGradeBadgeNotifier =
     StateNotifierProvider<BadgeNotifier, DateTime?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
-  return BadgeNotifier(prefs, _kTeacherGrade);
+  return BadgeNotifier(prefs, _perUser(_kTeacherGrade, ref));
 });
+
+/// "Last seen" is stored per account, not per device: on a phone shared by
+/// siblings, or by a parent and child, one account opening Announcements
+/// used to clear the dot for everyone else's older unread items. Watching
+/// the user id also rebuilds the notifier when the account changes.
+String _perUser(String key, Ref ref) =>
+    badgeKeyFor(key, ref.watch(authProvider.select((s) => s.userId)));
+
+/// The stored key for [key] as seen by [userId] (the bare key when signed out).
+String badgeKeyFor(String key, int? userId) =>
+    userId == null ? key : '$key:$userId';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
