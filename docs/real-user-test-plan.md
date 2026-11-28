@@ -1269,3 +1269,18 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Checked on the SE as bulk8_56. The API checks were aarav8 (all taken, nothing flagged), bulk8_56 and the parent's two children.
 - **Points Table** (leaderboard tab) matches the server's XP values: attendance 5 per period; homework 20 on time, 10 late; tests 30/50/80/120.
 - Still clean: the GET sweep re-run (1,648 requests). Backend 738 passed, 4 skipped; `flutter test` 305 passed.
+
+### 2026-11-28 — attendance ranks; big phone photos
+
+- **Bug fixed: the attendance "Top Students" board gave tied students different ranks, in an order that could change.** Ranks were list positions, and the order among equal percentages came from how the database grouped the rows. At Sunrise every Grade 8 student shown is on 100%, and they were numbered #1 to #20.
+  - New `app/core/ranking.py` `competition_rank()`: equal percentages share a rank (all 🥇 here), listed by name; tested in `tests/test_ranking.py`.
+  - This card appears only on wide (≥ 900 px) layouts, so it was checked through the API.
+- **Bug fixed: a photo straight from a recent iPhone couldn't be uploaded.** The picker re-encoded at quality 80 but kept full resolution. A 24 MP (5712×4284) photo added to the SE simulator's library came out above the server's 5 MB cap, and the upload was refused with 413.
+  - `pickImageBytes` now caps the longer side on iOS/Android: 1600 px for profile photos (student, teacher, admin, admin-set teacher photo), 2048 px for the school logo and payment QR.
+  - Re-run on the SE: the same photo uploads, stored as 1600×1200, about 1 MB. The test avatar was removed afterwards.
+  - Web still sends the original (the picker's resizer breaks there; see `image_pick.dart`), so a very large photo picked on web is still refused with the 5 MB message.
+- Checked, fine:
+  - The XP level label ("35 / 283 XP to next level") matches `level_configs`: Level 2 starts at 283 XP.
+  - The attendance calendar and the home breakdown pie agree; the "partial" day is 24 Oct (one period absent, one present).
+- **Open question, not changed:** the Grades → Analysis view still counts a missed test as 0% in the average, best/lowest and trend. A missed test does score 0, so this may be intended; the home chart now leaves missed tests out.
+- Backend 741 passed, 4 skipped; `flutter test` 305 passed.

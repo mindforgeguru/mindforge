@@ -1018,7 +1018,7 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
 
   Future<void> _uploadQr() async {
     final picker = ImagePicker();
-    final picked = await pickImageBytes(picker, imageQuality: 90);
+    final picked = await pickImageBytes(picker, imageQuality: 90, maxDimension: 2048);
     if (picked == null) return;
     setState(() => _uploadingQr = true);
     try {

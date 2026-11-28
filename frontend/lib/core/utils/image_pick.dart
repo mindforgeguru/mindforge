@@ -13,14 +13,22 @@ import 'package:image_picker/image_picker.dart';
 /// read succeeds. We lose nothing meaningful: the backend strips EXIF,
 /// re-encodes the image, and enforces the size cap server-side. Native
 /// platforms keep client-side downscaling, where the picker works correctly.
+///
+/// [maxDimension] caps the longer side on native. Without it a photo from a
+/// recent iPhone (24–48 MP) stays full size even at quality 80 — several MB
+/// over the server's 5 MB cap — and the upload was refused with 413. 1600 px
+/// is plenty for an avatar; the logo and payment QR pass 2048.
 Future<({Uint8List bytes, String name})?> pickImageBytes(
   ImagePicker picker, {
   ImageSource source = ImageSource.gallery,
   int imageQuality = 85,
+  double maxDimension = 1600,
 }) async {
   final picked = await picker.pickImage(
     source: source,
     imageQuality: kIsWeb ? null : imageQuality,
+    maxWidth: kIsWeb ? null : maxDimension,
+    maxHeight: kIsWeb ? null : maxDimension,
   );
   if (picked == null) return null;
   final bytes = await picked.readAsBytes();

@@ -13,6 +13,7 @@ from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
+from app.core.ranking import competition_rank
 from app.core.optional_subjects import OPTIONAL_SUBJECTS, hide_untaken, takes_subject, takes_subject_clause
 from app.core.database import get_db
 from app.core.redis_client import redis_manager
@@ -228,20 +229,26 @@ async def get_class_attendance_leaderboard(
         present_r = row.present or 0
         pct_map[row.student_id] = round((present_r / total_r * 100) if total_r > 0 else 0.0, 1)
 
-    # Sort by percentage descending, take top N
-    sorted_ids = sorted(pct_map.keys(), key=lambda sid: pct_map[sid], reverse=True)[:limit]
-
-    # Fetch usernames + profile pic
+    # Fetch usernames + profile pic for everyone with records: ties are
+    # broken by name, so the cut-off can't be taken before the names are known.
     users_result = await db.execute(
         select(User.id, User.username, User.profile_pic_url)
-        .where(User.id.in_(sorted_ids))
+        .where(User.id.in_(list(pct_map)))
     )
     user_map = {row[0]: {"username": row[1], "profile_pic_url": row[2]} for row in users_result.all()}
 
+    # Competition ranks: students on the same percentage share a rank, listed
+    # by name. Ranking by position gave every 100% student a different rank,
+    # in whatever order the database grouped them — it could change between
+    # refreshes.
+    ranked = competition_rank(
+        [sid for sid in pct_map if sid in user_map],
+        score=lambda sid: pct_map[sid],
+        name=lambda sid: user_map[sid]["username"],
+    )[:limit]
+
     leaderboard = []
-    for rank, sid in enumerate(sorted_ids, start=1):
-        if sid not in user_map:
-            continue
+    for rank, sid in ranked:
         leaderboard.append({
             "rank": rank,
             "student_id": sid,
