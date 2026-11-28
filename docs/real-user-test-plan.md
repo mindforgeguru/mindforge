@@ -1327,4 +1327,4 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
     - the admin deletes a teacher's broadcast → 204;
     - another school's broadcast → 404 for both.
   - Checked on the SE as iyer_maths and as sunrise_admin with fresh test broadcasts. "Broadcast deleted." appears and the item disappears.
-  - Earlier rounds' QA broadcasts (#240–242, "QA race BC/BC2") are left in place; they can now be removed from the admin screen.
+  - Cleanup (user's go-ahead): earlier rounds' QA broadcasts #240–245 ("QA grade 8 note", the grade-10 "x", "QA2 all", "QA race BC" ×2, "QA race BC2") were deleted through the new admin route (each 204, audited). #232–237 from the October rounds remain.
