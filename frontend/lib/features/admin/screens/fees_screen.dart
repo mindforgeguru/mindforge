@@ -1274,13 +1274,13 @@ class _FeeStructureTileState extends ConsumerState<_FeeStructureTile> {
   void initState() {
     super.initState();
     _baseCtrl = TextEditingController(
-        text: widget.structure.baseAmount.toStringAsFixed(0));
+        text: editableAmount(widget.structure.baseAmount));
     _econCtrl = TextEditingController(
-        text: widget.structure.economicsFee.toStringAsFixed(0));
+        text: editableAmount(widget.structure.economicsFee));
     _compCtrl = TextEditingController(
-        text: widget.structure.computerFee.toStringAsFixed(0));
+        text: editableAmount(widget.structure.computerFee));
     _aiCtrl = TextEditingController(
-        text: widget.structure.aiFee.toStringAsFixed(0));
+        text: editableAmount(widget.structure.aiFee));
   }
 
   @override
@@ -1506,7 +1506,7 @@ class _PaymentLogTileState extends ConsumerState<_PaymentLogTile> {
   void initState() {
     super.initState();
     _amountCtrl = TextEditingController(
-        text: (widget.payment['amount'] as num).toStringAsFixed(0));
+        text: editableAmount(widget.payment['amount'] as num));
     _notesCtrl =
         TextEditingController(text: widget.payment['notes'] as String? ?? '');
   }

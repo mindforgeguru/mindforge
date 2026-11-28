@@ -28,6 +28,7 @@ from app.core.security import get_current_admin
 from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
 from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.mpin_guard import mpin_matches
+from app.core.money import inr
 from app.core.fee_math import total_fee_for, balance_due, would_overpay
 from app.models.academic_year import AcademicYear
 from app.models.attendance import Attendance
@@ -1326,7 +1327,7 @@ async def _refuse_overpayment(db: AsyncSession, school_id: int, profile,
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
                 f"Payment exceeds the outstanding balance of "
-                f"₹{outstanding:,.2f}. Enter ₹{outstanding:,.2f} or less."
+                f"₹{inr(outstanding)}. Enter ₹{inr(outstanding)} or less."
             ),
         )
 

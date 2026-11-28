@@ -1399,3 +1399,14 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Checked: `IYER_MATHS` → 409, `аarav8` → 409; both still pending.
   - **Slip during the check:** the same request also went to `tеacher_das` (Cyrillic е), which has no approved twin (the real teacher is `das_sci`), so it was **approved**. That changed one of the earlier rounds' pending accounts. It was set back to pending at once. Audit-log row #2327 (`approve_user`, target 12079) remains; the audit log wasn't edited.
 - Backend 751 passed, 4 skipped.
+
+### 2026-11-28 — rupee amounts: paise in edit forms, lakh grouping in PDFs
+
+- **Bug fixed: editing a payment or fee structure could silently round away paise.** The admin edit forms pre-filled amounts with `toStringAsFixed(0)`. bulk8_03's ₹0.50 payment (#3570) opened as "1", and saving the form unchanged would rewrite it as ₹1. Fee structures had the same issue (base, economics, computer and AI fees).
+  - New `editableAmount()` in `core/utils/currency.dart` (unit-tested) keeps whole rupees plain and paise to two places.
+  - Checked on the SE: the edit form for #3570 now shows "0.50". Cancelled, and the amount is still 0.50.
+- **Fixed: PDFs used Western digit grouping.** The ledger and pending-fees PDFs printed `{:,.2f}`, so ₹1 crore came out as "10,000,000.00" while the app shows "₹1,00,00,000". The same applied to the overpayment error ("outstanding balance of ₹…").
+  - New `app/core/money.inr()` does lakh/crore grouping (`tests/test_money.py`), used for all 12 PDF amounts and the error.
+  - bulk8_03's regenerated ledger: "Rs.1,00,51,999.50", "99,99,999.00", "0.50".
+- The app's displays already used `formatInr` (en_IN) everywhere; the admin Payments header shows "₹1,00,71,999.50".
+- Backend 753 passed, 4 skipped; `flutter test` 311 passed.

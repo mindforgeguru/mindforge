@@ -3,6 +3,7 @@ PDF Generation Service using ReportLab.
 Generates printable offline test papers with MIND FORGE branding.
 """
 
+from app.core.money import inr
 import io
 import logging
 from app.core.school_time import school_today
@@ -818,11 +819,11 @@ async def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic
             rows = [["Student", "Total Fee (Rs.)", "Paid (Rs.)", "Balance Due (Rs.)"]]
             grade_total = 0.0
             for s in students:
-                rows.append([_cell(s["username"]), f"{s['total_fee']:,.2f}",
-                              f"{s['total_paid']:,.2f}", f"{s['balance_due']:,.2f}"])
+                rows.append([_cell(s["username"]), f"{inr(s['total_fee'])}",
+                              f"{inr(s['total_paid'])}", f"{inr(s['balance_due'])}"])
                 grade_total += s["balance_due"]
             grand_total += grade_total
-            rows.append(["Grade Total", "", "", f"{grade_total:,.2f}"])
+            rows.append(["Grade Total", "", "", f"{inr(grade_total)}"])
             t = Table(rows, colWidths=[7*cm, 3.5*cm, 3.5*cm, 3.5*cm])
             t.setStyle(TableStyle([
                 ("BACKGROUND", (0, 0), (-1, 0), BRAND_BLUE),
@@ -842,7 +843,7 @@ async def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic
 
         story.append(HRFlowable(width="100%", thickness=1, color=BRAND_PURPLE, spaceAfter=4))
         story.append(Paragraph(
-            f"Grand Total Pending: Rs.{grand_total:,.2f}",
+            f"Grand Total Pending: Rs.{inr(grand_total)}",
             ParagraphStyle("grand", parent=getSampleStyleSheet()["Normal"],
                            fontSize=12, fontName=_BOLD,
                            textColor=BRAND_PURPLE, alignment=2, spaceAfter=4)))
@@ -876,8 +877,8 @@ async def generate_student_ledger_report(student: Dict[str, Any], academic_year:
         story.append(Paragraph("Fee Breakdown", styles["section_header"]))
         bd_rows = [["Description", "Amount (Rs.)"]]
         for item in fee_breakdown:
-            bd_rows.append([_cell(item["label"], 10), f"{item['amount']:,.2f}"])
-        bd_rows.append(["Total Fee", f"{student['total_fee']:,.2f}"])
+            bd_rows.append([_cell(item["label"], 10), f"{inr(item['amount'])}"])
+        bd_rows.append(["Total Fee", f"{inr(student['total_fee'])}"])
         bd_table = Table(bd_rows, colWidths=[12*cm, 5.5*cm])
         bd_table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), BRAND_BLUE),
@@ -898,7 +899,7 @@ async def generate_student_ledger_report(student: Dict[str, Any], academic_year:
     # ── Summary ───────────────────────────────────────────────────────────────
     summary_data = [
         ["Total Fee", "Total Paid", "Balance Due"],
-        [f"Rs.{student['total_fee']:,.2f}", f"Rs.{student['total_paid']:,.2f}", f"Rs.{student['balance_due']:,.2f}"],
+        [f"Rs.{inr(student['total_fee'])}", f"Rs.{inr(student['total_paid'])}", f"Rs.{inr(student['balance_due'])}"],
     ]
     st = Table(summary_data, colWidths=[5.5*cm, 5.5*cm, 5.5*cm])
     st.setStyle(TableStyle([
@@ -929,7 +930,7 @@ async def generate_student_ledger_report(student: Dict[str, Any], academic_year:
                 # The school's date, not UTC's (a 01:30 IST payment is the next day).
                 from app.core.school_time import school_date_label
                 paid_at = school_date_label(paid_at)
-            pay_rows.append([str(i), paid_at, f"{float(p['amount']):,.2f}", _cell(p.get("notes") or "—")])
+            pay_rows.append([str(i), paid_at, f"{inr(float(p['amount']))}", _cell(p.get("notes") or "—")])
         pt = Table(pay_rows, colWidths=[1*cm, 4*cm, 4*cm, 8.5*cm])
         pt.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), BRAND_BLUE),
@@ -945,7 +946,7 @@ async def generate_student_ledger_report(student: Dict[str, Any], academic_year:
         story.append(pt)
 
     story.append(Spacer(1, 6*mm))
-    status_text = "FULLY PAID" if student["balance_due"] <= 0 else f"BALANCE DUE: Rs.{student['balance_due']:,.2f}"
+    status_text = "FULLY PAID" if student["balance_due"] <= 0 else f"BALANCE DUE: Rs.{inr(student['balance_due'])}"
     status_color = colors.HexColor("#2E7D32") if student["balance_due"] <= 0 else colors.HexColor("#B71C1C")
     story.append(Paragraph(status_text, ParagraphStyle("status", parent=getSampleStyleSheet()["Normal"],
                                                         fontSize=13, fontName=_BOLD,

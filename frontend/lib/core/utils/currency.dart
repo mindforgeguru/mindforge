@@ -18,3 +18,11 @@ String formatInr(num amount) {
     decimalDigits: hasPaise ? 2 : 0,
   ).format(amount);
 }
+
+/// An amount as plain text for an edit field: whole rupees without decimals,
+/// paise kept (`40000`, `0.50`). `toStringAsFixed(0)` turned a ₹0.50 payment
+/// into "1", and saving the form unchanged then rewrote it as ₹1.
+String editableAmount(num amount) {
+  final hasPaise = (amount.abs() * 100).round() % 100 != 0;
+  return amount.toStringAsFixed(hasPaise ? 2 : 0);
+}
