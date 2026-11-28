@@ -140,6 +140,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   // The MPIN cells as one tab stop, so a keyboard can type the MPIN — the
   // keypad's keys are tap-only.
   final _pinFocus = FocusNode(debugLabel: 'mpin');
+  // Submit checks point at the field they're about: on a phone the form runs
+  // to several screens, and a snackbar about a field scrolled out of sight
+  // left people hunting for it.
+  final _usernameFocus = FocusNode(debugLabel: 'username');
+  final _phoneFocus = FocusNode(debugLabel: 'phone');
+  final _parentUsernameFocus = FocusNode(debugLabel: 'parentUsername');
+  final _parentMpinFocus = FocusNode(debugLabel: 'parentMpin');
+  // A submit error shown under the text field it's about (the login screen
+  // doesn't resize for the keyboard, so a snackbar would sit behind it).
+  // Cleared as soon as that field is edited.
+  final Map<FocusNode, String> _fieldErrors = {};
+  final _schoolSectionKey = GlobalKey(debugLabel: 'school');
+  final _mpinSectionKey = GlobalKey(debugLabel: 'mpin');
   bool _isRegister = false;
   String _selectedRole = 'student';
   int _selectedGrade = 8;
@@ -229,6 +242,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadSchools();
+    for (final (ctrl, focus) in [
+      (_usernameController, _usernameFocus),
+      (_phoneController, _phoneFocus),
+      (_parentUsernameController, _parentUsernameFocus),
+      (_parentMpinController, _parentMpinFocus),
+    ]) {
+      // The controller also notifies on cursor moves, which focusing the
+      // field causes, so clear only when the text itself changes.
+      var lastText = ctrl.text;
+      ctrl.addListener(() {
+        if (ctrl.text == lastText) return;
+        lastText = ctrl.text;
+        if (_fieldErrors.containsKey(focus) && mounted) {
+          setState(() => _fieldErrors.remove(focus));
+        }
+      });
+    }
   }
 
   // The list was loaded once, so a school suspended or restored while this
@@ -278,6 +308,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     _parentUsernameController.dispose();
     _parentMpinController.dispose();
     _pinFocus.dispose();
+    _usernameFocus.dispose();
+    _phoneFocus.dispose();
+    _parentUsernameFocus.dispose();
+    _parentMpinFocus.dispose();
     super.dispose();
   }
 
@@ -334,50 +368,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     });
   }
 
-  Future<void> _submit() async {
-    final username = _usernameController.text.trim();
-    if (username.isEmpty) {
-      _showSnack('Please enter your username.');
+  /// Shows [message] and brings the field it's about into view: a text
+  /// field by focusing it, anything else by scrolling to [section].
+  void _flag(String message, {FocusNode? focus, GlobalKey? section}) {
+    if (focus != null) {
+      // Focusing scrolls the field into view; the message goes under it.
+      setState(() => _fieldErrors[focus] = message);
+      focus.requestFocus();
       return;
     }
+    _showSnack(message);
+    final ctx = section?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 250), alignment: 0.2);
+    }
+  }
+
+  Future<void> _submit() async {
+    // Checked in the order the fields appear on screen, top to bottom.
+    final username = _usernameController.text.trim();
     // A school must be chosen whenever the picker has options (usernames are
     // unique per school). Skipped only if the list failed to load, where the
     // backend falls back to the sole school. Signing in as the platform owner
     // counts as a choice — it deliberately sends no school at all.
-    if (_schools.isNotEmpty && _selectedSchoolId == null) {
-      _showSnack('Please select your school.');
+    // The owner option is never rendered in register mode, so a sentinel
+    // there means stale state rather than a real choice.
+    if ((_schools.isNotEmpty && _selectedSchoolId == null) ||
+        (_isRegister && _selectedSchoolId == _ownerSchoolSentinel)) {
+      _flag('Please select your school.', section: _schoolSectionKey);
       return;
     }
-    // Belt and braces: the owner option is never rendered in register mode, so
-    // a sentinel here means stale state rather than a real choice.
-    if (_isRegister && _selectedSchoolId == _ownerSchoolSentinel) {
-      _showSnack('Please select your school.');
-      return;
-    }
-    if (_enteredPin.length < 6) {
-      _showSnack('Please enter your 6-digit MPIN.');
+    if (username.isEmpty) {
+      _flag('Please enter your username.', focus: _usernameFocus);
       return;
     }
     final notifier = ref.read(authProvider.notifier);
+    final isStudent = _isRegister && _selectedRole == 'student';
+    final isTeacher = _isRegister && _selectedRole == 'teacher';
+    final isParent = _selectedRole == 'parent';
+    final phone = _phoneController.text.trim();
+    final email = _emailController.text.trim();
+    // Every student account must be linked to a parent. Account deletion
+    // can only be performed by the parent (or an admin) — without a
+    // parent in place the student has no way to be deleted later.
+    final parentUsernameTrimmed = _parentUsernameController.text.trim();
+    final parentMpinTrimmed = _parentMpinController.text.trim();
     if (_isRegister) {
-      final isStudent = _selectedRole == 'student';
-      final isTeacher = _selectedRole == 'teacher';
-      final isParent = _selectedRole == 'parent';
-      final phone = _phoneController.text.trim();
-      final email = _emailController.text.trim();
-
       if (!isParent && phone.isEmpty) {
-        _showSnack('Phone number is required.');
+        _flag('Phone number is required.', focus: _phoneFocus);
         return;
       }
-
-      // Every student account must be linked to a parent. Account deletion
-      // can only be performed by the parent (or an admin) — without a
-      // parent in place the student has no way to be deleted later.
-      final parentUsernameTrimmed = _parentUsernameController.text.trim();
-      final parentMpinTrimmed = _parentMpinController.text.trim();
       if (isStudent && parentUsernameTrimmed.isEmpty) {
-        _showSnack("Parent's username is required to register a student.");
+        _flag("Parent's username is required to register a student.",
+            focus: _parentUsernameFocus);
         return;
       }
       // Parent's MPIN is required for student registration. If the parent
@@ -385,7 +429,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       // the parent doesn't exist yet, this becomes the new parent's MPIN
       // — never reuses the student's MPIN.
       if (isStudent && parentMpinTrimmed.length != 6) {
-        _showSnack("Parent's 6-digit MPIN is required to register a student.");
+        _flag("Parent's 6-digit MPIN is required to register a student.",
+            focus: _parentMpinFocus);
         return;
       }
       // The server now requires it too; say so here instead of after a round trip.
@@ -393,7 +438,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         _showSnack('Choose at least one subject you teach.');
         return;
       }
-
+    }
+    if (_enteredPin.length < 6) {
+      _flag('Please enter your 6-digit MPIN.', section: _mpinSectionKey);
+      return;
+    }
+    if (_isRegister) {
       final ok = await notifier.register(
         username,
         _enteredPin,
@@ -540,6 +590,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     String? helper,
     String? hint,
     Widget? suffix,
+    String? error,
   }) {
     OutlineInputBorder b(Color c, double w) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(_Wp.rField),
@@ -565,6 +616,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       border: b(_Wp.line, _Wp.rule),
       enabledBorder: b(_Wp.line, _Wp.rule),
       focusedBorder: b(_Wp.heat, 2),
+      errorText: error,
+      errorMaxLines: 3,
+      errorStyle: _Wp.text(12.5, color: _Wp.alarm),
+      errorBorder: b(_Wp.alarm, _Wp.rule),
+      focusedErrorBorder: b(_Wp.alarm, 2),
       counterText: '',
     );
   }
@@ -981,15 +1037,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           SizedBox(height: gap + 6),
 
           // ── School ──────────────────────────────────────────
-          _schoolField(),
+          KeyedSubtree(key: _schoolSectionKey, child: _schoolField()),
           if (!_schoolsLoading && _schools.isNotEmpty) SizedBox(height: gap),
 
           // ── Username ────────────────────────────────────────
           TextField(
             key: LoginKeys.username,
             controller: _usernameController,
+            focusNode: _usernameFocus,
             style: _Wp.text(16, color: _Wp.navy),
-            decoration: _dec('Username', icon: Icons.person_outline),
+            decoration: _dec('Username',
+                icon: Icons.person_outline,
+                error: _fieldErrors[_usernameFocus]),
             inputFormatters: [
               FilteringTextInputFormatter.deny(RegExp(r'\s')),
             ],
@@ -1031,6 +1090,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             TextField(
               key: LoginKeys.phone,
               controller: _phoneController,
+              focusNode: _phoneFocus,
               style: _Wp.text(16, color: _Wp.navy),
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
@@ -1042,6 +1102,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 helper: _selectedRole == 'student'
                     ? "You can use your parent's number."
                     : null,
+                error: _fieldErrors[_phoneFocus],
               ),
             ),
             SizedBox(height: gap),
@@ -1121,10 +1182,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               SizedBox(height: gap + 2),
               TextField(
                 controller: _parentUsernameController,
+                focusNode: _parentUsernameFocus,
                 style: _Wp.text(16, color: _Wp.navy),
                 decoration: _dec(
                   "Parent's username *",
                   icon: Icons.family_restroom,
+                  error: _fieldErrors[_parentUsernameFocus],
                   helper: 'Required. If the parent does not have an '
                       'account yet, one will be created with the '
                       "Parent's MPIN you enter below.",
@@ -1137,6 +1200,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               SizedBox(height: gap),
               TextField(
                 controller: _parentMpinController,
+                focusNode: _parentMpinFocus,
                 obscureText: _obscureParentMpin,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
@@ -1144,6 +1208,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 decoration: _dec(
                   "Parent's 6-digit MPIN *",
                   icon: Icons.lock_outline,
+                  error: _fieldErrors[_parentMpinFocus],
                   helper: 'If the parent already has an account this '
                       "must match their MPIN. Don't reuse the "
                       "student's MPIN.",
@@ -1171,6 +1236,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
           // ── MPIN ────────────────────────────────────────────
           Row(
+            key: _mpinSectionKey,
             children: [
               Expanded(
                 child: Text(

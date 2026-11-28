@@ -1342,3 +1342,19 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Android is unaffected by this (taps there use the same routes, now corrected).
   - Options: upgrade firebase_messaging (latest 17.1.0, which means firebase_core 3→5 and the rest of the Firebase suite, and flutter_local_notifications 17→23), or move iOS off the UIScene lifecycle. Each needs testing of push on a real device.
 - Backend 748 passed, 4 skipped.
+
+### 2026-11-28 — admin XP adjust, attendance edges, Request Access form on iPhone SE
+
+- **Admin XP adjust (API only; no screen uses `adjustStudentXp`):** a deduction larger than the balance stops at 0 XP and records the amount actually taken (−15 for a 15 XP student), capped at ±10,000 per call. The test row was removed and the balance restored.
+- **Attendance edges, all refused cleanly:**
+  - a future date, more than 14 days back, period 0, and period 7 or 9 on a 6-period day all get 422;
+  - a student listed twice in one request is refused by the schema;
+  - each record's own grade/date/period is ignored in favour of the request's.
+- **Bug fixed: the Request Access form's errors were hard to act on, on a phone.** The form is about three screens long on the SE. Submitting showed one snackbar at a time, about a field usually scrolled out of sight. The checks also ran in a different order from the form: username before school, and the MPIN keypad at the bottom before phone and parent fields higher up.
+  - Checks now run top to bottom: school, username, phone, parent username, parent MPIN, subjects, MPIN.
+  - A text-field error is shown under that field (red border and message), and the field is focused, which scrolls it into view and opens the keyboard. The error clears as soon as the text changes.
+  - A school or MPIN error scrolls that section into view, with the snackbar as before.
+  - Inline rather than a snackbar because the login screen doesn't resize for the keyboard, so a snackbar sat behind it.
+  - First build: focusing the field cleared the error straight away, because a text controller also notifies listeners on cursor moves. It now clears only on a text change.
+  - Checked on the SE: blank username → back to the Username field; then blank phone → "Phone number is required." under Phone, gone after typing a digit. Nothing was submitted (no `qa_signup_probe` account).
+- `flutter test` 305 passed.
