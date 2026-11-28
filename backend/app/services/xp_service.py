@@ -12,9 +12,9 @@ about it.
 """
 
 import logging
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -417,19 +417,40 @@ async def select_theme(
     return xp_row
 
 
+def _leaderboard_row(r) -> dict:
+    return {
+        "rank": r.rank,
+        "student_id": r.id,
+        "username": r.username,
+        "profile_pic_url": r.profile_pic_url,
+        "grade": r.grade,
+        "total_xp": r.total_xp,
+        "current_level": r.current_level,
+    }
+
+
 async def get_leaderboard(
     db: AsyncSession,
     *,
     scope: str,
     viewer: User,
     limit: int = 20,
-) -> List[dict]:
-    """Return ranked leaderboard rows for the requested scope.
+) -> Tuple[List[dict], Optional[dict]]:
+    """Return (ranked rows, the viewer's own row) for the requested scope.
 
     `class` and `grade` both filter to viewer's grade (no class/section model
-    exists yet). `school` returns the global ranking.
+    exists yet). `school` is the viewer's whole school.
+
+    Ranks are competition ranks: students on the same XP share a rank (1, 2,
+    2, 4), and are listed by name within it. Ranking by row position used to
+    put a tie in order of account creation, so of two students on 15 XP one
+    was #4 and the other #51.
+
+    The viewer's row is returned separately (None for non-students or a
+    student outside the scope) so a student below the cut-off still sees
+    where they stand.
     """
-    q = (
+    ranked = (
         select(
             User.id,
             User.username,
@@ -437,6 +458,7 @@ async def get_leaderboard(
             StudentProfile.grade,
             StudentXP.total_xp,
             StudentXP.current_level,
+            func.rank().over(order_by=desc(StudentXP.total_xp)).label("rank"),
         )
         .join(StudentProfile, StudentProfile.user_id == User.id)
         .join(StudentXP, StudentXP.student_id == User.id)
@@ -459,23 +481,18 @@ async def get_leaderboard(
             )).scalar_one_or_none()
             viewer_grade = sp
         if viewer_grade is not None:
-            q = q.where(StudentProfile.grade == viewer_grade)
+            ranked = ranked.where(StudentProfile.grade == viewer_grade)
 
-    q = q.order_by(desc(StudentXP.total_xp), User.id).limit(limit)
-
-    rows = (await db.execute(q)).all()
-    return [
-        {
-            "rank": idx + 1,
-            "student_id": r.id,
-            "username": r.username,
-            "profile_pic_url": r.profile_pic_url,
-            "grade": r.grade,
-            "total_xp": r.total_xp,
-            "current_level": r.current_level,
-        }
-        for idx, r in enumerate(rows)
-    ]
+    sq = ranked.subquery()
+    rows = (await db.execute(
+        select(sq).order_by(sq.c.rank, func.lower(sq.c.username), sq.c.id).limit(limit)
+    )).all()
+    me = None
+    if viewer.role.value == "student":
+        mine = (await db.execute(select(sq).where(sq.c.id == viewer.id))).first()
+        if mine is not None:
+            me = _leaderboard_row(mine)
+    return [_leaderboard_row(r) for r in rows], me
 
 
 async def list_levels(db: AsyncSession) -> List[LevelInfo]:

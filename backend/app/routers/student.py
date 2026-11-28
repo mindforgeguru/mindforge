@@ -1853,6 +1853,8 @@ async def get_student_dashboard_summary(
         # Without the key: these are tests the student has not taken yet.
         "pending_tests": _tests_without_answers(pending_tests),
         "offline_tests": _tests_without_answers(offline_tests),
-        "grades": [GradeResponse.model_validate(g) for g in grades],
+        # Class high/low and the missed flag, as on /grades: without it the
+        # home chart drew a test the student never took as a 0% mark.
+        "grades": await _attach_class_stats(db, grades, current_student.school_id),
         "fees": fees,
     }

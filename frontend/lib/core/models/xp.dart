@@ -161,7 +161,15 @@ class LeaderboardResponse {
   final String scope;       // 'class' | 'grade' | 'school'
   final List<LeaderboardEntry> entries;
 
-  const LeaderboardResponse({required this.scope, required this.entries});
+  /// The viewing student's own row, sent even when it falls below the list's
+  /// cut-off. Null for non-students.
+  final LeaderboardEntry? me;
+
+  const LeaderboardResponse({
+    required this.scope,
+    required this.entries,
+    this.me,
+  });
 
   factory LeaderboardResponse.fromJson(Map<String, dynamic> json) =>
       LeaderboardResponse(
@@ -169,6 +177,9 @@ class LeaderboardResponse {
         entries: ((json['entries'] as List?) ?? const [])
             .map((e) => LeaderboardEntry.fromJson(e as Map<String, dynamic>))
             .toList(),
+        me: json['me'] is Map<String, dynamic>
+            ? LeaderboardEntry.fromJson(json['me'] as Map<String, dynamic>)
+            : null,
       );
 }
 

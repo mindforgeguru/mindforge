@@ -676,11 +676,14 @@ async def get_parent_dashboard_summary(
         payment_options=[],  # Not needed on dashboard; use /fees for full detail
     )
 
+    from app.routers.student import _attach_class_stats  # avoid a circular import
+
     return {
         "child_timetable": child_timetable,
         "broadcasts": broadcasts,
         "homework": [HomeworkResponse.model_validate(h) for h in homework],
-        "child_grades": [GradeResponse.model_validate(g) for g in child_grades],
+        # With the missed flag (and class high/low), as on /child/grades.
+        "child_grades": await _attach_class_stats(db, child_grades, profile.school_id),
         # Never the answer key (see get_child_tests).
         "child_tests": _tests_without_answers(child_tests),
         "child_fees": child_fees,

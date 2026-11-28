@@ -83,6 +83,8 @@ class LeaderboardEntry(BaseModel):
 class LeaderboardResponse(BaseModel):
     scope: str  # "class" | "grade" | "school"
     entries: List[LeaderboardEntry]
+    # The viewing student's own row, even when it falls below `limit`.
+    me: Optional[LeaderboardEntry] = None
 
 
 MAX_MANUAL_XP = 10_000

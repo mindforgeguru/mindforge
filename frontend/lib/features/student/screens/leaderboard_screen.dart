@@ -168,22 +168,47 @@ class _LeaderboardTab extends ConsumerWidget {
         ),
         data: (board) {
           if (board.entries.isEmpty) {
-            return Center(
-              child: Text(
-                'No XP earned in this scope yet.',
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: AppColors.textMuted,
+            // Scrollable so pull-to-refresh still works on an empty board.
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                const SizedBox(height: 120),
+                Center(
+                  child: Text(
+                    'No XP earned in this scope yet.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             );
           }
+          // A student below the cut-off still sees their own rank, pinned
+          // under the list after a gap.
+          final me = board.me;
+          final showMe =
+              me != null && !board.entries.any((e) => e.studentId == me.studentId);
           return ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: board.entries.length,
+            itemCount: board.entries.length + (showMe ? 2 : 0),
             itemBuilder: (_, i) {
-              final e = board.entries[i];
-              return LeaderboardTile(entry: e, isMe: e.studentId == myUserId);
+              if (i < board.entries.length) {
+                final e = board.entries[i];
+                return LeaderboardTile(entry: e, isMe: e.studentId == myUserId);
+              }
+              if (i == board.entries.length) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Center(
+                    child: Icon(Icons.more_vert,
+                        size: 20, color: AppColors.textMuted),
+                  ),
+                );
+              }
+              return LeaderboardTile(entry: me!, isMe: true);
             },
           );
         },

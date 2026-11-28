@@ -60,12 +60,13 @@ async def get_leaderboard(
     both filter to the viewer's own grade. School scope is the viewer's whole
     school (never other schools).
     """
-    rows = await xp_service.get_leaderboard(
+    rows, me = await xp_service.get_leaderboard(
         db, scope=scope, viewer=current_user, limit=limit
     )
     return LeaderboardResponse(
         scope=scope,
         entries=[LeaderboardEntry(**r) for r in rows],
+        me=LeaderboardEntry(**me) if me else None,
     )
 
 

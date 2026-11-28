@@ -1342,11 +1342,18 @@ class _RecentMarksChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (grades.isEmpty) {
+    // A missed test (never opened, zeroed at expiry) isn't a mark: it's left
+    // out of the bars, and a line under the chart says how many were.
+    final recent = grades.take(20).toList();
+    final missedCount = recent.where((g) => g.missed).length;
+    final window = recent.where((g) => !g.missed).toList().reversed.toList();
+    if (window.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Text(
-          'No test marks yet',
+          missedCount > 0
+              ? 'No tests taken yet · $missedCount missed'
+              : 'No test marks yet',
           style: GoogleFonts.poppins(
               fontSize: 11, color: AppColors.textMuted),
           textAlign: TextAlign.center,
@@ -1354,7 +1361,6 @@ class _RecentMarksChart extends StatelessWidget {
       );
     }
 
-    final window = grades.take(20).toList().reversed.toList();
     // With up to 20 bars, thin them so they don't overlap on narrow screens.
     final barWidth = window.length > 10 ? 8.0 : 16.0;
     // Y-axis is percentage, fixed 0–100 so bars are comparable across tests
@@ -1363,8 +1369,8 @@ class _RecentMarksChart extends StatelessWidget {
     // bar at raw value).
     const yCeiling = 100.0;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+    final chart = Padding(
+      padding: EdgeInsets.fromLTRB(16, 4, 16, missedCount > 0 ? 6 : 16),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -1445,6 +1451,23 @@ class _RecentMarksChart extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (missedCount == 0) return chart;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        chart,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 16, 16),
+          child: Text(
+            missedCount == 1
+                ? '1 missed test not shown'
+                : '$missedCount missed tests not shown',
+            style: GoogleFonts.poppins(
+                fontSize: 11, color: AppColors.textMuted),
+          ),
+        ),
+      ],
     );
   }
 }

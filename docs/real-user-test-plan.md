@@ -1248,3 +1248,24 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 - **GET sweep (`docs/qa-tools/fuzz_get.py`, local only):** every GET in `/openapi.json` was called as admin, teacher, student and parent, with path ids 1, 999999, -5 and "abc", and each query parameter set to 0, -1, a huge number, "", `%00`, 2026-02-30 and 300 characters. That is 1,672 requests.
 - **Bug fixed:** `/student/grades?grade_type=<anything else>` → **500**, because `GradeType(grade_type)` raised inside the handler. `grade_type` is now typed as `GradeType` on `/student/grades` and `/parent/child/grades`, so FastAPI answers 422. Re-sweep: 1,648 requests, no 500s. `online` (3) and `offline` (1) still filter; `bogus` → 422.
 - Backend: 738 passed.
+
+### 2026-11-28 — write-endpoint and upload sweeps; leaderboard ranks; missed tests on the home chart
+
+- **Write-endpoint sweep** (new `docs/qa-tools/fuzz_body.py`, local only): every JSON POST/PUT/PATCH, as admin, teacher, student and parent, with bodies that should fail validation: `{}`, `[]`, `"x"`, `null`, broken JSON, 5,000-deep nesting, every field null / an object / a list / 5,000 characters / -1 / 10^20, and path ids that don't exist. AI generation is skipped. 3,844 requests, **no 500s**. Four 2xx answers, all by design:
+  - MFA disable is a no-op when MFA is off;
+  - MFA setup stores a pending secret (cleared afterwards);
+  - a blank teacher bio clears the bio (it was already empty).
+  - The table write counters confirmed nothing else was written.
+- **Image uploads** (6 endpoints): empty file, text named `.png`, truncated PNG, a 60,000×60,000 PNG decompression bomb, SVG with a script, a RIFF file that isn't WebP, a bare JPEG header, `../` in the filename, and a missing file field. All rejected (400/422); a nonexistent teacher gives 404. The payment-QR slot is checked before the file.
+- **Bug fixed: tied students got different leaderboard ranks.** Rank was the row position, with ties broken by account age. 53 Grade 8 students on 15 XP were spread from #4 to #56, so one could be #4 and a classmate with the same XP #51.
+  - Ranks are now competition ranks (`rank()` over XP): every one of them is #4. Within a rank, students are listed by name.
+- **Bug fixed: students below the top 50 never saw themselves.** The app loads 50 rows; Sunrise Grade 8 has 63. bulk8_56 (10 XP, rank 57) wasn't on their own leaderboard.
+  - The response now carries `me` (the viewing student's row and rank). The app pins it under the list after a ⋮ gap when it isn't already shown.
+  - The empty board is now scrollable, so pull-to-refresh works on it.
+  - Checked on the iPhone SE: ties show #4, and bulk8_56 sees "#57 bulk8_56 (You)" at the bottom.
+- **Bug fixed: the home "Recent Test Marks" chart drew a missed test as a 0% mark.** Both the student and parent dashboards skipped `_attach_class_stats`, so `missed` was never set. A student who missed two tests saw two empty "Math" columns.
+  - Both dashboards now attach it (class high/low comes along too).
+  - The chart leaves missed tests out and says so: "N missed tests not shown". With nothing taken it reads "No tests taken yet · 2 missed".
+  - Checked on the SE as bulk8_56. The API checks were aarav8 (all taken, nothing flagged), bulk8_56 and the parent's two children.
+- **Points Table** (leaderboard tab) matches the server's XP values: attendance 5 per period; homework 20 on time, 10 late; tests 30/50/80/120.
+- Still clean: the GET sweep re-run (1,648 requests). Backend 738 passed, 4 skipped; `flutter test` 305 passed.
