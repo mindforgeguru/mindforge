@@ -1525,6 +1525,10 @@ async def get_student_homework(
             Homework.grade == profile.grade,
             Homework.school_id == current_student.school_id,
             since(Homework.created_at, await year_started_at(db, current_student.school_id)),
+            # Only homework set after the student joined: the teacher's
+            # review roster leaves later joiners out of older homework, so
+            # it could never be marked and stayed "Pending" for good.
+            Homework.created_at >= current_student.created_at,
             Homework.is_no_homework == False,  # noqa: E712
         ),
         Homework.subject, profile.additional_subjects,
@@ -1758,6 +1762,10 @@ async def get_student_dashboard_summary(
             Homework.grade == profile.grade,
             Homework.school_id == current_student.school_id,
             since(Homework.created_at, await year_started_at(db, current_student.school_id)),
+            # Only homework set after the student joined: the teacher's
+            # review roster leaves later joiners out of older homework, so
+            # it could never be marked and stayed "Pending" for good.
+            Homework.created_at >= current_student.created_at,
             Homework.is_no_homework == False,  # noqa: E712
         ),
         Homework.subject, profile.additional_subjects,

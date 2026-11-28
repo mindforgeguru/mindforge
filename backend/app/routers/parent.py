@@ -416,6 +416,10 @@ async def get_child_homework(
             Homework.grade == child_profile.grade,
             Homework.school_id == child_profile.school_id,
             since(Homework.created_at, await year_started_at(db, child_profile.school_id)),
+            # Set after the child joined, as on the teacher's review roster
+            # (see student.get_student_homework).
+            Homework.created_at >= select(User.created_at)
+                .where(User.id == child_profile.user_id).scalar_subquery(),
             Homework.is_no_homework == False,  # noqa: E712
         ),
         Homework.subject, child_profile.additional_subjects,
@@ -608,6 +612,10 @@ async def get_parent_dashboard_summary(
             Homework.grade == profile.grade,
             Homework.school_id == profile.school_id,
             since(Homework.created_at, await year_started_at(db, profile.school_id)),
+            # Set after the child joined, as on the teacher's review roster
+            # (see student.get_student_homework).
+            Homework.created_at >= select(User.created_at)
+                .where(User.id == profile.user_id).scalar_subquery(),
             Homework.is_no_homework == False,  # noqa: E712
         ),
         Homework.subject, profile.additional_subjects,

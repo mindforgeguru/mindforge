@@ -1284,3 +1284,23 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - The attendance calendar and the home breakdown pie agree; the "partial" day is 24 Oct (one period absent, one present).
 - **Decided (user, 2026-11-28): Grades → Analysis keeps counting a missed test as 0%** in the average, best/lowest and trend, because a missed test scores 0 on the record. Only the home "Recent Test Marks" chart leaves missed tests out (with a note saying how many).
 - Backend 741 passed, 4 skipped; `flutter test` 305 passed.
+
+### 2026-11-28 — homework set before a student joined; teacher homework flow on iPhone SE
+
+- **Bug fixed: students saw homework from before they joined as "Pending" forever.** The teacher's review roster leaves out students who joined after a homework was set:
+  - the Done/Pending badge (`_reviewed`);
+  - the completion screen;
+  - its save.
+
+  So nobody could ever mark those students. The student and parent apps still listed the homework, and the home "Homework Status" pie showed it as pending. At Sunrise, 61 Grade 8 students who joined on 24 Oct saw the two October maths homework as "Pending · 2" (bulk8_56, and anya8 in the parent app). The teacher's list showed the same homework as "Done".
+  - The student homework list and dashboard, and the parent's child homework and dashboard, now include only homework set after the student's account was created, the same rule as the teacher's roster.
+  - Checked through the API: bulk8_56 and anya8 no longer get the two October items; aarav8 and his parent still do.
+- **Teacher homework flow on the SE** (iyer_maths), all fine:
+  - Assign Homework: the dialog shrinks and scrolls with the keyboard up, and Assign stays reachable.
+  - The new homework appears as Pending and reaches bulk8_56.
+  - The review screen lists all 64 students.
+  - Marking meera8 complete gives +20 XP (HOMEWORK_ON_TIME).
+  - The banner says status is recorded.
+  - Delete asks with the homework's name, removes it, and takes the 20 XP back (meera8 35 → 15).
+- **Suggestion, not changed:** the review screen has no "mark all complete". With 64 students, the usual case (nearly everyone did it) is about 60 taps.
+- Backend 741 passed, 4 skipped; the GET sweep is still clean (1,648 requests).
