@@ -1302,5 +1302,7 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Marking meera8 complete gives +20 XP (HOMEWORK_ON_TIME).
   - The banner says status is recorded.
   - Delete asks with the homework's name, removes it, and takes the 20 XP back (meera8 35 → 15).
-- **Suggestion, not changed:** the review screen has no "mark all complete". With 64 students, the usual case (nearly everyone did it) is about 60 taps.
+- **Added (user's go-ahead): "Mark all complete" on the homework review screen.** It sits under the summary strip, so there's no scrolling. It ticks every student except those marked absent (they stay locked Incomplete), and is greyed out when there's nothing left to tick or Submit is blocked. Like the toggles, it saves only on Submit, so the unsaved-changes warning still covers it.
+  - Checked on the SE with a test homework: one tap → 64/64, button greyed out; untick anya8 → 63/1, button back; Back → "Discard changes?"; Submit → 63 complete, 1 incomplete, 63 XP awards.
+  - Deleting the homework removed all 63 awards (bulk8_56 back to 10, meera8 to 15).
 - Backend 741 passed, 4 skipped; the GET sweep is still clean (1,648 requests).

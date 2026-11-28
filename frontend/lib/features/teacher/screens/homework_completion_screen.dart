@@ -83,6 +83,18 @@ class _TeacherHomeworkCompletionScreenState
     });
   }
 
+  /// Ticks every student who can be ticked. Absent rows stay locked
+  /// Incomplete. The usual case is that nearly everyone did the homework, and
+  /// with a full class that was one tap per student; now it's this plus the
+  /// few exceptions. Still local until Submit, like any other toggle.
+  void _markAllComplete(List<HomeworkCompletionDetail> records) {
+    setState(() {
+      for (final r in records) {
+        if (!r.wasAbsent) _state[r.studentId] = true;
+      }
+    });
+  }
+
   Future<void> _submit({required bool isUpdate}) async {
     if (_state.isEmpty) return;
     setState(() => _submitting = true);
@@ -223,6 +235,14 @@ class _TeacherHomeworkCompletionScreenState
                     attendanceDate: response.attendanceDate),
               if (alreadySubmitted && !attendanceMissing)
                 _SubmittedBanner(),
+              _MarkAllRow(
+                onMarkAll: attendanceMissing ||
+                        _submitting ||
+                        records.every(
+                            (r) => r.wasAbsent || (_state[r.studentId] ?? false))
+                    ? null
+                    : () => _markAllComplete(records),
+              ),
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: () async => ref.invalidate(
@@ -269,6 +289,40 @@ class _TeacherHomeworkCompletionScreenState
         },
       ),
     ),
+    );
+  }
+}
+
+// ── Mark all complete ──────────────────────────────────────────────────────
+
+class _MarkAllRow extends StatelessWidget {
+  /// Null when there's nothing left to tick (or submitting is blocked).
+  final VoidCallback? onMarkAll;
+  const _MarkAllRow({required this.onMarkAll});
+
+  @override
+  Widget build(BuildContext context) {
+    final side = R.sp(context, 16, min: 12, max: 20);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(side, 8, side, 0),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: onMarkAll,
+          icon: const Icon(Icons.done_all_rounded, size: 18),
+          label: Text(
+            'Mark all complete',
+            style: GoogleFonts.poppins(
+              fontSize: _fs(context, 13, min: 11, max: 15),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.success,
+            minimumSize: const Size(44, 44),
+          ),
+        ),
+      ),
     );
   }
 }
