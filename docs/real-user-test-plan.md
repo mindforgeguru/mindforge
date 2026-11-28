@@ -1328,3 +1328,17 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
     - another school's broadcast → 404 for both.
   - Checked on the SE as iyer_maths and as sunrise_admin with fresh test broadcasts. "Broadcast deleted." appears and the item disappears.
   - Cleanup (user's go-ahead): earlier rounds' QA broadcasts #240–245 ("QA grade 8 note", the grade-10 "x", "QA2 all", "QA race BC" ×2, "QA race BC2") were deleted through the new admin route (each 204, audited). #232–237 from the October rounds remain.
+
+### 2026-11-28 — push notification taps (routes and iOS delivery)
+
+- **Bug fixed: parent push routes pointed at screens parents don't have.**
+  - The new-test push (online tests, and the presentation auto-quiz in `realtime_service.py`) sent parents to `/parent/tests`. There's no such screen; parents see new tests flagged on the Grades tab. Now `/parent/grades`.
+  - Broadcast pushes went to students and parents alike with `/student/broadcasts`, which the router's role guard bounces a parent away from. Parents now get `/parent/homework?tab=1`, the Announcements tab the dashboard's own "See all" uses.
+  - New `tests/test_push_routes.py` reads every push route in `backend/app` and checks it exists in `frontend/lib/core/router/app_router.dart`. Run against the old code it fails on `/parent/tests`. It can't catch a route sent to the wrong role.
+- **Bug found, NOT fixed (needs a decision): on iOS, tapping a push notification never follows its route.** The app just opens wherever it was. Reproduced on the SE simulator with `xcrun simctl push` FCM-shaped payloads (`gcm.message_id` + `route`), app in the background, signed in as aarav8_parent. Even the known-good `/parent/attendance` didn't navigate.
+  - Temporary markers in the Dart handlers showed that `NotificationService.initialize()` runs, but neither `onMessageOpenedApp` nor the local-notification tap handler fires.
+  - The device log shows iOS delivering the tap to a notification-centre delegate that "never called the completion handler".
+  - Cause: firebase_messaging 15.2.10 hooks in (becomes the `UNUserNotificationCenter` delegate and registers for app-delegate callbacks) only in `application_onDidFinishLaunchingNotification`. The app uses the UIScene lifecycle with an implicit engine (`FlutterImplicitEngineDelegate`, `SceneDelegate`), so plugins register when the scene connects, after that notification has fired, and Firebase never hooks in. Making `AppDelegate` the delegate doesn't help, since firebase_messaging never registered with it. That change was tried and reverted, and all debug code was removed.
+  - Android is unaffected by this (taps there use the same routes, now corrected).
+  - Options: upgrade firebase_messaging (latest 17.1.0, which means firebase_core 3→5 and the rest of the Firebase suite, and flutter_local_notifications 17→23), or move iOS off the UIScene lifecycle. Each needs testing of push on a real device.
+- Backend 748 passed, 4 skipped.

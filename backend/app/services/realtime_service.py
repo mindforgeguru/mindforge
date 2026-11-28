@@ -224,5 +224,5 @@ async def announce_test_to_students(db: AsyncSession, test) -> None:
             title="New Quiz Available",
             body=(f"A new quiz '{test.title}' was added for your child "
                   f"(Grade {test.grade} — {test.subject})."),
-            data={"route": "/parent/tests"},
+            data={"route": "/parent/grades"},  # parents' new-test badge lives on Grades
         ))

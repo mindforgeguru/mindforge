@@ -1297,7 +1297,7 @@ async def generate_test(
 
     notif_title = "New Test Available"
     notif_body  = f"A new {test_type} test '{title}' has been added for Grade {grade} — {subject}."
-    route = "/student/tests" if test_type != "offline" else "/student/tests"
+    route = "/student/tests"
 
     if student_tokens:
         asyncio.create_task(notification_service.send_to_tokens(
@@ -1311,7 +1311,8 @@ async def generate_test(
             tokens=parent_tokens,
             title=notif_title,
             body=f"A new {test_type} test '{title}' has been added for your child (Grade {grade} — {subject}).",
-            data={"route": "/parent/tests"},
+            # Parents have no tests screen; new tests are flagged on Grades.
+            data={"route": "/parent/grades"},
         ))
 
     return test
@@ -2725,8 +2726,8 @@ async def send_broadcast(
     if payload.target_type == "grade" and payload.target_grade is not None:
         sp_query = sp_query.where(StudentProfile.grade == payload.target_grade)
     profiles = (await db.execute(sp_query)).scalars().all()
-    student_parent_ids = {p.user_id for p in profiles}
-    student_parent_ids.update(p.parent_user_id for p in profiles if p.parent_user_id)
+    student_ids = {p.user_id for p in profiles}
+    parent_ids = {p.parent_user_id for p in profiles if p.parent_user_id}
 
     # Every active teacher except the sender — regardless of the target grade.
     teacher_ids = {
@@ -2759,7 +2760,10 @@ async def send_broadcast(
                 data={"route": route},
             ))
 
-    await _push(student_parent_ids, "/student/broadcasts")
+    # Each role's own screen: parents used to get "/student/broadcasts", which
+    # the router bounces a parent away from. Theirs is the Announcements tab.
+    await _push(student_ids, "/student/broadcasts")
+    await _push(parent_ids, "/parent/homework?tab=1")
     await _push(teacher_ids, "/teacher/broadcasts")
 
     return BroadcastResponse(
