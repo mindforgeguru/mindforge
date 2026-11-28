@@ -25,3 +25,23 @@ async def username_taken(db: AsyncSession, school_id: int, username: str,
         if uid != exclude_user_id and confusable_skeleton(name) == target:
             return True
     return False
+
+
+async def approved_lookalike(db: AsyncSession, school_id: int, username: str,
+                             exclude_user_id: Optional[int] = None) -> Optional[str]:
+    """The approved account this username looks the same as, if any.
+
+    Approving a request is when an account starts to act, so that is when a
+    look-alike matters. Requests filed before the registration check existed
+    (``IYER_MATHS``, ``аarav8`` beside real accounts) could otherwise still be
+    approved. Only approved accounts count, so two pending requests don't block
+    each other; once one is approved, the other is refused.
+    """
+    query = select(User.id, User.username).where(
+        User.school_id == school_id, User.deleted_at.is_(None),
+        User.is_approved == True)  # noqa: E712
+    target = confusable_skeleton(username)
+    for uid, name in (await db.execute(query)).all():
+        if uid != exclude_user_id and confusable_skeleton(name) == target:
+            return name
+    return None

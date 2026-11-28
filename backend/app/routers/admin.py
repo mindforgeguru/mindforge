@@ -18,7 +18,7 @@ from sqlalchemy import func as sqlfunc
 
 from app.core.year_label import make_year_label, next_year_label
 from app.core.grades_offered import GradesOfferedError, checked_grades_offered
-from app.core.username_guard import username_taken
+from app.core.username_guard import approved_lookalike, username_taken
 from app.core.grade_guard import require_grade_offered
 from app.core.report_math import LOW_ATTENDANCE_PERCENT, attendance_rows, marks_rows
 from app.core.database import get_db
@@ -721,6 +721,14 @@ async def approve_user(
         raise HTTPException(status_code=404, detail="User not found.")
     if user.is_approved:
         raise HTTPException(status_code=400, detail="User is already approved.")
+    twin = await approved_lookalike(db, current_admin.school_id, user.username,
+                                    exclude_user_id=user.id)
+    if twin is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=(f'"{user.username}" looks the same as the existing account '
+                    f'"{twin}". Reject this request, or rename it before approving.'),
+        )
 
     user.is_approved = True
     await _audit(db, current_admin.id, "approve_user", "user", user.id,

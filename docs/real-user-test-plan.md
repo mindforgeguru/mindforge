@@ -1389,3 +1389,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Fix (server): the student ledger PDF had the same bug (`fromisoformat(...).strftime`). New `school_time.school_date_label()` converts to Asia/Kolkata first (`tests/test_school_date_label.py`). The regenerated ledger shows "28 Nov 2026".
   - The test payment was deleted afterwards.
 - Backend 751 passed, 4 skipped; `flutter test` 309 passed.
+
+### 2026-11-28 — server-side times; approving look-alike usernames
+
+- **Server text with timestamps:** PDFs stamp "Generated" with `school_today()`, homework on-time/late and due-date checks use `school_today()`, and no error or notification text embeds a raw timestamp. Clean after yesterday's ledger fix.
+- **Bug fixed: an admin could still approve a look-alike username.** Registration refuses a name that differs from an existing one only by case or a Cyrillic/Greek look-alike (J-03/K-21, `username_identity.py`). But approving a pending request didn't check. Requests filed before that fix were still waiting at Sunrise (`IYER_MATHS` beside `iyer_maths`, `аarav8` with a Cyrillic а beside `aarav8`), and one tap would have made the impersonating account live.
+  - New `username_guard.approved_lookalike()` compares against approved accounts only, so two pending look-alikes don't block each other but the second is refused once the first is approved.
+  - `approve_user` returns 409: `"IYER_MATHS" looks the same as the existing account "iyer_maths". Reject this request, or rename it before approving.`
+  - Checked: `IYER_MATHS` → 409, `аarav8` → 409; both still pending.
+  - **Slip during the check:** the same request also went to `tеacher_das` (Cyrillic е), which has no approved twin (the real teacher is `das_sci`), so it was **approved**. That changed one of the earlier rounds' pending accounts. It was set back to pending at once. Audit-log row #2327 (`approve_user`, target 12079) remains; the audit log wasn't edited.
+- Backend 751 passed, 4 skipped.
