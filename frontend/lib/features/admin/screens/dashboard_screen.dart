@@ -198,6 +198,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
       _DashCard(icon: Icons.feedback_outlined, label: 'Feedback',
           subtitle: 'User reports', color: AppColors.primary,
           route: '${RouteNames.adminDashboard}/feedback', badge: 0),
+      _DashCard(icon: Icons.campaign_outlined, label: 'Broadcasts',
+          subtitle: 'Review & delete', color: AppColors.accent,
+          route: '${RouteNames.adminDashboard}/broadcasts', badge: 0),
     ];
 
     return AdminScaffold(

@@ -125,6 +125,7 @@ class AdminSideNav extends ConsumerWidget {
         item(Icons.receipt_long_outlined, 'Fees', '/fees', '/fees'),
         item(Icons.bar_chart_outlined, 'Reports', '/reports', '/reports'),
         item(Icons.feedback_outlined, 'Feedback', '/feedback', '/feedback'),
+        item(Icons.campaign_outlined, 'Broadcasts', '/broadcasts', '/broadcasts'),
         item(Icons.calendar_month_outlined, 'Timetable', '/timetable', '/timetable'),
         item(Icons.event_note_outlined, 'Academic Year', '/academic-year', '/academic-year'),
       ],

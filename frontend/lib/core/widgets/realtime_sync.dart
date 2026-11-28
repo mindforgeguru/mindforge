@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/websocket_client.dart';
 import '../providers/session_reset.dart';
+import '../../features/admin/providers/admin_provider.dart' show adminBroadcastsProvider;
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/parent/providers/parent_provider.dart';
 import '../../features/student/providers/student_provider.dart';
@@ -235,7 +236,9 @@ class _RealtimeSyncState extends ConsumerState<RealtimeSync>
 
     switch (type) {
       case 'message_broadcast':
+        // Sent or deleted. Admins share this branch and have their own list.
         ref.invalidate(teacherBroadcastsProvider);
+        ref.invalidate(adminBroadcastsProvider);
         break;
       // `auto_quiz_status` fires when a presentation period log spawns an
       // auto-quiz — once when the placeholder row is created and again when

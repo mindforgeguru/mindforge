@@ -1318,6 +1318,23 @@ class ApiClient {
     return res.data as List<dynamic>;
   }
 
+  /// The sender only (403 otherwise).
+  Future<void> deleteTeacherBroadcast(int id) async {
+    await _dio.delete('/teacher/broadcast/$id');
+  }
+
+  // ── Broadcasts (Admin) ────────────────────────────────────────────────────
+
+  Future<List<dynamic>> getAdminBroadcasts() async {
+    final res = await _dio.get('/admin/broadcasts');
+    return res.data as List<dynamic>;
+  }
+
+  /// Any broadcast in the school.
+  Future<void> deleteAdminBroadcast(int id) async {
+    await _dio.delete('/admin/broadcasts/$id');
+  }
+
   // ── Broadcasts (Student) ──────────────────────────────────────────────────
 
   Future<List<dynamic>> getStudentBroadcasts() async {

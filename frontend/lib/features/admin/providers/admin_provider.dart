@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/models/fees.dart';
+import '../../../core/models/homework.dart';
 import '../../../core/models/timetable.dart';
 import '../../../core/models/user.dart';
 import '../../../core/providers/school_logo_provider.dart';
@@ -164,4 +165,14 @@ final adminSetupStatusProvider = FutureProvider<AdminSetupStatus>((ref) async {
     paymentDone: payments.isNotEmpty,
     logoDone: logoUrl != null,
   );
+});
+
+/// Every broadcast in the school (admin can delete any).
+final adminBroadcastsProvider =
+    FutureProvider<List<BroadcastModel>>((ref) async {
+  final api = ref.watch(apiClientProvider);
+  final raw = await api.getAdminBroadcasts();
+  return raw
+      .map((e) => BroadcastModel.fromJson(e as Map<String, dynamic>))
+      .toList();
 });

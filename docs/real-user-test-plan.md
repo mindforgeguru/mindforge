@@ -1310,4 +1310,21 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 ### 2026-11-28 — broadcasts on iPhone SE (teacher)
 
 - Broadcasts screen (Announcements → See all): the list with grade / "Everyone" tags, sender and date fits at 375 pt. Sending is validated server-side: a grade broadcast needs a grade, the title is capped at 200 and the message at 2,000 characters, and a double tap gets 409.
-- **Gap, not changed (needs a decision):** there's no way to delete or edit a broadcast, for the sender or the admin. There's no route at all, so an announcement sent to the wrong grade, or with a mistake, stays on every student's and parent's home screen for the rest of the year. Earlier rounds' QA broadcasts (#240–242, "QA race BC/BC2") are still showing for this reason.
+- **Added (user's go-ahead): deleting broadcasts.** Previously there was no route, so a mistaken announcement stayed for the rest of the year.
+  - Server:
+    - `DELETE /api/teacher/broadcast/{id}` (sender only);
+    - `GET /api/admin/broadcasts` and `DELETE /api/admin/broadcasts/{id}` (any broadcast in the school, which also covers teachers who have left).
+    - The rule is `app/core/broadcast_policy.py` (unit-tested): never across schools, never students or parents, and another teacher gets 403.
+    - The delete is written to the security audit log. It sends the same `message_broadcast` event (with `deleted: true`) to the same audience as the send, so every open app refreshes its lists.
+  - App:
+    - The shared `BroadcastCard` shows a bin button, and the confirmation names the broadcast and says delivered notifications can't be recalled.
+    - Teachers get the bin only on their own broadcasts.
+    - The admin gets a new Broadcasts screen (dashboard card + side nav) with the bin on every broadcast.
+    - The admin list is reset on account switch.
+  - API checks:
+    - another teacher → 403, a student → 403;
+    - the sender → 204, then 404 on a repeat;
+    - the admin deletes a teacher's broadcast → 204;
+    - another school's broadcast → 404 for both.
+  - Checked on the SE as iyer_maths and as sunrise_admin with fresh test broadcasts. "Broadcast deleted." appears and the item disappears.
+  - Earlier rounds' QA broadcasts (#240–242, "QA race BC/BC2") are left in place; they can now be removed from the admin screen.

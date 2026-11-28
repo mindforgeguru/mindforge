@@ -2805,6 +2805,21 @@ async def list_teacher_broadcasts(
     ]
 
 
+@router.delete("/broadcast/{broadcast_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_teacher_broadcast(
+    broadcast_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_teacher: User = Depends(get_current_teacher),
+):
+    """Delete a broadcast you sent. (The admin can delete any; see admin.py.)
+
+    Push notifications already delivered can't be recalled; the broadcast
+    leaves every in-app list.
+    """
+    from app.services.broadcast_service import delete_broadcast
+    await delete_broadcast(db, broadcast_id, current_teacher)
+
+
 # ─── Dashboard Summary ─────────────────────────────────────────────────────────
 
 @router.get("/dashboard-summary")

@@ -2229,3 +2229,40 @@ async def resolve_feedback(
     report.resolved_at = datetime.now(timezone.utc)
     await _audit(db, current_admin.id, "resolve_feedback", "feedback_report", report.id, None)
     await db.commit()
+
+
+# ─── Broadcasts ───────────────────────────────────────────────────────────────
+
+@router.get("/broadcasts")
+async def admin_list_broadcasts(
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    """Every broadcast in the school, newest first, with its sender."""
+    from app.models.homework import Broadcast
+    from app.schemas.homework import BroadcastResponse
+    rows = (await db.execute(
+        select(Broadcast, User.username)
+        .join(User, User.id == Broadcast.sender_id)
+        .where(Broadcast.school_id == current_admin.school_id)
+        .order_by(Broadcast.created_at.desc())
+    )).all()
+    return [
+        BroadcastResponse(
+            id=b.id, sender_id=b.sender_id, sender_username=name,
+            title=b.title, message=b.message, target_type=b.target_type,
+            target_grade=b.target_grade, created_at=b.created_at,
+        )
+        for b, name in rows
+    ]
+
+
+@router.delete("/broadcasts/{broadcast_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_broadcast(
+    broadcast_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    """Delete any broadcast in the school (e.g. one from a teacher who left)."""
+    from app.services.broadcast_service import delete_broadcast
+    await delete_broadcast(db, broadcast_id, current_admin)

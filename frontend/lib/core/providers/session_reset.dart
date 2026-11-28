@@ -34,6 +34,7 @@ final List<ProviderOrFamily> sessionScopedProviders = <ProviderOrFamily>[
   academicYearsProvider,
   currentAcademicYearProvider,
   adminSetupStatusProvider,
+  adminBroadcastsProvider,
 
   // ── Parent ─────────────────────────────────────────────────────────────
   parentChildAttendanceProvider,

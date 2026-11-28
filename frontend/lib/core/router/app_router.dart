@@ -50,6 +50,7 @@ import '../../features/admin/screens/users_screen.dart' as admin;
 import '../../features/admin/screens/teachers_screen.dart' as admin;
 import '../../features/admin/screens/profile_screen.dart' as admin;
 import '../../features/admin/screens/feedback_screen.dart' as admin;
+import '../../features/admin/screens/broadcasts_screen.dart' as admin;
 import '../../features/admin/screens/academic_year_screen.dart';
 import '../../features/admin/screens/school_logo_screen.dart' as admin;
 import '../../features/admin/screens/reports_screen.dart';
@@ -457,6 +458,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'feedback',
             pageBuilder: (_, __) => _slidePage(const admin.AdminFeedbackScreen()),
+          ),
+          GoRoute(
+            path: 'broadcasts',
+            pageBuilder: (_, __) => _slidePage(const admin.AdminBroadcastsScreen()),
           ),
         ],
       ),
