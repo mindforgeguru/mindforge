@@ -1306,3 +1306,8 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Checked on the SE with a test homework: one tap → 64/64, button greyed out; untick anya8 → 63/1, button back; Back → "Discard changes?"; Submit → 63 complete, 1 incomplete, 63 XP awards.
   - Deleting the homework removed all 63 awards (bulk8_56 back to 10, meera8 to 15).
 - Backend 741 passed, 4 skipped; the GET sweep is still clean (1,648 requests).
+
+### 2026-11-28 — broadcasts on iPhone SE (teacher)
+
+- Broadcasts screen (Announcements → See all): the list with grade / "Everyone" tags, sender and date fits at 375 pt. Sending is validated server-side: a grade broadcast needs a grade, the title is capped at 200 and the message at 2,000 characters, and a double tap gets 409.
+- **Gap, not changed (needs a decision):** there's no way to delete or edit a broadcast, for the sender or the admin. There's no route at all, so an announcement sent to the wrong grade, or with a mistake, stays on every student's and parent's home screen for the rest of the year. Earlier rounds' QA broadcasts (#240–242, "QA race BC/BC2") are still showing for this reason.
