@@ -1282,5 +1282,5 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 - Checked, fine:
   - The XP level label ("35 / 283 XP to next level") matches `level_configs`: Level 2 starts at 283 XP.
   - The attendance calendar and the home breakdown pie agree; the "partial" day is 24 Oct (one period absent, one present).
-- **Open question, not changed:** the Grades → Analysis view still counts a missed test as 0% in the average, best/lowest and trend. A missed test does score 0, so this may be intended; the home chart now leaves missed tests out.
+- **Decided (user, 2026-11-28): Grades → Analysis keeps counting a missed test as 0%** in the average, best/lowest and trend, because a missed test scores 0 on the record. Only the home "Recent Test Marks" chart leaves missed tests out (with a note saying how many).
 - Backend 741 passed, 4 skipped; `flutter test` 305 passed.
