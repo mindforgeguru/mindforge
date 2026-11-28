@@ -1358,3 +1358,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - First build: focusing the field cleared the error straight away, because a text controller also notifies listeners on cursor moves. It now clears only on a text change.
   - Checked on the SE: blank username → back to the Username field; then blank phone → "Phone number is required." under Phone, gone after typing a digit. Nothing was submitted (no `qa_signup_probe` account).
 - `flutter test` 305 passed.
+
+### 2026-11-28 — timetable slot rules, oversized IDs, realtime event coverage
+
+- **Teacher timetable save (`POST /teacher/timetable`)**, read and probed:
+  - it rejects a teacher from another school, a grade the school doesn't teach, a period past the day's last, and an end time before the start time;
+  - it rejects a teacher booked in another grade that period (409);
+  - it detects a concurrent edit (409 with the current slot).
+  - **Noted, not changed:** `slot_date` has no bounds. Slots dated 1900-01-01 and 2099-06-01 were accepted (and then deleted; those days had no other slots). The app's week navigator is unbounded too, so this is reachable but harmless: only that day's view shows it, and only period 1 of a new day sends a push.
+- **Oversized and zero path IDs:** every path-parameter endpoint, on all methods, as all four roles, with `99999999999` (past int32), `9223372036854775808` (past int64) and `0`. That was 624 requests, with no 500s, no timeouts, and no DELETE succeeding.
+- **Realtime coverage:** the server sends 26 event types. Student, teacher (and admin) and parent handlers in `realtime_sync.dart` refresh the matching lists for homework, attendance, grades, fees, tests, timetable, broadcasts (including deletes) and presentations. `profile_updated` is handled on each dashboard. A revoked account and a closed year are covered by the session checks (next request 401; sockets closed, see 2026-11-27). No gaps found.
