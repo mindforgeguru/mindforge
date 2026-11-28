@@ -228,7 +228,7 @@ class _ChapterRow extends StatelessWidget {
     final hasExisting = existingPresentationId != null;
     final isReady = existingPresentationStatus == 'READY';
     final isProcessing = existingPresentationStatus == 'PROCESSING';
-    final created = DateTime.tryParse(data['created_at']?.toString() ?? '');
+    final created = DateTime.tryParse(data['created_at']?.toString() ?? '')?.toLocal();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),

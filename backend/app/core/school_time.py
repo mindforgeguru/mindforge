@@ -44,3 +44,20 @@ def parse_iso_date(value: str, field: str = "date") -> date:
         return date.fromisoformat(value)
     except ValueError:
         raise HTTPException(status_code=422, detail=f"{field} must be YYYY-MM-DD.")
+
+
+def school_date_label(iso: str, fmt: str = "%d %b %Y") -> str:
+    """Format a stored timestamp as the school's calendar date.
+
+    Timestamps are UTC; printing one as-is put a payment made at 01:30 IST on
+    the 28th under the 27th. A naive value is taken as UTC, like the database.
+    Anything unparseable is returned unchanged.
+    """
+    from datetime import datetime, timezone
+    try:
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        return iso
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(SCHOOL_TZ).strftime(fmt)

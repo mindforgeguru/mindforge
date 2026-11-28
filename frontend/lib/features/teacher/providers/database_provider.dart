@@ -32,7 +32,7 @@ class OldTestPaperModel {
         chapter: j['chapter'] as String?,
         title: j['title'] as String?,
         aiSummary: j['ai_summary'] as String?,
-        createdAt: DateTime.tryParse(j['created_at'] as String? ?? '') ?? DateTime.now(),
+        createdAt: DateTime.tryParse(j['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
       );
 }
 
@@ -59,7 +59,7 @@ class ChapterDocumentModel {
         grade: j['grade'] as int,
         subject: j['subject'] as String,
         chapterName: j['chapter_name'] as String,
-        createdAt: DateTime.tryParse(j['created_at'] as String? ?? '') ?? DateTime.now(),
+        createdAt: DateTime.tryParse(j['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
       );
 }
 
@@ -87,7 +87,7 @@ class SyllabusEntryModel {
         chapters: (j['chapters'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
         originalFilename: j['original_filename'] as String?,
         updatedAt: j['updated_at'] != null
-            ? DateTime.tryParse(j['updated_at'] as String)
+            ? DateTime.tryParse(j['updated_at'] as String)?.toLocal()
             : null,
       );
 }

@@ -41,7 +41,7 @@ class HomeworkModel {
         dueDate: json['due_date'] != null
             ? DateTime.parse(json['due_date'] as String)
             : null,
-        createdAt: DateTime.parse(json['created_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
         reviewComplete: json['review_complete'] as bool? ?? false,
       );
 }
@@ -71,7 +71,7 @@ class HomeworkCompletionDetail {
         username: json['username'] as String,
         completed: json['completed'] as bool,
         markedAt: json['marked_at'] != null
-            ? DateTime.parse(json['marked_at'] as String)
+            ? DateTime.parse(json['marked_at'] as String).toLocal()
             : null,
         wasAbsent: json['was_absent'] as bool? ?? false,
       );
@@ -126,7 +126,7 @@ class StudentHomeworkCompletion {
         homeworkId: json['homework_id'] as int,
         completed: json['completed'] as bool,
         markedAt: json['marked_at'] != null
-            ? DateTime.parse(json['marked_at'] as String)
+            ? DateTime.parse(json['marked_at'] as String).toLocal()
             : null,
       );
 }

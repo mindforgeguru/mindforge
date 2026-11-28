@@ -47,7 +47,7 @@ class GradeModel {
         maxMarks: (json['max_marks'] as num).toDouble(),
         percentage: (json['percentage'] as num).toDouble(),
         gradeType: json['grade_type'] as String,
-        createdAt: DateTime.parse(json['created_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
         classHigh: (json['class_high'] as num?)?.toDouble(),
         classLow: (json['class_low'] as num?)?.toDouble(),
         missed: json['missed'] == true,

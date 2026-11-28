@@ -54,7 +54,7 @@ class FeePaymentModel {
         id: json['id'] as int,
         studentId: json['student_id'] as int,
         amount: (json['amount'] as num).toDouble(),
-        paidAt: DateTime.parse(json['paid_at'] as String),
+        paidAt: DateTime.parse(json['paid_at'] as String).toLocal(),
         updatedByAdminId: json['updated_by_admin_id'] as int?,
         notes: json['notes'] as String?,
       );
@@ -99,7 +99,7 @@ class PaymentInfoModel {
         ifsc: json['ifsc'] as String?,
         upiId: json['upi_id'] as String?,
         qrCodeUrl: json['qr_code_url'] as String?,
-        updatedAt: DateTime.parse(json['updated_at'] as String),
+        updatedAt: DateTime.parse(json['updated_at'] as String).toLocal(),
       );
 }
 

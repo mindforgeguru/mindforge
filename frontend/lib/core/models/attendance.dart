@@ -30,7 +30,7 @@ class AttendanceModel {
         period: json['period'] as int,
         date: DateTime.parse(json['date'] as String),
         status: json['status'] as String,
-        createdAt: DateTime.parse(json['created_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
       );
 }
 

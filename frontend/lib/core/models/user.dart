@@ -39,9 +39,9 @@ class UserModel {
         role: json['role'] as String,
         isActive: json['is_active'] as bool,
         isApproved: json['is_approved'] as bool,
-        createdAt: DateTime.parse(json['created_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
         deletedAt: json['deleted_at'] != null
-            ? DateTime.parse(json['deleted_at'] as String)
+            ? DateTime.parse(json['deleted_at'] as String).toLocal()
             : null,
         grade: json['grade'] as int?,
         parentUserId: json['parent_user_id'] as int?,

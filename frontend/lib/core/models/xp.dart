@@ -30,7 +30,7 @@ class XPTransactionModel {
         reason: json['reason'] as String,
         referenceId: json['reference_id'] as String?,
         description: json['description'] as String?,
-        createdAt: DateTime.parse(json['created_at'] as String),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
       );
 }
 

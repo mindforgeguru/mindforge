@@ -926,11 +926,9 @@ async def generate_student_ledger_report(student: Dict[str, Any], academic_year:
         for i, p in enumerate(payments, 1):
             paid_at = p.get("paid_at", "")
             if paid_at:
-                try:
-                    from datetime import datetime as _dt
-                    paid_at = _dt.fromisoformat(paid_at).strftime("%d %b %Y")
-                except Exception:
-                    pass
+                # The school's date, not UTC's (a 01:30 IST payment is the next day).
+                from app.core.school_time import school_date_label
+                paid_at = school_date_label(paid_at)
             pay_rows.append([str(i), paid_at, f"{float(p['amount']):,.2f}", _cell(p.get("notes") or "—")])
         pt = Table(pay_rows, colWidths=[1*cm, 4*cm, 4*cm, 8.5*cm])
         pt.setStyle(TableStyle([

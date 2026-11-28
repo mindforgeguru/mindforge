@@ -1579,7 +1579,7 @@ class _PaymentLogTileState extends ConsumerState<_PaymentLogTile> {
   @override
   Widget build(BuildContext context) {
     final amount = (widget.payment['amount'] as num).toDouble();
-    final date = DateTime.parse(widget.payment['paid_at'] as String);
+    final date = DateTime.parse(widget.payment['paid_at'] as String).toLocal();
     final notes = widget.payment['notes'] as String?;
 
     return Container(

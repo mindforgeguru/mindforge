@@ -1377,3 +1377,15 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - After this update everyone sees their dots once more, since the old shared keys are no longer read.
   - Checked on the SE: bulk8_32 opened Announcements and the dot cleared. Signed in as bulk8_31 on the same phone, the dot is still there. Stored keys: `badge_student_broadcast:12007` only.
 - `flutter test` 307 passed.
+
+### 2026-11-28 — dates shown in UTC instead of school time
+
+- **Audit, nothing found:** what the app stores on the phone. After the unread-dot fix, the only shared-preferences key is the fresh-install marker, which is rightly per device. Secure storage (tokens, user, school) is wiped on logout and rewritten at login. A student's colour theme comes from their own XP data, and non-students always get the default palette.
+- **Bug fixed: dates after midnight IST showed as the previous day.** The server sends timestamps in UTC with a `Z`. Most app models parsed them without `.toLocal()`, and `DateFormat` prints a UTC `DateTime` as-is. So anything between 00:00 and 05:30 IST showed under the previous day: payments, homework "Assigned" dates, grade dates, "Registered" dates. Any time of day was 5½ hours early.
+  - Reproduced with a ₹1 test payment for bulk8_31 at `2026-11-27T20:00:00Z` (01:30 IST on 28 Nov): the student Fees screen showed "27 Nov 2026".
+  - Fix (app): every timestamp field in `lib/core/models` (`created_at`, `paid_at`, `updated_at`, `submitted_at`, `expires_at`, `marked_at`, `deleted_at`) is converted with `.toLocal()` at parse time, as broadcasts already were. The date-only `date` and `due_date` are untouched. Three screen-level parses that display a date (admin fees payment row, presentation upload card, teacher database list) were converted too; the badge sites only compare instants.
+    - New `test/unit/model_timestamps_local_test.dart`.
+    - After the fix, the SE shows "28 Nov 2026".
+  - Fix (server): the student ledger PDF had the same bug (`fromisoformat(...).strftime`). New `school_time.school_date_label()` converts to Asia/Kolkata first (`tests/test_school_date_label.py`). The regenerated ledger shows "28 Nov 2026".
+  - The test payment was deleted afterwards.
+- Backend 751 passed, 4 skipped; `flutter test` 309 passed.
