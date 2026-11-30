@@ -1488,3 +1488,14 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Re-running is a no-op; there's no downgrade. Its own copy of the mapping is pinned by `tests/test_migration_042.py` to agree with `app/core/subjects.py`.
   - **Applied to the local database** (the backend runs `alembic upgrade head` on every start/reload, so saving the file applied it straight away, before the planned dry-run). The dry-run on a `pg_dump` copy then confirmed a second run changes nothing. Counts merged as expected: grades Mathematics 151+3 → 154, Physics 43+26 → 69; homework Mathematics 21+2 → 23; tests Mathematics 6+4 → 10, Physics 9+7 → 16.
   - **Deploying this branch runs it on production automatically** (`start.sh` → `alembic upgrade head`).
+
+### 2026-11-30 — attendance figures; speed after this session's changes
+
+- **Attendance figures agree.** For bulk8_56 (24 Oct P3 absent, P4 present; 24 Nov P1 present):
+  - the summary and dashboard give 2/3 periods = 66.67%;
+  - the calendar's November card shows 1/1 = 100% (month view);
+  - the home pie shows 1 present and 1 partial day;
+  - the class board ranks by periods and doesn't list them in the top 20.
+  Each is right for what it labels.
+- **Speed re-check** after the leaderboard window function, the homework join-date filter, missed flags on dashboards and the new admin/owner lists: median of 5 at Sunrise size, all 4–14 ms. Slowest: student dashboard 13.9 ms, class leaderboard 12.4 ms, parent dashboard 11.8 ms, teacher dashboard 10.8 ms.
+- No bugs found.
