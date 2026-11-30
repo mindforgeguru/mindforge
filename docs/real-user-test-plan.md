@@ -1430,3 +1430,16 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - the MPIN was restored to the documented 135792 afterwards (`_is_weak_mpin` checked first, so the restore couldn't be refused).
   - The route refuses admin targets (403 "Cannot modify admin account."), so an admin can't bypass their own Change MPIN's current-MPIN check through it (read in code, not called, to avoid touching the admin's MPIN).
 - No bugs found.
+
+### 2026-11-30 — Report a problem → admin Feedback
+
+- Checked through the API:
+  - a blank (whitespace) report gets 422; a real one gets 204;
+  - the admin's open list shows it with user, role and route; resolve gets 204 (a repeat is also 204);
+  - a student gets 403 on the admin list.
+  - My report (#12) was deleted afterwards; there is no delete route, so this was done in the database. Its two `resolve_feedback` audit rows remain.
+- **By design, noted:**
+  - more than 10 reports a minute from one user are accepted (204) but dropped.
+  - Reports go only to that school's admin. The platform owner has no feedback route and their app has no "Report a problem" button, so no report is lost (the only one in the database is a school's).
+  - **Product gap:** bug reports about the app itself never reach the developer/owner, only a school admin who can't fix them. An owner-side list across schools would close it.
+- No bugs found.
