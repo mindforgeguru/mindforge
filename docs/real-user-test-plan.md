@@ -1410,3 +1410,14 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - bulk8_03's regenerated ledger: "Rs.1,00,51,999.50", "99,99,999.00", "0.50".
 - The app's displays already used `formatInr` (en_IN) everywhere; the admin Payments header shows "₹1,00,71,999.50".
 - Backend 753 passed, 4 skipped; `flutter test` 311 passed.
+
+### 2026-11-30 — Monday rollover; Change MPIN
+
+- **Monday 30 Nov:** the GET sweep is still clean (1,652 requests). Teacher today-workflow: Grade 8 with no timetable yet, `next_step: create_timetable`. Grades shown are those with a slot in the past 14 days (by design, so Grade 9 isn't listed). The student dashboard has no timetable and no pending tests.
+  - The sweep tripped the 300-requests-a-minute per-user throttle, as intended. Checked that the key expires: the window is fixed and its TTL is set on the first hit, and no `rate_limit:global:*` keys were left once it lapsed.
+- **Change MPIN** (the same schema, `AdminMpinUpdate`, for all four roles):
+  - a wrong current MPIN gets 400;
+  - weak new MPINs (123456, 111111) get 422 with a clear reason;
+  - 5 or 7 digits, or letters, get 422.
+  - **Bug fixed:** "changing" to the same MPIN was accepted, and it rotated the session (the old token got 401), signing the user out of their other devices for nothing. A `model_validator` now refuses it: "Choose a new MPIN different from your current one." Unit-tested (`tests/test_mpin_change_schema.py`); live, it gets 422 and the session stays valid.
+- Backend 755 passed, 4 skipped.

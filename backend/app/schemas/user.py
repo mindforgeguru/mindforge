@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.subjects import normalize_subject
 from app.models.user import UserRole
@@ -264,6 +264,14 @@ class AdminMpinUpdate(BaseModel):
     @classmethod
     def validate_new_mpin(cls, v: str) -> str:
         return _validate_strong_mpin(v)
+
+    @model_validator(mode="after")
+    def _new_differs(self):
+        # "Changing" to the same MPIN was accepted and still rotated the
+        # session — signing out the user's other devices for nothing.
+        if self.new_mpin == self.current_mpin:
+            raise ValueError("Choose a new MPIN different from your current one.")
+        return self
 
 
 class UserWithProfileResponse(UserResponse):
