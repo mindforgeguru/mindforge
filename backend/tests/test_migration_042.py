@@ -1,12 +1,30 @@
-import importlib.util
+import ast
 from pathlib import Path
 
 from app.core.subjects import SUBJECTS, normalize_subject
 
+# Read the migration's constants from its source rather than importing it:
+# importing pulls in `alembic.op`, and here `alembic` resolves to the
+# project's own alembic/ folder.
 _PATH = Path(__file__).resolve().parents[1] / "alembic/versions/042_canonical_subject_spellings.py"
-_spec = importlib.util.spec_from_file_location("m042", _PATH)
-m042 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(m042)
+_tree = ast.parse(_PATH.read_text())
+_consts = {}
+for node in _tree.body:
+    if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+        if node.targets[0].id in ("_SUBJECTS",):
+            _consts["_SUBJECTS"] = ast.literal_eval(node.value)
+    if (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+            and getattr(node.value.func, "attr", "") == "update"):
+        _consts["_ALIASES"] = ast.literal_eval(node.value.args[0])
+
+
+class m042:
+    _SUBJECTS = _consts["_SUBJECTS"]
+    _CANON = {s.lower(): s for s in _SUBJECTS} | _consts["_ALIASES"]
+
+    @staticmethod
+    def _key(value):
+        return " ".join(value.split()).lower()
 
 
 def test_mapping_agrees_with_the_app_today():
