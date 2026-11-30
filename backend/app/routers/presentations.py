@@ -33,6 +33,7 @@ from app.core.database import AsyncSessionLocal, get_db
 from app.core.redis_client import redis_manager
 from app.core.security import get_current_user
 from app.core.grade_guard import require_grade_offered
+from app.core.upload_scope import checked_chapter, checked_subject
 from app.core.upload_utils import (
     reject_if_oversize,
     reject_if_zip_bomb,
@@ -416,12 +417,10 @@ async def upload_chapter(
 
     if grade not in _VALID_GRADES:
         raise HTTPException(status_code=422, detail="Grade must be 8, 9, or 10.")
-    subject = subject.strip()
-    chapter_name = chapter_name.strip()
-    if not subject:
-        raise HTTPException(status_code=422, detail="Subject is required.")
-    if not chapter_name:
-        raise HTTPException(status_code=422, detail="Chapter name is required.")
+    # Before the file is read, the quota charged or anything stored (see
+    # app/core/upload_scope.py). Column limits: subject 100, chapter 300.
+    subject = checked_subject(subject)
+    chapter_name = checked_chapter(chapter_name, 300)
 
     # Reject by declared size before buffering the whole PDF into memory; the
     # post-read length check below stays as the source of truth.
@@ -503,12 +502,10 @@ async def upload_deck(
 
     if grade not in _VALID_GRADES:
         raise HTTPException(status_code=422, detail="Grade must be 8, 9, or 10.")
-    subject = subject.strip()
-    chapter_name = chapter_name.strip()
-    if not subject:
-        raise HTTPException(status_code=422, detail="Subject is required.")
-    if not chapter_name:
-        raise HTTPException(status_code=422, detail="Chapter name is required.")
+    # Before the file is read, the quota charged or anything stored (see
+    # app/core/upload_scope.py). Column limits: subject 100, chapter 300.
+    subject = checked_subject(subject)
+    chapter_name = checked_chapter(chapter_name, 300)
 
     filename = (file.filename or "").lower()
     if filename.endswith(".ppt") and not filename.endswith(".pptx"):

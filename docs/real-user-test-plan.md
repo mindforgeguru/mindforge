@@ -1459,3 +1459,14 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Re-run: the four bad cases get 422 with specific messages ("Sunrise Public School doesn't have a Grade 999.", "Choose one of the app's subjects.", "Enter the chapter name.", "…at most 200 characters."). A valid upload stores "Mathematics" / "QA ok" with a 255-character filename.
 - Cleanup: the 3 rows saved by the first probe and 1 by the re-run were deleted through the app's delete route (which removes their files). The 2 files orphaned by the first probe's 422s (193 bytes each, `chapters/11931/`) were removed from MinIO, leaving none in that folder.
 - Backend 757 passed, 4 skipped.
+
+### 2026-11-30 — presentation uploads: validate before storage, quota and AI
+
+- **Bug fixed: the same gap on both presentation uploads.** Chapter PDF → AI slides (`/presentations/upload`) and .pptx deck (`/presentations/upload-deck`) checked the grade and blank fields only.
+  - An unknown subject was accepted, and for a chapter PDF it went into **paid AI generation**.
+  - A chapter name over 300 characters (or a subject over 100) failed only at the database insert, after the file was stored, and for `/upload` after the teacher's hourly AI-generation quota was charged.
+  - Shared `app/core/upload_scope.py` (`checked_subject`, `checked_chapter`; `tests/test_upload_scope_core.py`) now runs before the file is read. The Database-tab check from the previous round uses it too.
+  - The server's canonical subjects match the app's `AppConstants.subjects` exactly, so the app's pickers can't be refused.
+  - Checked live, without any accepted upload (to avoid paid AI): "Klingon", a 301-character chapter and a blank chapter all get 422 on both routes. No presentation rows were created, no `rate_limit:ai_gen:*` quota key exists, and no generation job ran.
+- The old-test upload has no grade/subject fields (AI classifies them; the edit route validates them), and its filename was already shortened to fit last round.
+- Backend 759 passed, 4 skipped.

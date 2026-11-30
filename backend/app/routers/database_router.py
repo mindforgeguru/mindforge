@@ -19,6 +19,7 @@ from pydantic import BaseModel, field_validator
 from app.core.database import get_db
 from app.core.security import get_current_teacher
 from app.core.grade_guard import require_grade_offered
+from app.core.upload_scope import checked_chapter, checked_subject
 from app.core.subjects import GRADES, SUBJECTS, normalize_grade, normalize_subject
 from app.core.upload_utils import reject_if_oversize, validate_document
 from app.models.user import User
@@ -75,16 +76,9 @@ async def _checked_scope(db: AsyncSession, school_id, grade: int, subject: str,
     Returns the canonical subject and the trimmed chapter name.
     """
     await require_grade_offered(db, school_id, grade)
-    canonical = normalize_subject(subject)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail="Choose one of the app's subjects.")
+    canonical = checked_subject(subject)
     if chapter_name is not None:
-        chapter_name = chapter_name.strip()
-        if not chapter_name:
-            raise HTTPException(status_code=422, detail="Enter the chapter name.")
-        if len(chapter_name) > 200:
-            raise HTTPException(status_code=422,
-                                detail="The chapter name must be at most 200 characters.")
+        chapter_name = checked_chapter(chapter_name, 200)
     return canonical, chapter_name
 
 
