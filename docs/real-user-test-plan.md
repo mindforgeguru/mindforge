@@ -1441,5 +1441,11 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 - **By design, noted:**
   - more than 10 reports a minute from one user are accepted (204) but dropped.
   - Reports go only to that school's admin. The platform owner has no feedback route and their app has no "Report a problem" button, so no report is lost (the only one in the database is a school's).
-  - **Product gap:** bug reports about the app itself never reach the developer/owner, only a school admin who can't fix them. An owner-side list across schools would close it.
+  - **Product gap, now closed (user's go-ahead):** bug reports about the app itself never reached the developer/owner, only a school admin who can't fix them.
+    - New `GET /api/owner/feedback` lists every school's reports with the school's name, open first then newest. Resolved ones are included by default, since the flag is shared with the school admin. `PATCH /api/owner/feedback/{id}/resolve` resolves one.
+    - The owner console has a new "Problem reports" screen (top-bar icon) with an All / Open only filter, school, user · role · screen · local time, and "Mark resolved".
+    - API checks: the owner sees both schools' reports; admin and student get 403 on the owner list; owner resolve gets 204, and an unknown id gets 404; after the owner resolves, the report leaves the school admin's open list but stays in the owner's.
+    - Checked on the SE as `chinmay_owner`: the list shows Sunrise (open) and Hansel & Gretel (resolved, greyed); "Mark resolved" → "0 open".
+    - The owner console title "MIND FORGE — Owner Console" was cut off at 375 pt beside the four icons; it's now "Owner Console".
+    - The test report (#13) was deleted afterwards.
 - No bugs found.

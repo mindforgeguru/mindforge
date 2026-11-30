@@ -9,7 +9,9 @@ never touch student/teacher data — that's the school admins' job.
 import re
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.username_guard import username_taken
 from app.core.database import get_db
 from app.core.security import get_current_owner, hash_mpin_async
+from app.models.feedback import FeedbackReport
 from app.models.school import School
 from app.models.user import User, UserRole
 from app.schemas.school import (
@@ -25,6 +28,7 @@ from app.schemas.school import (
     SchoolOwnerResponse,
     SchoolUpdate,
 )
+from app.schemas.feedback import OwnerFeedbackResponse
 from app.schemas.user import UserResponse
 
 router = APIRouter()
@@ -198,3 +202,55 @@ async def create_school_admin(
         )
     await db.refresh(admin)
     return admin
+
+
+# ─── Problem reports from every school ───────────────────────────────────────
+#
+# "Report a problem" used to reach only the reporter's school admin, who can't
+# fix a bug in the app. The owner sees them all, with the school named.
+
+@router.get("/feedback", response_model=List[OwnerFeedbackResponse])
+async def owner_list_feedback(
+    only_open: bool = Query(False, description="Hide resolved reports"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    current_owner: User = Depends(get_current_owner),
+):
+    """Every school's problem reports: open ones first, then newest first.
+
+    Resolved ones are included by default: the flag is shared with the school
+    admin, so an admin closing a report shouldn't hide it from the owner.
+    """
+    stmt = (
+        select(FeedbackReport, School.name)
+        .outerjoin(School, School.id == FeedbackReport.school_id)
+        .order_by(FeedbackReport.resolved, FeedbackReport.created_at.desc())
+    )
+    if only_open:
+        stmt = stmt.where(FeedbackReport.resolved == False)  # noqa: E712
+    rows = (await db.execute(stmt.offset(skip).limit(limit))).all()
+    out = []
+    for report, school_name in rows:
+        item = OwnerFeedbackResponse.model_validate(report)
+        item.school_name = school_name
+        out.append(item)
+    return out
+
+
+@router.patch("/feedback/{report_id}/resolve", status_code=status.HTTP_204_NO_CONTENT)
+async def owner_resolve_feedback(
+    report_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_owner: User = Depends(get_current_owner),
+):
+    """Mark any school's report resolved (shared with that school's admin)."""
+    report = (await db.execute(
+        select(FeedbackReport).where(FeedbackReport.id == report_id)
+    )).scalar_one_or_none()
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    if not report.resolved:
+        report.resolved = True
+        report.resolved_at = datetime.now(timezone.utc)
+        await db.commit()

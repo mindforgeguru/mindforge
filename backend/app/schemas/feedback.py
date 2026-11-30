@@ -31,3 +31,9 @@ class FeedbackResponse(BaseModel):
     resolved_at: Optional[datetime]
 
     model_config = {"from_attributes": True}
+
+
+class OwnerFeedbackResponse(FeedbackResponse):
+    """A report as the platform owner sees it: across schools, so it says which."""
+    school_id: Optional[int] = None
+    school_name: Optional[str] = None

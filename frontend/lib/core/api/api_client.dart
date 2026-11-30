@@ -323,6 +323,17 @@ class ApiClient {
     return (res.data as List).cast<Map<String, dynamic>>();
   }
 
+  /// Problem reports from every school, open first (owner only).
+  Future<List<Map<String, dynamic>>> getOwnerFeedback({bool onlyOpen = false}) async {
+    final res = await _dio.get('/owner/feedback',
+        queryParameters: {'only_open': onlyOpen});
+    return (res.data as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> resolveOwnerFeedback(int id) async {
+    await _dio.patch('/owner/feedback/$id/resolve');
+  }
+
   Future<Map<String, dynamic>> createSchool({
     required String name,
     String? slug,

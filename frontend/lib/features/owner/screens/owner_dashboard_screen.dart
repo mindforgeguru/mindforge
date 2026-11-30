@@ -10,6 +10,7 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/utils/logout_confirm.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/screens/mfa_setup_screen.dart';
+import 'owner_feedback_screen.dart';
 
 /// Platform-owner console: create/list schools and provision their admins.
 class OwnerDashboardScreen extends ConsumerStatefulWidget {
@@ -69,10 +70,18 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        title: Text('MIND FORGE — Owner Console',
+        // Short enough to fit beside four action icons on a 375 pt phone.
+        title: Text('Owner Console',
             style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w700, fontSize: 16)),
         actions: [
+          IconButton(
+            tooltip: 'Problem reports',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const OwnerFeedbackScreen()),
+            ),
+            icon: const Icon(Icons.feedback_outlined),
+          ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: _load,
