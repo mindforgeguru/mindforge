@@ -1481,3 +1481,10 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Live: a homework sent with "maths" is stored as "Mathematics" (then deleted).
 - **Not changed (needs a decision):** existing rows keep their old spellings. A one-off data migration (e.g. "maths" → "Mathematics", "physics" → "Physics") would merge them, including in production, but it rewrites user data.
 - Backend 762 passed, 4 skipped.
+- **Done (user's go-ahead): migration 042 rewrites existing subject spellings.** `alembic/versions/042_canonical_subject_spellings.py`, data only:
+  - It maps the case-insensitive app subject names plus "math"/"maths"/"history and civics" to the app's spelling across `homework`, `grades`, `tests`, `timetable_slots`, `chapter_documents`, `chapter_presentations`, `old_test_papers`, `syllabus_entries` and `pending_tests`, plus each name in `teacher_profiles.teachable_subjects` (de-duplicated).
+  - Ambiguous or unknown values ("english", "science", "M", "Hindi", "English Literature") are left alone. `additional_subjects` holds codes (`economics`, `ai`) and isn't touched.
+  - No unique constraint involves a subject, so merges can't conflict.
+  - Re-running is a no-op; there's no downgrade. Its own copy of the mapping is pinned by `tests/test_migration_042.py` to agree with `app/core/subjects.py`.
+  - **Applied to the local database** (the backend runs `alembic upgrade head` on every start/reload, so saving the file applied it straight away, before the planned dry-run). The dry-run on a `pg_dump` copy then confirmed a second run changes nothing. Counts merged as expected: grades Mathematics 151+3 → 154, Physics 43+26 → 69; homework Mathematics 21+2 → 23; tests Mathematics 6+4 → 10, Physics 9+7 → 16.
+  - **Deploying this branch runs it on production automatically** (`start.sh` → `alembic upgrade head`).
