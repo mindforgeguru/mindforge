@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.schemas.bounds import Period, SchoolGrade, Text
+from app.schemas.bounds import OptionalSubject, Period, SchoolGrade, Text
 
 
 _HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
@@ -70,7 +70,7 @@ class TimetableSlotCreate(BaseModel):
     grade: SchoolGrade
     slot_date: date          # specific calendar date
     period_number: Period
-    subject: Optional[Text(100)] = None
+    subject: Optional[OptionalSubject(100)] = None
     teacher_id: Optional[int] = None
     start_time: Optional[time] = None
     end_time: Optional[time] = None
@@ -82,7 +82,7 @@ class TimetableSlotCreate(BaseModel):
 
 
 class TimetableSlotUpdate(BaseModel):
-    subject: Optional[Text(100)] = None
+    subject: Optional[OptionalSubject(100)] = None
     teacher_id: Optional[int] = None
     start_time: Optional[time] = None
     end_time: Optional[time] = None

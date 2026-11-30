@@ -8,12 +8,12 @@ from typing import Optional
 from pydantic import BaseModel, model_validator
 
 from app.models.grade import GradeType
-from app.schemas.bounds import Marks, PositiveMarks, Required
+from app.schemas.bounds import Marks, PositiveMarks, Required, Subject
 
 
 class GradeCreate(BaseModel):
     student_id: int
-    subject: Required(100)
+    subject: Subject(100)
     chapter: Required(200)
     marks_obtained: Marks
     max_marks: PositiveMarks

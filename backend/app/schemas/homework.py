@@ -8,12 +8,12 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, model_validator
 
 from app.models.homework import HomeworkType
-from app.schemas.bounds import Required, SchoolGrade, Text
+from app.schemas.bounds import Required, Subject, SchoolGrade, Text
 
 
 class HomeworkCreate(BaseModel):
     grade: SchoolGrade
-    subject: Required(100)
+    subject: Subject(100)
     title: Required(300)
     description: Optional[Text(2000)] = None
     homework_type: HomeworkType = HomeworkType.written

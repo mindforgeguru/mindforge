@@ -1470,3 +1470,14 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Checked live, without any accepted upload (to avoid paid AI): "Klingon", a 301-character chapter and a blank chapter all get 422 on both routes. No presentation rows were created, no `rate_limit:ai_gen:*` quota key exists, and no generation job ran.
 - The old-test upload has no grade/subject fields (AI classifies them; the edit route validates them), and its filename was already shortened to fit last round.
 - Backend 759 passed, 4 skipped.
+
+### 2026-11-30 — subject spellings on homework, marks, tests and timetable
+
+- **Bug fixed: subjects were free text, so the same subject was stored several ways.** Local data has "maths" beside "Mathematics" (grades, homework, tests), "physics" beside "Physics", and also "Science", "English" and "M".
+  - Per-subject views split across the spellings.
+  - Exact-name rules (the optional-subject check for Economics / Computer Applications / AI, and test generation's old-paper match) miss the variants: an "economics" homework would have been shown to students who don't take it.
+  - New `bounds.Subject` / `OptionalSubject` types trim the value and map known subjects to the app's spelling ("maths" → "Mathematics", "ECONOMICS" → "Economics"). Anything off the list (Hindi, "Library" on a timetable) is kept as typed, not refused, since schools may teach subjects the app doesn't list. Used by `HomeworkCreate`, `GradeCreate` and timetable slot create/update (`tests/test_subject_canonical.py`).
+  - Test generation normalises the subject in the handler **before** the AI quota is charged (a schema error there would come after), and refuses a blank subject at that point.
+  - Live: a homework sent with "maths" is stored as "Mathematics" (then deleted).
+- **Not changed (needs a decision):** existing rows keep their old spellings. A one-off data migration (e.g. "maths" → "Mathematics", "physics" → "Physics") would merge them, including in production, but it rewrites user data.
+- Backend 762 passed, 4 skipped.

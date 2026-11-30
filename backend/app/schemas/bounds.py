@@ -54,3 +54,29 @@ Answers = Annotated[
     ],
     Field(max_length=200),
 ]
+
+
+def _canonical_subject(v: str) -> str:
+    # Lazy import: app.core.subjects is plain data, but keep bounds import-light.
+    from app.core.subjects import normalize_subject
+    return normalize_subject(v) or v if v else v
+
+
+def Subject(max_length: int = 100):
+    """A required subject, stored in the app's spelling when it's one of the
+    app's subjects ("maths" → "Mathematics", "physics" → "Physics").
+
+    Subjects were free text, so the same subject was stored several ways
+    ("maths", "Mathematics"): per-subject filters split, and exact-name rules
+    like the optional-subject check (Economics, Computer, AI) missed the
+    variants. Anything not on the list (Hindi, "Library") is kept as typed.
+    """
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
+                                            max_length=max_length),
+                     AfterValidator(_canonical_subject)]
+
+
+def OptionalSubject(max_length: int = 100):
+    """As `Subject`, but may be empty (a timetable slot with no subject)."""
+    return Annotated[str, StringConstraints(strip_whitespace=True, max_length=max_length),
+                     AfterValidator(_canonical_subject)]

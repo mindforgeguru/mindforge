@@ -24,6 +24,7 @@ from app.core.mask_utils import mask_phone, mask_email
 from app.core.redis_client import redis_manager
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_day_start, school_today
+from app.core.subjects import normalize_subject
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
 from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
@@ -1036,6 +1037,12 @@ async def generate_test(
     # OCR + PDF build). Throttles low-rate resource-exhaustion abuse that the
     # generic per-IP nginx limit is too coarse to catch. Mirrors the
     # presentations auto-gen quota for consistency.
+    # In the app's spelling before anything is charged ("maths" → "Mathematics"),
+    # as homework and marks are (schemas/bounds.Subject); a blank subject is
+    # refused here rather than after the quota.
+    subject = (normalize_subject(subject) or subject).strip()
+    if not subject:
+        raise HTTPException(status_code=422, detail="Choose a subject.")
     _AI_GEN_MAX_PER_HOUR = 20
     if await redis_manager.rate_limit(
         f"rate_limit:ai_gen:test:{current_teacher.id}",
