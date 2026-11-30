@@ -18,6 +18,7 @@ from pydantic import BaseModel, field_validator
 
 from app.core.database import get_db
 from app.core.security import get_current_teacher
+from app.core.grade_guard import require_grade_offered
 from app.core.subjects import GRADES, SUBJECTS, normalize_grade, normalize_subject
 from app.core.upload_utils import reject_if_oversize, validate_document
 from app.models.user import User
@@ -64,6 +65,41 @@ def _enforce_size(file: UploadFile, data: bytes) -> None:
 # OLD TEST PAPERS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+async def _checked_scope(db: AsyncSession, school_id, grade: int, subject: str,
+                         chapter_name: Optional[str] = None) -> tuple[str, Optional[str]]:
+    """Validate an upload's grade, subject and chapter before anything is stored.
+
+    These came in as raw form fields: grade 999, subject "Klingon" and a blank
+    chapter were saved, and a chapter over 200 characters failed only at the
+    database insert — after the file was already in storage, orphaning it.
+    Returns the canonical subject and the trimmed chapter name.
+    """
+    await require_grade_offered(db, school_id, grade)
+    canonical = normalize_subject(subject)
+    if canonical is None:
+        raise HTTPException(status_code=422, detail="Choose one of the app's subjects.")
+    if chapter_name is not None:
+        chapter_name = chapter_name.strip()
+        if not chapter_name:
+            raise HTTPException(status_code=422, detail="Enter the chapter name.")
+        if len(chapter_name) > 200:
+            raise HTTPException(status_code=422,
+                                detail="The chapter name must be at most 200 characters.")
+    return canonical, chapter_name
+
+
+def _stored_filename(name: Optional[str]) -> str:
+    """The original filename, cut to the column's 255 characters (keeping the
+    extension), so a long name can't fail the insert after the upload."""
+    name = name or "unknown"
+    if len(name) <= 255:
+        return name
+    stem, dot, ext = name.rpartition(".")
+    if dot and 0 < len(ext) <= 10:
+        return stem[: 255 - len(ext) - 1] + "." + ext
+    return name[:255]
+
+
 @router.post("/old-tests/upload")
 async def upload_old_test_paper(
     background_tasks: BackgroundTasks,
@@ -108,7 +144,7 @@ async def upload_old_test_paper(
         record = OldTestPaper(
             teacher_id=current_user.id,
             file_key=key,
-            original_filename=file.filename or "unknown",
+            original_filename=_stored_filename(file.filename),
             title=file.filename,
             school_id=current_user.school_id,
         )
@@ -298,6 +334,8 @@ async def upload_chapter_document(
     current_user: User = Depends(get_current_teacher),
 ):
     """Upload a chapter PDF/image for a specific grade, subject, and chapter."""
+    subject, chapter_name = await _checked_scope(
+        db, current_user.school_id, grade, subject, chapter_name)
     reject_if_oversize(file, _MAX_DOC_BYTES)
     data = await file.read()
     _enforce_size(file, data)
@@ -316,7 +354,7 @@ async def upload_chapter_document(
     record = ChapterDocument(
         teacher_id=current_user.id,
         file_key=key,
-        original_filename=file.filename or "unknown",
+        original_filename=_stored_filename(file.filename),
         grade=grade,
         subject=subject,
         chapter_name=chapter_name,
@@ -434,6 +472,7 @@ async def upload_syllabus(
     Upload a syllabus PDF. AI scans it to extract the chapter list for
     the given grade+subject, then stores both the file and extracted chapters.
     """
+    subject, _ = await _checked_scope(db, current_user.school_id, grade, subject)
     reject_if_oversize(file, _MAX_DOC_BYTES)
     data = await file.read()
     _enforce_size(file, data)
@@ -481,7 +520,7 @@ async def upload_syllabus(
         subject=subject,
         chapters=chapter_list,
         file_key=key,
-        original_filename=file.filename or "syllabus",
+        original_filename=_stored_filename(file.filename or "syllabus"),
         school_id=current_user.school_id,
     )
     db.add(record)

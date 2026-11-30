@@ -1449,3 +1449,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
     - The owner console title "MIND FORGE — Owner Console" was cut off at 375 pt beside the four icons; it's now "Owner Console".
     - The test report (#13) was deleted afterwards.
 - No bugs found.
+
+### 2026-11-30 — teacher Database tab: chapter and syllabus uploads
+
+- Scope: chapter uploads (no AI). Old-test and syllabus uploads call the paid AI scan, so they weren't sent files; the syllabus route's checks were read in code.
+- **Bug fixed: chapter and syllabus uploads didn't validate grade, subject or chapter.** They're plain form fields. Grade 999, subject "Klingon" and a blank chapter name were all saved (200). A chapter name over 200 characters, or a filename over 255, failed only at the database insert ("A value is too long or out of range."), **after the file was already in storage**, orphaning it.
+  - New `_checked_scope()` runs before anything is read or stored (and, for syllabus, before the AI scan). It checks the grade against the school's offered grades (`require_grade_offered`), maps the subject to a canonical app subject ("mathematics" → "Mathematics") and requires a trimmed chapter name of 1–200 characters.
+  - `_stored_filename()` shortens long filenames to 255, keeping the extension (`tests/test_upload_scope.py`). It's used by all three uploads.
+  - Re-run: the four bad cases get 422 with specific messages ("Sunrise Public School doesn't have a Grade 999.", "Choose one of the app's subjects.", "Enter the chapter name.", "…at most 200 characters."). A valid upload stores "Mathematics" / "QA ok" with a 255-character filename.
+- Cleanup: the 3 rows saved by the first probe and 1 by the re-run were deleted through the app's delete route (which removes their files). The 2 files orphaned by the first probe's 422s (193 bytes each, `chapters/11931/`) were removed from MinIO, leaving none in that folder.
+- Backend 757 passed, 4 skipped.
