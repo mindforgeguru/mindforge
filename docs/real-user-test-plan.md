@@ -1499,3 +1499,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   Each is right for what it labels.
 - **Speed re-check** after the leaderboard window function, the homework join-date filter, missed flags on dashboards and the new admin/owner lists: median of 5 at Sunrise size, all 4–14 ms. Slowest: student dashboard 13.9 ms, class leaderboard 12.4 ms, parent dashboard 11.8 ms, teacher dashboard 10.8 ms.
 - No bugs found.
+
+### 2026-11-30 — ranked lists at scale
+
+- Throwaway school #974 ("QA Scale", re-activated for the test) was filled through SQL with 1,500 students (500 per grade), XP in steps of 10 (many ties) and 12 days of attendance for Grade 8 (6,000 rows). Timed as a Grade 8 student, median of 5:
+  - XP leaderboard, class (500) 10.8 ms; school (1,500) 10.8 ms;
+  - attendance class board 12.4 ms;
+  - dashboard 11.1 ms.
+  - Ranks are competition ranks as intended (ten students tied at #1, then #11), and the viewer's own row came back at #378.
+- Cleanup: the 1,500 students and all their rows were deleted (attendance 6,000, XP, profiles, users), and #974 is suspended again with only its admin and teacher.
+- No slow endpoints.
