@@ -1421,3 +1421,12 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - 5 or 7 digits, or letters, get 422.
   - **Bug fixed:** "changing" to the same MPIN was accepted, and it rotated the session (the old token got 401), signing the user out of their other devices for nothing. A `model_validator` now refuses it: "Choose a new MPIN different from your current one." Unit-tested (`tests/test_mpin_change_schema.py`); live, it gets 422 and the session stays valid.
 - Backend 755 passed, 4 skipped.
+
+### 2026-11-30 — admin MPIN reset
+
+- **Admin resets a user's MPIN** (`PUT /admin/users/{id}` with `new_mpin`), checked live on bulk8_31:
+  - a weak MPIN (123456) gets 422;
+  - a valid reset gets 200, the student's existing session then gets 401 (`revoke_all_sessions`), the old MPIN gets 401, and the new MPIN signs in;
+  - the MPIN was restored to the documented 135792 afterwards (`_is_weak_mpin` checked first, so the restore couldn't be refused).
+  - The route refuses admin targets (403 "Cannot modify admin account."), so an admin can't bypass their own Change MPIN's current-MPIN check through it (read in code, not called, to avoid touching the admin's MPIN).
+- No bugs found.
