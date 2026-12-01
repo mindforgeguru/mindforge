@@ -710,7 +710,14 @@ class _EditUserSheetState extends State<_EditUserSheet> {
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
-                children: AppConstants.subjects.map((s) {
+                // Plus any older names already on the teacher (from before
+                // subjects were checked), so the admin can see and remove them
+                // rather than carrying them along unseen.
+                children: [
+                  ...AppConstants.subjects,
+                  ...(widget.user.teachableSubjects ?? const <String>[])
+                      .where((s) => !AppConstants.subjects.contains(s)),
+                ].map((s) {
                   final selected = _selectedTeachableSubjects.contains(s);
                   return FilterChip(
                     label: Text(s, style: const TextStyle(fontSize: 12)),
@@ -1288,6 +1295,18 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
         changes.add(result['email'].toString().isEmpty
             ? 'Email removed'
             : 'Email → "${result['email']}"');
+      }
+      if (result.containsKey('teachable_subjects')) {
+        final subjects = (result['teachable_subjects'] as List).cast<String>();
+        changes.add(subjects.isEmpty
+            ? 'Subjects cleared'
+            : 'Subjects → ${subjects.join(', ')}');
+      }
+      if (result.containsKey('additional_subjects')) {
+        final subjects = (result['additional_subjects'] as List).cast<String>();
+        changes.add(subjects.isEmpty
+            ? 'Optional subjects cleared'
+            : 'Optional subjects → ${subjects.join(', ')}');
       }
 
       final summary = changes.isEmpty

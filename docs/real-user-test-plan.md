@@ -1621,3 +1621,25 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Verified live: an old cascade with no record → parent back, sign-in OK. A fresh cascade, then reactivate → parent back, sign-in OK. Parent switched off by the admin, then student off and on → parent stays off. On the SE (rebuilt): new dialog text, and the toggle off and on left both accounts active again.
   - `tests/test_parent_reactivation.py` (5 tests). Backend: 776 passed.
 - Cleanup: both test accounts were left active and #975 was suspended again.
+
+### 2026-12-01 — subjects in the admin's user editor
+
+- **Area:** the admin's Edit user sheet (username, phone, role, subjects, parent link).
+- **Fixed: the editor saved any subject names.** Sign-up refuses unknown subjects ("Unknown subject: Science"), but `PUT /admin/users/{id}` saved "Astrology", "physics" next to "Physics", and a blank as a teacher's subjects, and "Astrology" as a student's optional subject. These then show on the student and parent faculty lists and in the teacher's subject pickers.
+  - Students' optional subjects use sign-up's check (`economics`/`computer`/`ai`).
+  - Teachers' subjects use sign-up's normalising check (`maths` → Mathematics, duplicates dropped, blank refused). Names a teacher already has are kept. Five dev-school teachers still carry older names ("English Literature", "english", "science"), and the admin app sends them back on every save. A strict check would have blocked any subject edit for those teachers. A name the admin has removed can't be added back. Sign-up stays strict.
+  - Code: `schemas/user.py` (`_check_teachable_subjects`, `check_teachable_subjects_edit`, `_check_additional_subjects`) and `admin.py` `edit_user`.
+  - `tests/test_admin_subject_edit.py` (8 tests).
+- **Fixed in the app (`users_screen.dart`):**
+  - Those older names were invisible: the sheet said "2 selected" but showed only Physics. They now appear as extra chips, so the admin can see and remove them.
+  - Saving a subject change said "qay_teach2 updated · No changes made." The summary now lists "Subjects → …" and "Optional subjects → …".
+- **Verified:**
+  - API: Astrology → 422 "Unknown subject: Astrology."; blank → 422 "A subject name is blank."; `maths, Mathematics, physics` → Mathematics, Physics; older name kept when adding Chemistry. Student "Astrology" → 422; "computer" saved.
+  - On the SE (rebuilt), with `qay_teach2` = Physics + English Literature:
+    - Adding Chemistry saved all three. Before the app fix, the message read "No changes made".
+    - After the fix, English Literature shows as a ticked chip. Unticking it saved Physics + Chemistry, and the message read "Subjects → Physics, Chemistry".
+  - Backend 784 passed; Flutter 318 passed.
+- **Noted, not changed:**
+  - The dev data still has those five teachers with older subject names. They show to students as-is, and subject-filtered features (old-paper matching) won't use them. Mapping them (for example "English Literature" → "English 2") is a data decision for the user.
+  - The school picker on the login screen keeps a suspended school's absence until the app restarts (already known from H-04).
+- Cleanup: `qay_stu` optional subjects cleared, `qay_teach2` = Physics + Chemistry, #975 suspended again.

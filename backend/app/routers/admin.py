@@ -556,7 +556,12 @@ async def edit_user(
             )
             tp = tp_result.scalar_one_or_none()
             if tp:
-                tp.teachable_subjects = payload.teachable_subjects
+                from app.schemas.user import check_teachable_subjects_edit
+                try:
+                    tp.teachable_subjects = check_teachable_subjects_edit(
+                        payload.teachable_subjects, tp.teachable_subjects)
+                except ValueError as e:
+                    raise HTTPException(status_code=422, detail=str(e))
 
     # Build a compact diff for the audit record — only include fields that changed
     _dumped = payload.model_dump(exclude_none=True)

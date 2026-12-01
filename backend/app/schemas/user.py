@@ -14,6 +14,42 @@ from app.models.user import UserRole
 VALID_SUBJECTS = {"economics", "computer", "ai"}
 
 
+# Shared by sign-up and the admin's user editor. The editor used to save
+# anything ("Astrology", "physics" beside "Physics", a blank), which then showed
+# on the faculty lists and in the teacher's subject pickers.
+def _check_additional_subjects(v: Optional[List[str]]) -> Optional[List[str]]:
+    if v is not None:
+        invalid = set(v) - VALID_SUBJECTS
+        if invalid:
+            raise ValueError(f"Invalid subjects: {invalid}. Allowed: {VALID_SUBJECTS}")
+    return v
+
+
+def _check_teachable_subjects(v: Optional[List[str]], keep=()) -> Optional[List[str]]:
+    # Was a pass-through: "Astrology" or the same subject 40 times was saved.
+    # Known subjects are normalised ("maths" -> "Mathematics") and de-duplicated.
+    # Names in `keep` (already on the profile) are allowed through unchanged.
+    if v is None:
+        return v
+    out: List[str] = []
+    for raw in v:
+        canon = normalize_subject(raw)
+        if canon is None:
+            if not isinstance(raw, str) or not raw.strip():
+                raise ValueError("A subject name is blank.")
+            if raw not in keep:
+                raise ValueError(f"Unknown subject: {raw}.")
+            canon = raw
+        if canon not in out:
+            out.append(canon)
+    return out
+
+
+def check_teachable_subjects_edit(v: List[str], current: Optional[List[str]]) -> List[str]:
+    """The admin editor's check: new names must be real subjects."""
+    return _check_teachable_subjects(v, keep=tuple(current or ()))
+
+
 # ── MPIN strength ─────────────────────────────────────────────────────────────
 
 def _is_weak_mpin(v: str) -> bool:
@@ -153,27 +189,12 @@ class UserRegisterRequest(BaseModel):
     @field_validator("additional_subjects")
     @classmethod
     def validate_subjects(cls, v: Optional[List[str]]) -> Optional[List[str]]:
-        if v is not None:
-            invalid = set(v) - VALID_SUBJECTS
-            if invalid:
-                raise ValueError(f"Invalid subjects: {invalid}. Allowed: {VALID_SUBJECTS}")
-        return v
+        return _check_additional_subjects(v)
 
     @field_validator("teachable_subjects")
     @classmethod
     def validate_teachable_subjects(cls, v: Optional[List[str]]) -> Optional[List[str]]:
-        # Was a pass-through: "Astrology" or the same subject 40 times was saved.
-        # Known subjects are normalised ("maths" -> "Mathematics") and de-duplicated.
-        if v is None:
-            return v
-        out: List[str] = []
-        for raw in v:
-            canon = normalize_subject(raw)
-            if canon is None:
-                raise ValueError(f"Unknown subject: {raw}.")
-            if canon not in out:
-                out.append(canon)
-        return out
+        return _check_teachable_subjects(v)
 
 
 class UserLoginRequest(BaseModel):
@@ -323,6 +344,15 @@ class AdminUserEdit(BaseModel):
         if v is not None and v not in (8, 9, 10):
             raise ValueError("Grade must be 8, 9, or 10.")
         return v
+
+    # teachable_subjects is checked in the router (edit_user): names already
+    # on the teacher's profile from before subjects were checked are kept, since
+    # the app's picker can't show them and sends them back on every save.
+
+    @field_validator("additional_subjects")
+    @classmethod
+    def validate_additional_subjects(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        return _check_additional_subjects(v)
 
     # A blank phone or email clears it, so "" is kept rather than made None.
     @field_validator("phone")
