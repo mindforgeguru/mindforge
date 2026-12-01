@@ -15,6 +15,7 @@ import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/currency.dart';
+import '../../../core/utils/menu_value.dart';
 import '../../../core/utils/year_options.dart';
 
 // Responsive scale: baseline 360 logical pixels wide
@@ -354,15 +355,23 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                   ..sort();
 
                 final studentsInGrade = _studentsForGrade(summaries);
+                // What the menus show: a grade or student that a refresh
+                // dropped is cleared, not passed on as a value that isn't an
+                // item (that throws and replaces the screen).
+                final gradeShown = presentOrNull(_selectedGrade, grades);
+                final studentShown = gradeShown == null
+                    ? null
+                    : presentOrNull(_selectedStudentId,
+                        studentsInGrade.map((s) => s['student_id'] as int));
 
-                if (_selectedStudentId != null &&
-                    studentsInGrade.every(
-                        (s) => s['student_id'] != _selectedStudentId)) {
+                if (gradeShown != _selectedGrade ||
+                    studentShown != _selectedStudentId) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted) {
                       setState(() {
-                        _selectedStudentId = null;
-                        _selectedStudentName = null;
+                        _selectedGrade = gradeShown;
+                        _selectedStudentId = studentShown;
+                        if (studentShown == null) _selectedStudentName = null;
                       });
                     }
                   });
@@ -380,7 +389,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                     _DropdownCard(
                       context: context,
                       child: DropdownButton<int>(
-                        value: _selectedGrade,
+                        value: gradeShown,
                         hint: Text('Select grade',
                             style: GoogleFonts.poppins(
                                 fontSize: _sp(context, 13))),
@@ -404,7 +413,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                       ),
                     ),
 
-                    if (_selectedGrade != null) ...[
+                    if (gradeShown != null) ...[
                       SizedBox(height: _sp(context, 14)),
                       _SectionLabel(
                           label: 'Student',
@@ -414,7 +423,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                       _DropdownCard(
                         context: context,
                         child: DropdownButton<int>(
-                          value: _selectedStudentId,
+                          value: studentShown,
                           hint: Text('Select student',
                               style: GoogleFonts.poppins(
                                   fontSize: _sp(context, 13))),
@@ -468,11 +477,11 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                       ),
                     ],
 
-                    if (_selectedStudentId != null) ...[
+                    if (studentShown != null) ...[
                       SizedBox(height: _sp(context, 16)),
                       Builder(builder: (ctx) {
                         final student = studentsInGrade.firstWhere(
-                            (s) => s['student_id'] == _selectedStudentId,
+                            (s) => s['student_id'] == studentShown,
                             orElse: () => {});
                         final balance =
                             (student['balance_due'] as num?)

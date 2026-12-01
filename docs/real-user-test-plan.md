@@ -1528,3 +1528,15 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
     - The reports list deactivated (but not deleted) students; Sunrise's `kabir9` (Grade 9) shows with "—". Rosters and leaderboards hide them. Records from before the deactivation are real, so it's arguable either way.
     - After a mid-year grade change, the marks report (by student) carries the old grade's marks into the new grade. The attendance report filters by the grade the attendance was taken in, so the old grade's attendance drops out. That's rare, since Close Year re-registers everyone.
 - Side note: the first taps after relaunching a long-idle simulator app didn't register until it had finished loading. That was a test-harness timing issue, not an app bug.
+
+### 2026-12-01 — menus whose selection disappears on a refresh
+
+- **Sweep:** all 38 dropdowns in the app were checked for the same mistake as the year menu: a selected value that might not be one of the items. Grade menus already keep the selected grade (`pickableGrades(..., keep:)`), and subject menus use the fixed subject list. The student pickers, which come from live data, were the gap.
+- **Bug fixed: Fees → Payments turned into an error screen when the selected student was removed elsewhere.**
+  - Repro (throwaway #975, re-activated): on the SE as `qayears_admin`, Payments → Select Student → `qay_student2`. The student was removed through the API, standing in for another admin's phone, or a parent deleting their account, which takes the child with it. Pull to refresh → "There should be exactly one item with [DropdownButton]'s value: 16717". The whole tab became the error, and pull-to-refresh could no longer recover it.
+  - Reports → Student Ledger had the same flaw, for the student and also the grade (the grade menu is built from the students listed). The old post-frame reset ran only after the throwing build. The teacher's Grades → Student filter had it when a student leaves the roster.
+  - Fix: new `core/utils/menu_value.dart` `presentOrNull()`. The menu's value is the selection only if it's still an item; the same value filters the list, so the menu and the list agree; then the stored selection is cleared.
+  - Verified on the SE: Payments with `qay_student3` selected, student removed, refresh → "All Students" and the remaining student listed. Reports: Grade 8 → `qay_student1` selected, the last Grade 8 student removed, refresh → grade back to "Select grade", student section closed, no error. The teacher Grades screen was checked by the analyzer and tests only (#975 has no teacher).
+  - New `test/menu_value_test.dart`; Flutter tests 318 passed; no new analyzer issues.
+- **Noted (cosmetic, not changed):** the ledger's student picker labels a student with no fee set as "Paid" (balance 0 of 0). Fees → Payments says "No fee set" for the same student.
+- Cleanup: the three `qay_student*` test students are removed (soft-deleted), and #975 is suspended again. Their auto-created parent accounts remain in the suspended school.

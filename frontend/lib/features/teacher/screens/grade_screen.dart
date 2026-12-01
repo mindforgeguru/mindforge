@@ -18,6 +18,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/security/screen_security.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
+import '../../../core/utils/menu_value.dart';
 
 class TeacherGradeScreen extends ConsumerStatefulWidget {
   const TeacherGradeScreen({super.key});
@@ -138,6 +139,19 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
         : null;
     final students = studentsAsync?.valueOrNull ?? [];
     final studentMap = {for (final s in students) s.id: s.username};
+    // A student who left the roster (deactivated, removed) is cleared from
+    // the filter once the roster has loaded; their id is no longer a menu
+    // item, which throws.
+    final studentShown = studentsAsync?.hasValue == true
+        ? presentOrNull(_filterStudentId, students.map((s) => s.id))
+        : _filterStudentId;
+    if (studentShown != _filterStudentId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _resetGrades();
+        setState(() => _filterStudentId = studentShown);
+      });
+    }
 
     final gradesAsync =
         ref.watch(teacherGradesProvider((_filterSubject, _filterStudentId)));
@@ -218,7 +232,8 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
                   loading: () => const LinearProgressIndicator(),
                   error: (e, _) => const SizedBox.shrink(),
                   data: (studs) => DropdownButtonFormField<int?>(
-                    initialValue: _filterStudentId,
+                    key: ValueKey('student-$studentShown'),
+                    initialValue: studentShown,
                     decoration: const InputDecoration(
                         labelText: 'Student', isDense: true),
                     items: [

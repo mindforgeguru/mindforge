@@ -24,6 +24,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/security/screen_security.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
+import '../../../core/utils/menu_value.dart';
 import '../../../core/utils/year_options.dart';
 
 class AdminFeesScreen extends ConsumerStatefulWidget {
@@ -350,10 +351,20 @@ class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
                 .where((s) => (s['grade'] as int) == _filterGrade)
                 .toList();
 
-        final displayed = _filterStudentId == null
+        // A student removed elsewhere drops out of the refreshed list; their
+        // id is then no longer a menu item (which throws), so it's cleared.
+        final studentId = presentOrNull(_filterStudentId,
+            gradeFiltered.map((s) => s['student_id'] as int));
+        if (studentId != _filterStudentId) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _filterStudentId = studentId);
+          });
+        }
+
+        final displayed = studentId == null
             ? gradeFiltered
             : gradeFiltered
-                .where((s) => (s['student_id'] as int) == _filterStudentId)
+                .where((s) => (s['student_id'] as int) == studentId)
                 .toList();
 
         // Totals across displayed students
@@ -401,7 +412,8 @@ class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int?>(
-                    initialValue: _filterStudentId,
+                    key: ValueKey('student-$studentId'),
+                    initialValue: studentId,
                     decoration: const InputDecoration(
                       labelText: 'Select Student',
                       prefixIcon: Icon(Icons.person_outline),
