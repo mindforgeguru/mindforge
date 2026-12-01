@@ -87,3 +87,22 @@ def self_delete_block_reason(role) -> str | None:
 def self_delete_block_response(reason: str) -> HTTPException:
     """Map a self-delete block reason to a 403 with the role-specific message."""
     return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_SELF_DELETE_BLOCKS[reason])
+
+
+def parent_follows_child_back(last_toggle) -> bool:
+    """When a student is reactivated, should their deactivated parent be too?
+
+    Deactivating a student also deactivates the parent (unless another child is
+    still active). Reactivating the student used to leave the parent locked out
+    ("Your account has been deactivated") with nothing telling the admin. So the
+    parent comes back with the child — unless the admin switched the parent off
+    themselves. `last_toggle` is the parent's most recent activate/deactivate
+    audit row as (action, details), or None. Cascades before this change left
+    no row, so None counts as a cascade.
+    """
+    if last_toggle is None:
+        return True
+    action, details = last_toggle
+    if action != "deactivate_user":
+        return True
+    return bool((details or {}).get("cascade_from_student"))

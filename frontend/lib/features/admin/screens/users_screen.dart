@@ -1177,7 +1177,9 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
         builder: (_) => AlertDialog(
           title: const Text('Deactivate Student'),
           content: const Text(
-              'Deactivating this student will also deactivate their linked parent account. Continue?'),
+              'Deactivating this student will also deactivate their linked parent account, '
+              'unless the parent has another active child. Reactivating the student '
+              'brings the parent back. Continue?'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context, false),

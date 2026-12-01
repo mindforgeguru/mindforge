@@ -1606,3 +1606,18 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Revoking a teacher sends no `timetable_updated` event, so an open student app keeps the old name until it refreshes (pull-to-refresh or relaunch).
   - The removed teacher's id stays on future rows, so the period still counts as theirs in the editor's "already teaching" clash check. That has no effect, because they can't be picked.
 - Cleanup: the four test periods (4058–4061) were deleted and #975 was suspended again. New #975 accounts were left in place: `qay_teach1` (revoked), `qay_teach2`, `qay_stu` and parent `qay_stu_par`.
+
+### 2026-12-01 — reactivating a student left the parent locked out
+
+- **Area:** what a parent's account goes through when the admin deactivates, reactivates or revokes their child.
+- **Clean:**
+  - A revoked child drops out of the parent's child list and endpoints.
+  - Deactivating a child already spares a parent who has another active child.
+- **Fixed:** deactivating a student also deactivates the linked parent, but reactivating the student didn't bring the parent back.
+  - Repro in #975 (`qay_stu`/`qay_stu_par`): deactivate, then reactivate → the parent's sign-in said "Your account has been deactivated." The admin had no hint they needed to find the parent and turn them back on.
+  - The cascade's deactivation of the parent wasn't in the audit log either.
+  - Fix (`admin.py` `set_user_active`): the cascade now writes a `deactivate_user` row for the parent with `cascade_from_student`. Reactivating the student reactivates the parent (audited the same way) unless the parent's last activate/deactivate record is one the admin made directly. Older cascades left no record, so they count as cascades. The decision is `account_state.parent_follows_child_back()`.
+  - The admin's confirmation now says "…unless the parent has another active child. Reactivating the student brings the parent back."
+  - Verified live: an old cascade with no record → parent back, sign-in OK. A fresh cascade, then reactivate → parent back, sign-in OK. Parent switched off by the admin, then student off and on → parent stays off. On the SE (rebuilt): new dialog text, and the toggle off and on left both accounts active again.
+  - `tests/test_parent_reactivation.py` (5 tests). Backend: 776 passed.
+- Cleanup: both test accounts were left active and #975 was suspended again.

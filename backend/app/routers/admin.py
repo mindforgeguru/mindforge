@@ -35,6 +35,7 @@ from app.models.academic_year import AcademicYear
 from app.models.attendance import Attendance
 from app.models.grade import Grade
 from app.models.audit_log import AuditLog
+from app.core.account_state import parent_follows_child_back
 from app.models.fees import FeePayment, FeeStructure, PaymentInfo
 from app.models.school import School
 from app.models.test import Test
@@ -643,7 +644,8 @@ async def set_user_active(
     db: AsyncSession = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
-    """Toggle a user's active status. Deactivating a student also deactivates their linked parent."""
+    """Toggle a user's active status. Deactivating a student also deactivates their
+    linked parent; reactivating the student brings that parent back."""
     result = await db.execute(
         select(User).where(User.id == user_id, User.school_id == current_admin.school_id, User.deleted_at.is_(None))
     )
@@ -686,9 +688,39 @@ async def set_user_active(
                 select(User).where(User.id == profile.parent_user_id, User.deleted_at.is_(None))
             )
             parent = parent_result.scalar_one_or_none()
-            if parent:
+            if parent and parent.is_active:
                 parent.is_active = False
                 parent.fcm_token = None
+                # Recorded as a cascade, so reactivating the child can undo it
+                # without undoing a deactivation the admin made on purpose.
+                await _audit(db, current_admin.id, "deactivate_user", "user", parent.id,
+                             {"username": parent.username, "is_active": False,
+                              "cascade_from_student": user.id})
+
+    # Reactivating a student brings back the parent the cascade switched off.
+    if user.role == UserRole.student and payload.is_active is True:
+        parent_id = (await db.execute(
+            select(StudentProfile.parent_user_id).where(StudentProfile.user_id == user_id)
+        )).scalar_one_or_none()
+        parent = None
+        if parent_id:
+            parent = (await db.execute(
+                select(User).where(User.id == parent_id, User.deleted_at.is_(None),
+                                   User.school_id == current_admin.school_id)
+            )).scalar_one_or_none()
+        if parent and not parent.is_active:
+            last = (await db.execute(
+                select(AuditLog.action, AuditLog.details)
+                .where(AuditLog.target_type == "user", AuditLog.target_id == parent.id,
+                       AuditLog.action.in_(("activate_user", "deactivate_user")))
+                .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+                .limit(1)
+            )).first()
+            if parent_follows_child_back(tuple(last) if last else None):
+                parent.is_active = True
+                await _audit(db, current_admin.id, "activate_user", "user", parent.id,
+                             {"username": parent.username, "is_active": True,
+                              "cascade_from_student": user.id})
 
     await db.commit()
     await db.refresh(user)
