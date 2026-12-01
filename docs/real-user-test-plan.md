@@ -1509,3 +1509,22 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Ranks are competition ranks as intended (ten students tied at #1, then #11), and the viewer's own row came back at #378.
 - Cleanup: the 1,500 students and all their rows were deleted (attendance 6,000, XP, profiles, users), and #974 is suspended again with only its admin and teacher.
 - No slow endpoints.
+
+### 2026-12-01 — admin year menus; report PDFs
+
+- **Bug fixed: Reports (and Fees) crashed for a school whose current year isn't a calendar year.**
+  - The year menu on both screens listed the last 3–4 calendar years ("2026-27" back to "2023-24"), not the school's own years.
+  - When the school's current year ran ahead of the calendar, the selected value wasn't an item and Flutter's DropdownButton threw. Closing a year twice in one calendar year does this (the next label is "2027-28" in 2026). Debug showed the red error screen in place of the whole Reports screen; a release build shows a grey screen.
+  - Repro: throwaway school **"QA Years 1201" (#975)**, created through the owner API. Year started and closed once, so the current year is 2027-28. On the SE as `qayears_admin`, Reports → "There should be exactly one item with [DropdownButton]'s value: 2027-28". Four older local QA schools (#182, #970, #972, #973) were already in this state.
+  - Two years sharing a label (school #181 has two "2026-27" from before unique labels) would throw the same way, as two items with one value.
+  - Fix: new `core/utils/year_options.dart` `yearMenuOptions()`. Both menus now list the school's own years from `/admin/academic-years`, newest first, with repeats removed. The selected year is always included, and the calendar year is the fallback before the list loads. Years the school never had are no longer offered, and every year the school has had is reachable.
+  - Verified on the SE: Reports opens on 2027-28 and the menu shows exactly 2027-28 and 2026-27; picking 2026-27 works; Fees opens on 2027-28. New `test/year_options_test.dart`; Flutter tests 315 passed.
+  - Cleanup: #975 is suspended (admin only, no other data).
+- **Report PDFs, read against the code and Sunrise's data (no change):**
+  - Grade 8 attendance and marks PDFs return 200.
+  - Missed tests count as 0 on the marks report, consistent with Grades → Analysis.
+  - Subjects come out in the canonical spelling since migration 042.
+  - **Noted, not changed:**
+    - The reports list deactivated (but not deleted) students; Sunrise's `kabir9` (Grade 9) shows with "—". Rosters and leaderboards hide them. Records from before the deactivation are real, so it's arguable either way.
+    - After a mid-year grade change, the marks report (by student) carries the old grade's marks into the new grade. The attendance report filters by the grade the attendance was taken in, so the old grade's attendance drops out. That's rare, since Close Year re-registers everyone.
+- Side note: the first taps after relaunching a long-idle simulator app didn't register until it had finished loading. That was a test-harness timing issue, not an app bug.

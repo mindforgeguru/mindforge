@@ -15,6 +15,7 @@ import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/currency.dart';
+import '../../../core/utils/year_options.dart';
 
 // Responsive scale: baseline 360 logical pixels wide
 double _sp(BuildContext context, double size) {
@@ -59,14 +60,6 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
       final year = data?['year_label'] as String?;
       if (year != null && mounted) setState(() => _selectedYear = year);
     } catch (_) {}
-  }
-
-  List<String> _yearOptions() {
-    final now = DateTime.now();
-    return List.generate(4, (i) {
-      final y = now.year - i;
-      return '$y-${(y + 1).toString().substring(2)}';
-    });
   }
 
   List<Map<String, dynamic>> _studentsForGrade(List summaries) {
@@ -244,6 +237,10 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final summariesAsync = ref.watch(feeSummariesProvider(_selectedYear));
+    final years = yearMenuOptions(
+        (ref.watch(academicYearsProvider).valueOrNull ?? const [])
+            .map((y) => y['year_label'] as String? ?? ''),
+        _selectedYear);
     final pad = _hp(context);
 
     return AdminScaffold(
@@ -289,7 +286,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                 style: GoogleFonts.poppins(
                     fontSize: _sp(context, 13),
                     color: AppColors.textPrimary),
-                items: _yearOptions()
+                items: years
                     .map((y) => DropdownMenuItem(value: y, child: Text(y)))
                     .toList(),
                 onChanged: (v) {

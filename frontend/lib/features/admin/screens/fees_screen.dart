@@ -24,6 +24,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/security/screen_security.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
+import '../../../core/utils/year_options.dart';
 
 class AdminFeesScreen extends ConsumerStatefulWidget {
   /// Tab to open on first build: 0 = Fee Structures, 1 = Payments,
@@ -35,25 +36,10 @@ class AdminFeesScreen extends ConsumerStatefulWidget {
   ConsumerState<AdminFeesScreen> createState() => _AdminFeesScreenState();
 }
 
-// Fallback academic year label (used only before DB year loads)
-String _currentAcademicYear() {
-  final now = DateTime.now();
-  return '${now.year}-${(now.year + 1).toString().substring(2)}';
-}
-
-// Show current calendar year + 2 previous years
-List<String> _yearOptions() {
-  final now = DateTime.now();
-  return List.generate(3, (i) {
-    final y = now.year - i;
-    return '$y-${(y + 1).toString().substring(2)}';
-  });
-}
-
 class _AdminFeesScreenState extends ConsumerState<AdminFeesScreen>
     with SingleTickerProviderStateMixin, SecureScreenMixin {
   late final TabController _tabController;
-  String _selectedYear = _currentAcademicYear();
+  String _selectedYear = calendarYearLabel();
 
   @override
   void initState() {
@@ -82,6 +68,10 @@ class _AdminFeesScreenState extends ConsumerState<AdminFeesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final years = yearMenuOptions(
+        (ref.watch(academicYearsProvider).valueOrNull ?? const [])
+            .map((y) => y['year_label'] as String? ?? ''),
+        _selectedYear);
     return AdminScaffold(
       showMobileBottomNav: false,
       appBar: AppBar(
@@ -95,7 +85,7 @@ class _AdminFeesScreenState extends ConsumerState<AdminFeesScreen>
               dropdownColor: Colors.white,
               // The items are dark for the white menu; the chosen year is
               // drawn separately, in white, on the app bar's dark ground.
-              selectedItemBuilder: (_) => _yearOptions()
+              selectedItemBuilder: (_) => years
                   .map((y) => Align(
                         alignment: Alignment.centerLeft,
                         child: Text(y,
@@ -107,7 +97,7 @@ class _AdminFeesScreenState extends ConsumerState<AdminFeesScreen>
                   .toList(),
               underline: const SizedBox.shrink(),
               icon: const Icon(Icons.arrow_drop_down, color: Colors.white),
-              items: _yearOptions().map((y) => DropdownMenuItem(
+              items: years.map((y) => DropdownMenuItem(
                 value: y,
                 child: Text(y, style: const TextStyle(color: AppColors.textPrimary, fontSize: 14)),
               )).toList(),
