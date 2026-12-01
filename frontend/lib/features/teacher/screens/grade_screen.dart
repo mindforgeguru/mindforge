@@ -689,7 +689,15 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
     super.dispose();
   }
 
+  // Shown inside the sheet: a snackbar from here went to the screen's Scaffold
+  // underneath the sheet, so "marks must be 0 – 10" and save errors were
+  // hidden and Save looked like it did nothing.
+  String? _error;
+
+  void _showError(String message) => setState(() => _error = message);
+
   Future<void> _saveMarks(List<UserModel> students) async {
+    setState(() => _error = null);
     final grades = <Map<String, dynamic>>[];
     for (final student in students) {
       final ctrl = _marksCtrls[student.id];
@@ -699,23 +707,15 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
       // the save used to drop it and still say "Grades saved successfully!".
       final marks = double.tryParse(text);
       if (marks == null || marks < 0 || marks > widget.test.totalMarks) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                '${student.username}: marks must be 0 – ${widget.test.totalMarks.toInt()}'),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        _showError(
+            '${student.username}: marks must be 0 – ${widget.test.totalMarks.toInt()}');
         return;
       }
       grades.add({'student_id': student.id, 'marks_obtained': marks});
     }
 
     if (grades.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Enter marks for at least one student.')),
-      );
+      _showError('Enter marks for at least one student.');
       return;
     }
 
@@ -735,11 +735,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Error: ${apiErrorMessage(e)}'),
-              backgroundColor: AppColors.error),
-        );
+        _showError('Error: ${apiErrorMessage(e)}');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -865,19 +861,31 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
                           bottom:
                               MediaQuery.of(context).viewInsets.bottom + 12,
                         ),
-                        child: ElevatedButton.icon(
-                          icon: _saving
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white))
-                              : const Icon(Icons.save),
-                          label: Text(
-                              _saving ? 'Saving…' : 'Save All Grades'),
-                          onPressed:
-                              _saving ? null : () => _saveMarks(students),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_error != null) ...[
+                              Text(_error!,
+                                  style: const TextStyle(
+                                      color: AppColors.error, fontSize: 13)),
+                              const SizedBox(height: 8),
+                            ],
+                            ElevatedButton.icon(
+                              icon: _saving
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white))
+                                  : const Icon(Icons.save),
+                              label: Text(
+                                  _saving ? 'Saving…' : 'Save All Grades'),
+                              onPressed: _saving
+                                  ? null
+                                  : () => _saveMarks(students),
+                            ),
+                          ],
                         ),
                       );
                     }

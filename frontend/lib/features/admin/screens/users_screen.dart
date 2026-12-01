@@ -431,17 +431,23 @@ class _EditUserSheetState extends State<_EditUserSheet> {
     });
   }
 
+  // Shown inside the sheet. A snackbar from here went to the page's Scaffold,
+  // underneath the sheet, so every refusal ("Username already taken.", a role
+  // change that isn't allowed) was invisible and Save looked like it did nothing.
+  String? _error;
+
+  void _showError(String message) => setState(() => _error = message);
+
   Future<void> _save() async {
+    setState(() => _error = null);
     final newUsername = _usernameCtrl.text.trim();
     if (newUsername.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Username cannot be empty.')));
+      _showError('Username cannot be empty.');
       return;
     }
     final newMpin = _mpin.join();
     if (_showMpinReset && newMpin.length < 6) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter a complete 6-digit MPIN.')));
+      _showError('Enter a complete 6-digit MPIN.');
       return;
     }
 
@@ -497,11 +503,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
           if (newParent.isNotEmpty && newParentMpin.isNotEmpty) {
             if (newParentMpin.length != 6 ||
                 int.tryParse(newParentMpin) == null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Parent's MPIN must be 6 digits."),
-                ),
-              );
+              _showError("Parent's MPIN must be 6 digits.");
               return;
             }
             data['parent_mpin'] = newParentMpin;
@@ -556,15 +558,11 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         } else {
           message = 'Request failed (status ${e.response?.statusCode ?? '?'}).';
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), backgroundColor: AppColors.error),
-        );
+        _showError(message);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${apiErrorMessage(e)}'), backgroundColor: AppColors.error),
-        );
+        _showError('Error: ${apiErrorMessage(e)}');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -996,6 +994,30 @@ class _EditUserSheetState extends State<_EditUserSheet> {
             ],
 
             const SizedBox(height: 20),
+
+            if (_error != null) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(_error!,
+                          style: const TextStyle(color: AppColors.error, fontSize: 13)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // Save button
             SizedBox(

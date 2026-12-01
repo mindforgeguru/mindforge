@@ -426,6 +426,11 @@ async def edit_user(
         )
 
     if new_role:
+        from app.core.role_change import role_change_block
+        old_role_name = old_role.value if hasattr(old_role, "value") else str(old_role)
+        reason = await role_change_block(db, user, old_role_name)
+        if reason:
+            raise HTTPException(status_code=409, detail=reason)
         # Remove old profile
         if old_role == UserRole.student:
             old_profile = await db.execute(
@@ -451,8 +456,14 @@ async def edit_user(
                 user_id=user_id, grade=grade, school_id=current_admin.school_id
             ))
         elif new_role == UserRole.teacher:
+            # The subjects ticked in the same edit were dropped here before.
+            from app.schemas.user import check_teachable_subjects_edit
+            try:
+                subjects = check_teachable_subjects_edit(payload.teachable_subjects or [], [])
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=str(e))
             db.add(TeacherProfile(
-                user_id=user_id, teachable_subjects=[],
+                user_id=user_id, teachable_subjects=subjects,
                 school_id=current_admin.school_id,
             ))
 

@@ -1643,3 +1643,20 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - The dev data still has those five teachers with older subject names. They show to students as-is, and subject-filtered features (old-paper matching) won't use them. Mapping them (for example "English Literature" → "English 2") is a data decision for the user.
   - The school picker on the login screen keeps a suspended school's absence until the app restarts (already known from H-04).
 - Cleanup: `qay_stu` optional subjects cleared, `qay_teach2` = Physics + Chemistry, #975 suspended again.
+
+### 2026-12-01 — role changes in the admin's user editor; errors hidden behind sheets
+
+- **Fixed: a role change left linked accounts and records behind.** The Role menu swapped the profile row and nothing else.
+  - Repro in #975: parent `qay_stu_par` → Teacher (200). The student still pointed to them as parent, and Users still showed "Parent: qay_stu_par". Deactivating the student would then have cascaded to the teacher. A student or teacher with history would leave marks, attendance, tests or timetable periods on an account of the wrong kind.
+  - Fix: `app/core/role_change.py`, called in `edit_user` before the profiles are swapped. A role change is refused (409) when:
+    - a parent still has non-revoked children: "… is the parent of …. Unlink that child first, or keep this account as a parent.";
+    - a student is linked to a parent: "Clear the parent username first";
+    - the account has records in its current role: "Revoke this account and have them register again with the right role." Students: attendance, marks, homework completions, test attempts, payments, XP. Teachers: attendance, marks, homework, announcements, tests, timetable periods, presentations, old papers, chapters, syllabus.
+  - A fresh account under the wrong role still converts.
+  - Verified live: parent with a child and student with a parent were refused. `qay_xp` (parent temporarily unlinked, then relinked) was refused for its XP. `qay_teach2` with one timetable period was refused (the period was removed afterwards). A fresh `qay_wrongrole` went teacher → parent → teacher.
+- **Fixed: subjects ticked during a change to Teacher were dropped** (the server always created the teacher profile with no subjects). They are now kept and checked like other subject edits. `maths, Physics` → Mathematics, Physics; "Astrology" → 422, and the whole edit rolls back.
+- **Fixed in the app: errors in bottom sheets were invisible.** The admin's Edit user sheet and the teacher's offline-marks sheet raised errors as snackbars on the screen behind the sheet, so they were drawn under it. Save looked like it did nothing, as with this refusal or "Username already taken.". The marks sheet had the same problem with "marks must be 0 – N", "Enter marks for at least one student." and save errors. Both now show the message inside the sheet, above the button. On the SE (rebuilt): parent → Teacher shows "qay_stu_par is the parent of qay_stu. Unlink that child first, or keep this account as a parent." in a red box above Save Changes.
+  - The offline-marks sheet was fixed the same way but not checked on the phone.
+- `tests/test_role_change.py` (6 tests). Backend 790 passed; Flutter 318 passed.
+- **Noted, not changed:** re-filing a student registered by mistake leaves the parent account that sign-up auto-created, with no child. The admin can revoke it.
+- Cleanup: `qay_stu_par` was restored to parent by SQL after the first repro. `qay_teach2` = Physics + Chemistry again. `qay_wrongrole` revoked. #975 suspended again.
