@@ -20,6 +20,7 @@ from app.core.security import (
     get_current_student,
     get_current_user,
 )
+from app.models.audit_log import AuditLog
 from app.models.user import User, UserRole
 from app.models.xp import StudentXP, XPReason
 from app.schemas.xp import (
@@ -128,12 +129,21 @@ async def adjust_xp(
         # MANUAL_ADJUSTMENT uses no reference_id so multiple manual entries
         # can stack — there's no "duplicate" to guard against.
         reference_id=None,
-        description=f"[{current_admin.username}] {payload.reason}",
+        # The reason alone: students see this row, and the admin's username
+        # is half of the admin's sign-in. Who made it goes to the audit log.
+        description=payload.reason,
     )
     if txn is None:
         # Only happens if amount was 0, which the schema validator already
         # rejects — guard against drift.
         raise HTTPException(status_code=400, detail="No-op adjustment.")
+    db.add(AuditLog(
+        admin_id=current_admin.id, action="adjust_xp", target_type="user",
+        target_id=target.id, school_id=current_admin.school_id,
+        details={"username": target.username, "amount": txn.amount,
+                 "reason": payload.reason},
+    ))
+    await db.commit()
     total = (await db.execute(
         select(StudentXP.total_xp).where(StudentXP.student_id == payload.student_id)
     )).scalar_one_or_none() or 0

@@ -2,12 +2,17 @@
 Pydantic schemas for the XP & Level system.
 """
 
+import re
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 from app.models.xp import XPReason
+
+# "[sunrise_admin] " at the start of a manual adjustment stored before the
+# admin's name was dropped from it. Usernames have no spaces.
+_ADMIN_PREFIX = re.compile(r"^\[[^\]\s]+\]\s*")
 
 
 class XPTransactionResponse(BaseModel):
@@ -20,6 +25,21 @@ class XPTransactionResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+    @model_validator(mode="after")
+    def _hide_admin_name(self):
+        """A manual adjustment is shown as "School admin: <reason>".
+
+        These rows used to be stored as "[<admin username>] <reason>" and
+        shown as is, which told every student their admin's login username,
+        half of the admin's sign-in. New rows store the reason alone (the
+        admin is in the audit log); older rows lose the prefix here."""
+        # Idempotent: the row is validated again inside StudentXPDetails.
+        if (self.reason == XPReason.MANUAL_ADJUSTMENT and self.description
+                and not self.description.startswith("School admin")):
+            reason = _ADMIN_PREFIX.sub("", self.description, count=1).strip()
+            self.description = f"School admin: {reason}" if reason else "School admin"
+        return self
 
 
 class LevelInfo(BaseModel):

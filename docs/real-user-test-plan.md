@@ -1578,3 +1578,13 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - The XP total shows "1200" without Indian grouping (the rest of the app shows "1,200").
   - The ledger's student picker says "Paid" for a student with no fee set (earlier round).
 - Cleanup: #975 suspended again; `qay_xp` left there at 1,000 XP.
+
+### 2026-12-01 — admin username hidden from students' XP activity (user's go-ahead)
+
+- **Changed:** manual XP adjustments were stored as "[<admin username>] <reason>" and shown that way in the student's (and parent's) XP activity. That told every student the admin's login username, half of the admin's sign-in.
+  - New adjustments store the reason alone. Who made them goes to the audit log (`adjust_xp`, with the student's username, amount and reason).
+  - Every manual adjustment is returned as "School admin: <reason>". Older rows have their "[username] " prefix removed when returned, so stored history isn't rewritten.
+  - First live check showed "School admin: School admin: …": the row is validated again inside the XP summary. The label is now added only once, and a test covers it.
+  - `tests/test_xp_admin_name_hidden.py` (4 tests). Backend: 769 passed.
+  - Verified in #975 (re-activated, then suspended again): the stored description is "Helped at sports day" and the audit row has admin 16714. On the SE, all five rows read "School admin: …", including the four created before the change.
+- Side note: Docker Desktop and the simulator had both stopped during the session (probably the Mac sleeping). Both were restarted, and the containers came back on their own.
