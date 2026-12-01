@@ -55,6 +55,7 @@ from app.core.cache import (
 )
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_today
+from app.core.slot_teacher import slot_teacher_join
 from app.core.mpin_guard import mpin_matches
 from app.core.attempt_policy import is_duplicate_start, resolve_attempt_action, is_missed
 
@@ -337,7 +338,7 @@ async def get_my_timetable(
     TeacherUser = aliased(User, name="teacher")
     rows = (await db.execute(
         select(TimetableSlot, TeacherUser.username)
-        .outerjoin(TeacherUser, TimetableSlot.teacher_id == TeacherUser.id)
+        .outerjoin(TeacherUser, slot_teacher_join(TimetableSlot, TeacherUser, school_today()))
         .where(
             TimetableSlot.grade == profile.grade,
             TimetableSlot.school_id == current_student.school_id,
@@ -355,7 +356,7 @@ async def get_my_timetable(
             slot_date=str(slot.slot_date),
             period_number=slot.period_number,
             subject=slot.subject,
-            teacher_id=slot.teacher_id,
+            teacher_id=slot.teacher_id if teacher_username is not None else None,
             teacher_username=teacher_username,
             start_time=str(slot.start_time)[:5] if slot.start_time else (cfg_times[0] if cfg_times else None),
             end_time=str(slot.end_time)[:5] if slot.end_time else (cfg_times[1] if cfg_times else None),
@@ -1718,7 +1719,7 @@ async def get_student_dashboard_summary(
     TeacherAlias = aliased(User, name="teacher_alias")
     timetable_rows = (await db.execute(
         select(TimetableSlot, TeacherAlias.username)
-        .outerjoin(TeacherAlias, TimetableSlot.teacher_id == TeacherAlias.id)
+        .outerjoin(TeacherAlias, slot_teacher_join(TimetableSlot, TeacherAlias, school_today()))
         .where(TimetableSlot.grade == profile.grade,
                TimetableSlot.school_id == current_student.school_id,
                TimetableSlot.slot_date == today)
@@ -1728,7 +1729,7 @@ async def get_student_dashboard_summary(
         TimetableSlotWithTeacherResponse(
             id=s.id, grade=s.grade, slot_date=str(s.slot_date),
             period_number=s.period_number, subject=s.subject,
-            teacher_id=s.teacher_id, teacher_username=tu,
+            teacher_id=s.teacher_id if tu is not None else None, teacher_username=tu,
             start_time=str(s.start_time)[:5] if s.start_time else (period_time_map.get(s.period_number, (None, None))[0]),
             end_time=str(s.end_time)[:5] if s.end_time else (period_time_map.get(s.period_number, (None, None))[1]),
             is_holiday=s.is_holiday, comment=s.comment,

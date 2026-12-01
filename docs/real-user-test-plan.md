@@ -1588,3 +1588,21 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - `tests/test_xp_admin_name_hidden.py` (4 tests). Backend: 769 passed.
   - Verified in #975 (re-activated, then suspended again): the stored description is "Helped at sports day" and the audit row has admin 16714. On the SE, all five rows read "School admin: …", including the four created before the change.
 - Side note: Docker Desktop and the simulator had both stopped during the session (probably the Mac sleeping). Both were restarted, and the containers came back on their own.
+
+### 2026-12-01 — a revoked teacher stayed on students' timetables
+
+- **Area:** teacher profiles and the faculty lists, then what students and parents see after the admin removes a teacher.
+- **Clean:**
+  - The bio editors (teacher and admin) cap at 500 characters, and a blank bio clears it.
+  - Every teacher has a profile row (32 of 32).
+  - The faculty lists (student and parent) drop a revoked teacher straight away.
+- **Fixed:** a revoked or deactivated teacher kept their name on the periods they had claimed.
+  - Repro in #975: `qay_teach1` set Grade 8 P1 Maths for 2 Dec, then the admin revoked them. The student's timetable for 2 Dec still read "qay_teach1". The teacher timetable editor showed the same period with no teacher, because its picker only lists active, approved teachers. The same applied to the student and parent Home "Today's Timetable" and the parent's timetable.
+  - Fix: `app/core/slot_teacher.py` `slot_teacher_join()`. From the school's today on, a period names its teacher only while that teacher is active, approved and not removed. Past days keep the name as the record of who taught. Reactivating the teacher brings the name back. When the name is hidden, `teacher_id` is null too. Used in all four student and parent timetable queries.
+  - Verified on the API: 2 Dec P1 shows no teacher. A 30 Nov period by the same teacher still names them. Today's student and parent dashboards show P1 with no teacher and P2 with `qay_teach2`. Parent full timetable matches.
+  - Verified on the SE (`qay_xp`, Grade 8): Home shows P1 "Mathematics · Grade 8" and P2 "Physics · qay_teach2". The app already handled a missing name.
+  - `tests/test_slot_teacher.py` (2 tests). Backend: 771 passed.
+- **Noted, not changed:**
+  - Revoking a teacher sends no `timetable_updated` event, so an open student app keeps the old name until it refreshes (pull-to-refresh or relaunch).
+  - The removed teacher's id stays on future rows, so the period still counts as theirs in the editor's "already teaching" clash check. That has no effect, because they can't be picked.
+- Cleanup: the four test periods (4058–4061) were deleted and #975 was suspended again. New #975 accounts were left in place: `qay_teach1` (revoked), `qay_teach2`, `qay_stu` and parent `qay_stu_par`.
