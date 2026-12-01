@@ -1540,3 +1540,21 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - New `test/menu_value_test.dart`; Flutter tests 318 passed; no new analyzer issues.
 - **Noted (cosmetic, not changed):** the ledger's student picker labels a student with no fee set as "Paid" (balance 0 of 0). Fees → Payments says "No fee set" for the same student.
 - Cleanup: the three `qay_student*` test students are removed (soft-deleted), and #975 is suspended again. Their auto-created parent accounts remain in the suspended school.
+
+### 2026-12-01 — audit log coverage; empty-list sweep
+
+- **Empty-list sweep (app):** every `firstWhere` without `orElse` and every `.first`/`.last` on data was checked. All are guarded: school grades fall back to the full list, the parent child switcher shows only with children, and the grade trends check the list length first. **No issues.**
+- **Audit log gap fixed.** `GET /admin/audit-log` (API only, school-scoped, paged) recorded user approvals, edits and removals and fee payments. These sensitive actions left **no entry**:
+  - **payment info**: the bank account, UPI ID and QR that parents pay into. Swapping these is the classic way to redirect fees, and nothing recorded who did it or what the old values were;
+  - fee structure create and update (delete was already recorded);
+  - **Close Year**, which removes every non-admin account;
+  - clearing timetable slots;
+  - the admin deleting a broadcast;
+  - changing the grades the school teaches;
+  - the owner suspending or activating a school, and adding a school admin.
+  - All now write an entry with before/after values where they matter: `update_payment_info` (changed fields only), `update_payment_qr`, `create_fee_structure`, `update_fee_structure`, `close_academic_year` (years and accounts removed), `clear_timetable_slots` (rows), `delete_broadcast`, `update_school_grades`, `owner_update_school`, `owner_create_admin`. The owner's entries are filed under the school, so its admin can see who suspended it. A save that changes nothing writes no entry.
+  - Live in throwaway #975 (re-activated for the check, suspended again): every action above except broadcast delete and adding an admin produced its row. For example, an account number change logged `{"before": "111122223333", "after": "999988887777"}`; Close Year logged 2027-28 → 2028-29 with 3 accounts removed; suspend and activate logged under school 975.
+  - Not exercised live: admin broadcast delete (#975 has no teacher to send one) and adding an admin. Both are single-line additions next to code already covered.
+  - Backend: 765 passed.
+- Test data left in suspended #975: slot-1 payment info, a QR image, a Grade 8 fee structure (₹42,000) and year 2028-29. All are local, and the school is suspended.
+- **Not changed:** the admin's own profile edits (photo, username, MPIN) and the school logo still aren't in the audit log. They affect only the admin's own account or the branding, not money or other users.

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.username_guard import username_taken
 from app.core.database import get_db
 from app.core.security import get_current_owner, hash_mpin_async
+from app.models.audit_log import AuditLog
 from app.models.feedback import FeedbackReport
 from app.models.school import School
 from app.models.user import User, UserRole
@@ -152,8 +153,15 @@ async def update_school(
     users can no longer log in — no data is deleted."""
     school = await _get_school_or_404(db, school_id)
     data = payload.model_dump(exclude_none=True)
+    changes = {k: {"before": getattr(school, k), "after": v}
+               for k, v in data.items() if getattr(school, k) != v}
     for field, value in data.items():
         setattr(school, field, value)
+    if changes:
+        # Filed under the school, so its admin sees who suspended it and when.
+        db.add(AuditLog(admin_id=current_owner.id, action="owner_update_school",
+                        target_type="school", target_id=school.id,
+                        details=changes, school_id=school.id))
     await db.commit()
     await db.refresh(school)
     # Drop the cached is_active flag so a suspension (or reactivation) takes
@@ -192,6 +200,9 @@ async def create_school_admin(
         is_approved=True,
     )
     db.add(admin)
+    db.add(AuditLog(admin_id=current_owner.id, action="owner_create_admin",
+                    target_type="user", target_id=None,
+                    details={"username": payload.username}, school_id=school.id))
     try:
         await db.commit()
     except IntegrityError:

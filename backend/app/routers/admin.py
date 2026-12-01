@@ -9,6 +9,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -154,7 +155,10 @@ async def update_school_grades(
     school = (await db.execute(
         select(School).where(School.id == current_admin.school_id)
     )).scalar_one()
+    before = list(school.grades_offered or [])
     school.grades_offered = grades
+    await _audit(db, current_admin.id, "update_school_grades", "school", school.id,
+                 {"before": before, "after": grades})
     await db.commit()
     return {"grades_offered": grades}
 
@@ -1149,6 +1153,8 @@ async def create_fee_structure(
 
     structure = FeeStructure(**payload.model_dump(), school_id=current_admin.school_id)
     db.add(structure)
+    await _audit(db, current_admin.id, "create_fee_structure", "fee_structure", None,
+                 jsonable_encoder(payload.model_dump()))
     try:
         await db.commit()
     except IntegrityError:
@@ -1172,8 +1178,18 @@ async def update_fee_structure(
     if not structure:
         raise HTTPException(status_code=404, detail="Fee structure not found.")
 
+    changes = {}
     for field, value in payload.model_dump(exclude_none=True).items():
+        old = getattr(structure, field)
+        if old != value:
+            changes[field] = {"before": old, "after": value}
         setattr(structure, field, value)
+    if changes:
+        await _audit(db, current_admin.id, "update_fee_structure", "fee_structure",
+                     structure.id, jsonable_encoder({
+                         "grade": structure.grade,
+                         "academic_year": structure.academic_year,
+                         "changes": changes}))
     await db.commit()
     await db.refresh(structure)
     return structure
@@ -1422,6 +1438,20 @@ async def update_payment_info(
     # which is uploaded separately, and writing every field erased it. One
     # upsert, so two saves at once cannot both insert the slot.
     fields = payload.model_dump(exclude_unset=True)
+    # Where parents send fees: a changed account or UPI ID is the first thing
+    # to check after a payment goes astray, so record before and after.
+    old = (await db.execute(select(PaymentInfo).where(
+        PaymentInfo.school_id == current_admin.school_id,
+        PaymentInfo.slot == slot,
+    ))).scalar_one_or_none()
+    changes = {
+        k: {"before": getattr(old, k, None) if old else None, "after": v}
+        for k, v in fields.items()
+        if (getattr(old, k, None) if old else None) != v
+    }
+    if changes:
+        await _audit(db, current_admin.id, "update_payment_info", "payment_info",
+                     slot, {"slot": slot, "changes": changes})
     stmt = pg_insert(PaymentInfo).values(slot=slot, school_id=current_admin.school_id, **fields)
     stmt = stmt.on_conflict_do_update(
         index_elements=["school_id", "slot"],
@@ -1466,6 +1496,8 @@ async def upload_qr_code(
     else:
         old_url = info.qr_code_url
         info.qr_code_url = url
+    await _audit(db, current_admin.id, "update_payment_qr", "payment_info", slot,
+                 {"slot": slot, "before": old_url, "after": url})
     await db.commit()
     await db.refresh(info)
     await _delete_old_qr(old_url)
@@ -1573,9 +1605,11 @@ async def clear_all_timetable_slots(
         TimetableSlot.school_id == current_admin.school_id
     )
     if grade is not None:
-        await db.execute(base.where(TimetableSlot.grade == grade))
+        cleared = await db.execute(base.where(TimetableSlot.grade == grade))
     else:
-        await db.execute(base)
+        cleared = await db.execute(base)
+    await _audit(db, current_admin.id, "clear_timetable_slots", "timetable", grade,
+                 {"grade": grade, "slots": cleared.rowcount})
     await db.commit()
     return {"message": "Timetable slots cleared." if grade is None else f"Timetable slots for grade {grade} cleared."}
 
@@ -1831,11 +1865,13 @@ async def start_new_academic_year(
             User.deleted_at.is_(None),
         )
     )
+    removed = 0
     for user in non_admin_result.scalars().all():
         user.deleted_at = now
         user.is_active = False
         user.is_approved = False
         user.fcm_token = None
+        removed += 1
 
     # 3. Clear this school's timetable slots (fresh slate for new year)
     slots_result = await db.execute(
@@ -1863,6 +1899,12 @@ async def start_new_academic_year(
         school_id=current_admin.school_id,
     )
     db.add(new_year)
+    await _audit(db, current_admin.id, "close_academic_year", "academic_year",
+                 current_year.id if current_year else None, {
+                     "closed": current_year.year_label if current_year else None,
+                     "started": new_label,
+                     "accounts_removed": removed,
+                 })
     await db.commit()
     await db.refresh(new_year)
     from app.core.cache import invalidate_academic_year
@@ -2275,3 +2317,5 @@ async def admin_delete_broadcast(
     """Delete any broadcast in the school (e.g. one from a teacher who left)."""
     from app.services.broadcast_service import delete_broadcast
     await delete_broadcast(db, broadcast_id, current_admin)
+    await _audit(db, current_admin.id, "delete_broadcast", "broadcast", broadcast_id)
+    await db.commit()
