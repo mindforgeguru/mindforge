@@ -194,6 +194,10 @@ class _RealtimeSyncState extends ConsumerState<RealtimeSync>
         ref.invalidate(completedTestsProvider);
         break;
       case 'level_up':
+      // An admin's manual adjustment. A deduction can drop the student below
+      // the level that unlocked their theme (the server resets it), so the
+      // lock states go stale too.
+      case 'xp_updated':
         ref.invalidate(studentXpProvider);
         // A new level can unlock a theme; the picker's lock states are
         // fetched separately and would stay as they were.

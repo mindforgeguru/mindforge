@@ -248,6 +248,8 @@ void main() {
       // A new level can unlock a theme, so the picker's lock states go stale
       // along with the XP figures.
       'level_up': {'xp', 'themes'},
+      // An admin's manual adjustment; a deduction can re-lock the theme.
+      'xp_updated': {'xp', 'themes'},
       'test_submitted': {'xp'},
       'homework_added': {'homework', 'xp'},
       'homework_deleted': {'homework', 'xp'},

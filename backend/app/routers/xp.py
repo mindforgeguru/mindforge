@@ -21,7 +21,7 @@ from app.core.security import (
     get_current_user,
 )
 from app.models.user import User, UserRole
-from app.models.xp import XPReason
+from app.models.xp import StudentXP, XPReason
 from app.schemas.xp import (
     LeaderboardEntry,
     LeaderboardResponse,
@@ -134,6 +134,10 @@ async def adjust_xp(
         # Only happens if amount was 0, which the schema validator already
         # rejects — guard against drift.
         raise HTTPException(status_code=400, detail="No-op adjustment.")
+    total = (await db.execute(
+        select(StudentXP.total_xp).where(StudentXP.student_id == payload.student_id)
+    )).scalar_one_or_none() or 0
+    await xp_service.publish_xp_updated(payload.student_id, total)
     return txn
 
 

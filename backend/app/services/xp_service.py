@@ -151,6 +151,22 @@ async def _publish_level_up(
         logger.warning("level_up publish failed for student %s: %s", student_id, exc)
 
 
+async def publish_xp_updated(student_id: int, total_xp: int) -> None:
+    """Tell the student's app its XP changed outside the events that already
+    carry it (marks, homework, attendance, tests): an admin's manual
+    adjustment. Without it a deduction left the student's screen on the old
+    total, level and theme until they restarted the app; a deduction below a
+    theme's level resets the theme on the server."""
+    try:
+        await redis_manager.publish({
+            "target_type": "user",
+            "user_id": student_id,
+            "payload": {"event": "xp_updated", "total_xp": total_xp},
+        })
+    except Exception as exc:
+        logger.warning("xp_updated publish failed for student %s: %s", student_id, exc)
+
+
 # ── Public API ────────────────────────────────────────────────────────────────
 
 

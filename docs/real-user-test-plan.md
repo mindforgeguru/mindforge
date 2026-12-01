@@ -1558,3 +1558,23 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Backend: 765 passed.
 - Test data left in suspended #975: slot-1 payment info, a QR image, a Grade 8 fee structure (₹42,000) and year 2028-29. All are local, and the school is suspended.
 - **Not changed:** the admin's own profile edits (photo, username, MPIN) and the school logo still aren't in the audit log. They affect only the admin's own account or the branding, not money or other users.
+
+### 2026-12-01 — student XP & Levels screen; live XP after an admin adjustment
+
+- **Route guard:** `resolveRouteRedirect` bounces a signed-in user out of another role's section and fails closed for an unknown role. It is already pinned by tests. **No issues.**
+- **XP & Levels on the SE** (new throwaway student `qay_xp` in #975, re-activated for the check):
+  - Given 1,200 XP: home card and XP screen show level 5 "Novice V", "82 / 352 XP to next level" (correct: 1,200 − 1,118 and 1,470 − 1,118), and "Next: Apprentice I (Level 6)".
+  - Themes: Tide Breeze unlocked at level 5 and applies across the app; Forest Path (15), Royal Velvet (30) and Mythic Aurora (50) are locked. Selecting a locked theme through the API → 400 "not unlocked".
+  - XP can't go below 0 (the total is floored and the applied amount clamped), so a negative-XP level case can't occur.
+- **Bug fixed: an admin's XP adjustment never reached the student's open app.**
+  - `POST /xp/admin/adjust` published an event only on a level *up*. A deduction, or an award within a level, sent nothing. The student kept seeing the old total, level and theme until they restarted the app.
+  - Live before the fix: the student had Tide Breeze active, and the admin deducted 200 (1,200 → 1,000, level 5 → 4). The server cleared the theme, which the level no longer unlocks. The phone still showed 1,200, level 5 and Tide Breeze.
+  - Every other XP change (marks, homework, attendance, tests) already refreshes the student's XP through its own event.
+  - Fix: `xp_service.publish_xp_updated()` sends `xp_updated` to the student after a manual adjustment. The app's realtime handler treats it like `level_up` (XP and theme lock states). It was added to `realtime_sync_test.dart`'s coverage table.
+  - Verified on the SE: +200 → the level-up dialog appeared live. Tide Breeze selected, then −200 from the API → without a restart the screen went to 1,000 XP, level 4, the new −200 row, navy/coral colours, and Tide Breeze locked again. The server shows `selected_theme` null.
+  - Backend 765 passed; realtime coverage test passed.
+- **Noted, not changed:**
+  - The student's activity list shows manual adjustments as "[qayears_admin] reason". That shows students the admin's login username, which with a 6-digit MPIN is half of the admin's sign-in. Lockout limits guessing, but "School admin: reason" would avoid it. **Worth a decision.**
+  - The XP total shows "1200" without Indian grouping (the rest of the app shows "1,200").
+  - The ledger's student picker says "Paid" for a student with no fee set (earlier round).
+- Cleanup: #975 suspended again; `qay_xp` left there at 1,000 XP.
