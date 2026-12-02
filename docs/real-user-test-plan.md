@@ -1676,3 +1676,16 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Marks entered on a test that is still a Draft go straight to students (qay_stu saw 17.5/20 with class high/low). This looks deliberate: offline papers are printed, and publishing only lists the paper for students.
   - Typing into the iPhone simulator with the automation tool sometimes drops characters in these number fields ("17.5" became "2"). The on-screen keypad typed it correctly, so this is a tool quirk, not an app bug.
 - Cleanup: test paper 503 (inserted for this round) and its marks deleted. #975 suspended again.
+
+### 2026-12-02 — siblings can't share a family phone number (decision needed)
+
+- **Checked first:** a test unpublished mid-attempt was already covered (2026-11-25: an attempt under way can still be finished; new submits to a draft are refused). Not repeated.
+- **Found: a second child can't register with the family phone.** Each school allows one live account per phone number: sign-up (`auth.py` register), the admin editor (`admin.py` `edit_user`) and a database unique index (`ix_users_school_phone_live`, narrowed to live rows in migration 038). Siblings who share a parent's phone are common, and the phone is required for students.
+  - Repro in #975: `qay_stu` has 9000012013. A sibling `qay_stu_sib` (grade 9, same parent `qay_stu_par`) with that phone got 409 "Registration could not be completed with the details provided. Please contact the school admin if this is unexpected." The admin can't fix it either: their editor refuses a duplicate phone ("An account with this phone number already exists.").
+  - The phone isn't used for sign-in, recovery or pushes. It's stored for contact and masked where shown. So uniqueness doesn't protect anything functional, but it is enforced in the database.
+  - The vague wording is deliberate (no account enumeration), so the family isn't told why.
+- **Not changed, decision needed.** Options:
+  - (a) allow shared phones (remove the check and the index: a migration that runs on production);
+  - (b) allow it only for students linked to the same parent;
+  - (c) keep one per phone and tell families to give each child their own number.
+- Cleanup: nothing was created (the sign-up was refused). #975 suspended again.
