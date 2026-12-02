@@ -1706,3 +1706,21 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - `tests/test_shared_phone.py` (2 tests). Backend: 796 passed.
 - Sign-up's remaining vague 409 (a database refusal the checks missed) now applies only to usernames; its comment was updated.
 - Cleanup: `qay_stu_sib` left in #975 as a second child for later rounds. #975 suspended again.
+
+### 2026-12-02 — parent with children in two grades; absence alerts
+
+- **Clean (API, `qay_stu_par` with `qay_stu` Grade 8 and `qay_stu_sib` Grade 9):** a Grade 9 announcement and timetable period appear only with the Grade 9 child selected. Another family's child id → 404. Live events resolve recipients from the database, so a parent is reached for either grade (read in code).
+- **Fixed: re-saving attendance repeated the absence alerts.** Every save alerted every absent student and their parent, so correcting one student alerted the rest again. Only students this save made absent are alerted now (`core/absence_alerts.py` `newly_absent`).
+- **Fixed: the parent's alert didn't say which child.** Now "Your child qay_stu was marked absent on 2026-12-02 (Period 1)."
+- **Fixed: duplicate pushes to one device.** New-test pushes list parents once per student, so a parent with two children in a grade got each push twice. `send_to_tokens` now sends once per device token. Covered by a unit test, not a live send.
+- **Verified** by calling the real endpoint in process against the local database, with sending captured and temporary fake device tokens (no push was delivered). Last commit's code vs new code, recipients per save:
+  1. stu absent, xp present: student + parent / same, child named
+  2. same again: student + parent / none
+  3. xp absent too: student + parent + xp / xp only
+  4. stu corrected to present: xp / none
+  5. stu absent again: student + parent + xp / student + parent
+- `tests/test_absence_alerts.py` (5 tests). Backend 801 passed.
+- **Noted, not changed:**
+  - Correcting absent → present sends no "marked present" message, so a parent keeps the earlier alert.
+  - The new-test push says "your child (Grade 9 — Physics)" without a name, and tapping opens Grades for whichever child is selected.
+- Cleanup: fake tokens, attendance, the period and the announcement removed; XP totals unchanged (1,010 and 0). #975 suspended again.

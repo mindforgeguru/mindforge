@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.core.attempt_policy import is_missed
 from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
 from app.core.test_publishing import empty_paper_error
+from app.core.absence_alerts import newly_absent, parent_absence_body
 from app.core.push_recipients import can_receive_push
 from app.core.test_ownership import decide_test_change
 from app.core.config import settings
@@ -375,6 +376,11 @@ async def mark_attendance(
     existing_by_student: dict[int, list[Attendance]] = {}
     for att in existing_result.scalars().all():
         existing_by_student.setdefault(att.student_id, []).append(att)
+    # Read before the loop below overwrites the statuses.
+    already_absent = {
+        sid for sid, atts in existing_by_student.items()
+        if atts[0].status == AttendanceStatus.absent
+    }
 
     records = []
     for item in payload.records:
@@ -442,12 +448,12 @@ async def mark_attendance(
         },
     )
 
-    # ── Push notifications for absent students ────────────────────────────────
-    absent_ids = [
-        item.student_id
-        for item in payload.records
-        if item.status == AttendanceStatus.absent
-    ]
+    # ── Push notifications for newly absent students ──────────────────────────
+    absent_ids = newly_absent(
+        (item.student_id for item in payload.records
+         if item.status == AttendanceStatus.absent),
+        already_absent,
+    )
     if absent_ids:
         # Fetch student users + their parent links in one query
         sp_result = await db.execute(
@@ -467,6 +473,10 @@ async def mark_attendance(
         )
         token_map = {row.id: row.fcm_token for row in token_result}
 
+        names = {
+            row.id: row.username for row in await db.execute(
+                select(User.id, User.username).where(User.id.in_(absent_ids)))
+        }
         date_str = str(payload.date)
         period_str = str(payload.period)
 
@@ -487,7 +497,8 @@ async def mark_attendance(
                     asyncio.create_task(notification_service.send_to_token(
                         token=parent_token,
                         title="Attendance Alert",
-                        body=f"Your child was marked absent on {date_str} (Period {period_str}).",
+                        body=parent_absence_body(
+                            names.get(profile.user_id), date_str, period_str),
                         data={"route": "/parent/attendance"},
                     ))
 

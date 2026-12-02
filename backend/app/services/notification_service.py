@@ -95,6 +95,9 @@ async def send_to_tokens(
     Send a push notification to multiple FCM tokens (up to 500 per call).
     Returns the number of successful sends.
     """
+    # One per device: callers build the list per student, so a parent with two
+    # children in a grade was in it twice and got every push twice.
+    tokens = list(dict.fromkeys(tokens))
     if not tokens or not _init():
         return 0
 
