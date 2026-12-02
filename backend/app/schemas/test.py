@@ -5,7 +5,7 @@ Pydantic schemas for Test and TestSubmission.
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import model_validator, BaseModel, Field, field_validator
 
 from app.models.test import TestType
 from app.schemas.bounds import Answers, Marks
@@ -94,6 +94,16 @@ class OfflineGradeEntry(BaseModel):
 
 class OfflineGradesBulk(BaseModel):
     grades: List[OfflineGradeEntry]
+    # Students whose earlier mark the teacher cleared. A blank field used to be
+    # skipped, so a mark entered for the wrong (or an absent) student could not
+    # be taken back, while the sheet still said "Grades saved successfully!".
+    cleared: List[int] = []
+
+    @model_validator(mode="after")
+    def _cleared_not_also_marked(self):
+        if set(self.cleared) & {g.student_id for g in self.grades}:
+            raise ValueError("A student can't be both marked and cleared.")
+        return self
 
     @field_validator("grades")
     @classmethod

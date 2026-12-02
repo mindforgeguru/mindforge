@@ -699,10 +699,17 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
   Future<void> _saveMarks(List<UserModel> students) async {
     setState(() => _error = null);
     final grades = <Map<String, dynamic>>[];
+    final cleared = <int>[];
     for (final student in students) {
       final ctrl = _marksCtrls[student.id];
       final text = ctrl?.text.trim() ?? '';
-      if (text.isEmpty) continue;
+      if (text.isEmpty) {
+        // A mark that was there and is now blank is taken back.
+        if ((_initialText[student.id] ?? '').trim().isNotEmpty) {
+          cleared.add(student.id);
+        }
+        continue;
+      }
       // Anything typed that isn't a number is an error, not a skipped student:
       // the save used to drop it and still say "Grades saved successfully!".
       final marks = double.tryParse(text);
@@ -714,7 +721,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
       grades.add({'student_id': student.id, 'marks_obtained': marks});
     }
 
-    if (grades.isEmpty) {
+    if (grades.isEmpty && cleared.isEmpty) {
       _showError('Enter marks for at least one student.');
       return;
     }
@@ -722,7 +729,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
     setState(() => _saving = true);
     try {
       final api = ref.read(apiClientProvider);
-      await api.saveOfflineGrades(widget.test.id, grades);
+      await api.saveOfflineGrades(widget.test.id, grades, cleared: cleared);
       ref.invalidate(teacherGradesProvider);
       ref.invalidate(testGradesProvider(widget.test.id));
       if (mounted) {

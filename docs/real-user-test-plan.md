@@ -1660,3 +1660,19 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
 - `tests/test_role_change.py` (6 tests). Backend 790 passed; Flutter 318 passed.
 - **Noted, not changed:** re-filing a student registered by mistake leaves the parent account that sign-up auto-created, with no child. The admin can revoke it.
 - Cleanup: `qay_stu_par` was restored to parent by SQL after the first repro. `qay_teach2` = Physics + Chemistry again. `qay_wrongrole` revoked. #975 suspended again.
+
+### 2026-12-02 — teacher offline marks on iPhone SE: errors in the sheet; clearing a mark
+
+- **Closed from the last round:** the offline-marks sheet's messages now show inside the sheet on the SE. Checked with "Enter marks for at least one student." (nothing entered) and "qay_stu: marks must be 0 – 20" (25 typed).
+- **Clean:** 17.5 and 20 out of 20 saved (`grades` 17.50 / 20.00, type offline). The card changed to "Marks Entered" and its button to "Edit Marks", which reopens with the marks filled in.
+- **Fixed: a cleared mark wasn't removed.** Clearing qay_xp's 20 in Edit Marks and saving said "Grades saved successfully!" but the 20 stayed, because the sheet skipped blank fields. A mark entered for the wrong student or for an absent one could not be taken back.
+  - The app sends students whose earlier mark is now blank as `cleared`. The server checks them like the marked students (school and grade), deletes their marks, and sends `grade_deleted` / `child_grade_deleted`, which the student and parent apps already handle. A student can't be both marked and cleared (422). When no marks are left, the test stops counting as marked.
+  - The test detail screen's own offline entry was left alone. Its fields start empty under an "Already Graded" list, so a blank there means "no change".
+  - Verified:
+    - API: marked + cleared → 422; unknown student → 404; clearing one → the other's mark remains; clearing the last → 0 marks and the test no longer counts as marked.
+    - On the SE (rebuilt): clearing qay_xp's 20 and saving removed it. Reopening shows qay_stu 17.5 and qay_xp blank.
+  - `tests/test_offline_cleared.py` (4 tests). Backend 794 passed; Flutter 318 passed.
+- **Noted, not changed:**
+  - Marks entered on a test that is still a Draft go straight to students (qay_stu saw 17.5/20 with class high/low). This looks deliberate: offline papers are printed, and publishing only lists the paper for students.
+  - Typing into the iPhone simulator with the automation tool sometimes drops characters in these number fields ("17.5" became "2"). The on-screen keypad typed it correctly, so this is a tool quirk, not an app bug.
+- Cleanup: test paper 503 (inserted for this round) and its marks deleted. #975 suspended again.

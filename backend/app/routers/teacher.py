@@ -1658,8 +1658,9 @@ async def save_offline_grades(
     if test.test_type != TestType.offline:
         raise HTTPException(status_code=400, detail="Manual grades only allowed for offline tests")
 
-    # Every graded student must be in this school and in the test's grade.
-    entry_ids = [e.student_id for e in payload.grades]
+    # Every graded or cleared student must be in this school and in the
+    # test's grade.
+    entry_ids = [e.student_id for e in payload.grades] + list(payload.cleared)
     if entry_ids:
         valid = {
             row[0] for row in (await db.execute(
@@ -1702,8 +1703,25 @@ async def save_offline_grades(
         db.add(grade_obj)
         saved_grades.append((grade_obj, entry.student_id))
 
-    test.is_graded = True
+    test.is_graded = bool(saved_grades) or (await db.execute(
+        select(func.count()).select_from(Grade).where(Grade.test_id == test_id)
+    )).scalar_one() > 0
     await db.commit()
+
+    # A cleared mark is gone from the student's (and parent's) Grades.
+    for student_id in set(payload.cleared):
+        await redis_manager.publish({
+            "target_type": "user", "user_id": student_id,
+            "payload": {"event": "grade_deleted", "test_id": test_id},
+        })
+        parent_id = (await db.execute(
+            select(StudentProfile.parent_user_id).where(StudentProfile.user_id == student_id)
+        )).scalar_one_or_none()
+        if parent_id:
+            await redis_manager.publish({
+                "target_type": "user", "user_id": parent_id,
+                "payload": {"event": "child_grade_deleted", "test_id": test_id},
+            })
 
     # Broadcast completed status to this school's clients (teachers, students,
     # parents). Scoped to the school so other tenants aren't woken up.
@@ -1746,7 +1764,7 @@ async def save_offline_grades(
                 },
             })
 
-    return {"saved": len(saved_grades)}
+    return {"saved": len(saved_grades), "cleared": len(set(payload.cleared))}
 
 
 

@@ -756,11 +756,13 @@ class ApiClient {
     return res.data as List<dynamic>;
   }
 
+  /// [cleared]: students whose earlier mark was erased, so it is removed.
   Future<Map<String, dynamic>> saveOfflineGrades(
-      int testId, List<Map<String, dynamic>> grades) async {
+      int testId, List<Map<String, dynamic>> grades,
+      {List<int> cleared = const []}) async {
     final res = await _dio.post(
       '/teacher/tests/$testId/offline-grades',
-      data: {'grades': grades},
+      data: {'grades': grades, if (cleared.isNotEmpty) 'cleared': cleared},
     );
     return res.data as Map<String, dynamic>;
   }
