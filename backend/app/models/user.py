@@ -49,13 +49,6 @@ class User(Base):
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
         ),
-        Index(
-            "ix_users_school_phone_live",
-            "school_id",
-            "phone",
-            unique=True,
-            postgresql_where=text("phone IS NOT NULL AND deleted_at IS NULL"),
-        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

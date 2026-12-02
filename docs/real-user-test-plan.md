@@ -1689,3 +1689,20 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - (b) allow it only for students linked to the same parent;
   - (c) keep one per phone and tell families to give each child their own number.
 - Cleanup: nothing was created (the sign-up was refused). #975 suspended again.
+
+### 2026-12-02 — shared family phone numbers allowed (user's decision)
+
+- **Changed, by the user's decision ("Allow shared phones"):** accounts in a school may now share a phone number, so siblings can register with the family phone.
+  - Sign-up (`auth.py` `register_user`) no longer refuses a phone already on a live account.
+  - The admin editor (`admin.py` `edit_user`) no longer refuses one ("An account with this phone number already exists.").
+  - **Migration 043** (`043_shared_phone_numbers.py`) drops the unique index `ix_users_school_phone_live`. The model no longer declares it, and `test_schema_invariants` now expects only the username index. The downgrade recreates the index and says how to check for shared numbers first.
+  - Dry run: drafted outside `alembic/versions`, run on a copy of the local database (`mf_dryrun_043`): upgrade 042→043, downgrade, upgrade again, all clean. The local database stayed at 042 until the file was installed. The copy was dropped afterwards.
+  - **Deploying runs 043 on production** (after 042). It only drops an index, so it can't fail on existing data.
+- **Verified:**
+  - Local database at 043, index gone.
+  - In #975, `qay_stu_sib` (grade 9, phone 9000012013 like `qay_stu`, parent `qay_stu_par`) registered, was approved and can sign in.
+  - The admin set `qay_teach2`'s phone to that number (accepted), then set it back.
+  - `/parent/children` lists both. On the SE, the parent's switcher shows "qay_stu · Grade 8" and "qay_stu_sib · Grade 9".
+  - `tests/test_shared_phone.py` (2 tests). Backend: 796 passed.
+- Sign-up's remaining vague 409 (a database refusal the checks missed) now applies only to usernames; its comment was updated.
+- Cleanup: `qay_stu_sib` left in #975 as a second child for later rounds. #975 suspended again.

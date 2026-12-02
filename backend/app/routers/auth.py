@@ -136,8 +136,8 @@ def _get_client_ip(request: Request) -> str:
 def _registration_conflict() -> HTTPException:
     """The reply when the database refuses a registration the checks let through.
 
-    Deliberately vague: phone numbers are PII and a precise error would let
-    someone probe which numbers are registered.
+    Deliberately vague: a precise error would let someone probe which
+    accounts are registered.
     """
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
@@ -204,7 +204,7 @@ async def _register(
 ):
 
     # Resolve which school this account belongs to (from the picker). Everything
-    # below — username/phone uniqueness, parent linking — is scoped to it.
+    # below — username uniqueness, parent linking — is scoped to it.
     school = await _resolve_school(db, payload.school_id)
     if (payload.role == "student" and payload.grade is not None
             and payload.grade not in school.grades_offered):
@@ -286,28 +286,8 @@ async def _register(
             detail="A parent username is required to register a student account.",
         )
 
-    # Check phone uniqueness (if provided).
-    # IMPORTANT: phone numbers are PII. We return a generic error here so an
-    # attacker can't probe "is this phone registered as a parent on this
-    # school's app?" The user who genuinely typed a duplicate phone will
-    # contact the school admin, which is the right out-of-band channel anyway.
-    if payload.phone:
-        phone_conflict = await db.execute(
-            select(User).where(
-                User.phone == payload.phone,
-                User.school_id == school.id,
-                User.deleted_at.is_(None),
-            )
-        )
-        if phone_conflict.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "Registration could not be completed with the details "
-                    "provided. Please contact the school admin if this is "
-                    "unexpected."
-                ),
-            )
+    # Phone numbers are not unique: siblings commonly register with a parent's
+    # phone, and the number is only a contact detail (migration 043).
 
     user = User(
         username=payload.username,

@@ -114,7 +114,10 @@ def test_user_uniqueness_covers_live_accounts_only():
     )
 
     unique = [a for a in args if isinstance(a, Index) and a.unique]
-    assert len(unique) == 2, f"expected the username and phone indexes, got {unique}"
+    # Phone numbers are shared by siblings (migration 043), so only usernames
+    # are unique.
+    assert [i.name for i in unique] == ["ix_users_school_username_live"], (
+        f"expected only the username index, got {unique}")
     for idx in unique:
         where = str(idx.dialect_options["postgresql"]["where"])
         assert "deleted_at IS NULL" in where, (
