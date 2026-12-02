@@ -9,6 +9,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.subjects import normalize_subject
+from app.core.username_identity import clean_username
 from app.models.user import UserRole
 
 VALID_SUBJECTS = {"economics", "computer", "ai"}
@@ -174,10 +175,7 @@ class UserRegisterRequest(BaseModel):
     @field_validator("username")
     @classmethod
     def validate_username(cls, v: str) -> str:
-        v = v.strip()
-        if len(v) < 3 or len(v) > 100:
-            raise ValueError("Username must be 3–100 characters.")
-        return v
+        return clean_username(v)
 
     @field_validator("grade")
     @classmethod
@@ -333,9 +331,7 @@ class AdminUserEdit(BaseModel):
     @classmethod
     def validate_username(cls, v: Optional[str]) -> Optional[str]:
         if v is not None:
-            v = v.strip()
-            if len(v) < 3 or len(v) > 100:
-                raise ValueError("Username must be 3–100 characters.")
+            v = clean_username(v)
         return v
 
     @field_validator("grade")
@@ -440,10 +436,7 @@ class UsernameUpdate(BaseModel):
     @field_validator("username")
     @classmethod
     def validate_username(cls, v: str) -> str:
-        v = v.strip()
-        if len(v) < 3 or len(v) > 100:
-            raise ValueError("Username must be 3–100 characters.")
-        return v
+        return clean_username(v)
 
 
 class BioUpdate(BaseModel):

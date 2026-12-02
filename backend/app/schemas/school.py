@@ -6,9 +6,20 @@ from typing import List, Optional
 
 from pydantic import BaseModel, field_validator
 
+from app.core.username_identity import clean_username, has_hidden_characters
 from app.schemas.bounds import Text
 
 from app.schemas.user import _validate_strong_mpin
+
+
+def _clean_school_name(v: str) -> str:
+    # Spaces and line breaks collapse: the login picker shows one line.
+    v = " ".join(v.split())
+    if len(v) < 2 or len(v) > 200:
+        raise ValueError("School name must be 2–200 characters.")
+    if has_hidden_characters(v):
+        raise ValueError("School name contains hidden characters. Please type it again.")
+    return v
 
 
 class SchoolPublic(BaseModel):
@@ -60,10 +71,7 @@ class SchoolCreate(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, v: str) -> str:
-        v = v.strip()
-        if len(v) < 2 or len(v) > 200:
-            raise ValueError("School name must be 2–200 characters.")
-        return v
+        return _clean_school_name(v)
 
     @field_validator("slug")
     @classmethod
@@ -91,10 +99,7 @@ class SchoolUpdate(BaseModel):
     def validate_name(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
             return v
-        v = v.strip()
-        if len(v) < 2 or len(v) > 200:
-            raise ValueError("School name must be 2–200 characters.")
-        return v
+        return _clean_school_name(v)
 
 
 class SchoolAdminCreate(BaseModel):
@@ -105,10 +110,7 @@ class SchoolAdminCreate(BaseModel):
     @field_validator("username")
     @classmethod
     def validate_username(cls, v: str) -> str:
-        v = v.strip()
-        if len(v) < 3 or len(v) > 100:
-            raise ValueError("Username must be 3–100 characters.")
-        return v
+        return clean_username(v)
 
     @field_validator("mpin")
     @classmethod

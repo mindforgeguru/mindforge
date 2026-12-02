@@ -1732,3 +1732,13 @@ API probes on throwaway school #975 (`qay_teach2`), homework and marks back-date
 - **Fixed: "No homework today" accepted any grade** (grade 3 → 201). It now checks the grade like assigning homework does.
 - **Noted, not changed:** the review gate and the road check only the most recent homework from earlier days (by design in the code). With two set on one day, the first can stay unreviewed while the road shows review done; it is still "Pending" in the list.
 - `tests/test_homework_review_lock.py` (7 tests); 808 backend pass. No app change; not run in the app. Test rows removed, XP back to its starting values.
+
+### 2026-12-02 — owner console: school names in Indian scripts; invisible characters in usernames
+API probes: owner endpoints, admin provisioning, public registration into #975.
+- **Bug fixed: a second school with a Hindi/Gujarati/… name couldn't be created.** The slug keeps only a–z and 0–9, so every such name became "school", and the second was refused with "A school named … already exists" though none did. Duplicates are now judged by the name (case, look-alike letters, punctuation and spacing ignored), also on a rename through the API, and the slug gets "-2", "-3". Slugs are cut to fit their 80-character column.
+- **Bug fixed: look-alike usernames with invisible characters (K-21).** `qay_tea<zero-width space>ch2`, and variants with a joiner, soft hyphen, variation selector or direction override, all registered beside `qay_teach2`. The comparison (`confusable_skeleton`) now drops invisible characters, which also covers approving older requests. New usernames with them are refused; Indic joiners stay allowed.
+- **Fixed: usernames with spaces or tabs were accepted by the API** though the app's sign-in box doesn't take spaces, so the account couldn't sign in. Refused for new names and renames only; existing accounts are untouched (one live local account has a space).
+- **Fixed: the parent account created with a student skipped the look-alike and length checks** (Cyrillic `qаy_teach2`, "ab"). Same rules now, at registration and in the admin editor. Linking to an existing parent is unchanged.
+- School names collapse to one line and refuse hidden characters.
+- **Noted, not changed (owner API only, the app never sends them):** `subscription_status`, `logo_url` and `contact_email` accept any text. The contact email is also unchecked in Add School.
+- Tests: 835 backend pass (27 new). Not driven in the app. Probe schools, accounts and their audit rows removed.

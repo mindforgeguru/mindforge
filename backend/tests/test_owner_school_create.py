@@ -31,9 +31,9 @@ def _neutralise_select(monkeypatch):
 
 
 def _db_with_existing_school():
-    """AsyncSession stub whose slug lookup finds a school already there."""
+    """AsyncSession stub whose lookup finds a school already there."""
     result = MagicMock()
-    result.scalar_one_or_none = MagicMock(return_value=object())
+    result.all = MagicMock(return_value=[("Greenwood Academy", "greenwood")])
     db = MagicMock()
     db.execute = AsyncMock(return_value=result)
     return db
@@ -67,3 +67,31 @@ async def test_explicit_slug_clash_still_names_the_slug():
     assert exc.value.status_code == 409
     assert "'greenwood'" in exc.value.detail
     assert "slug" in exc.value.detail
+
+
+# ── names in Indian scripts ──────────────────────────────────────────────────
+
+def test_two_hindi_names_are_different_schools():
+    from app.routers.owner import _refuse_duplicate_name, _slugify, _unique_slug
+    _refuse_duplicate_name("आदर्श विद्यालय", ["सरस्वती विद्यालय"])
+    assert _unique_slug(_slugify("आदर्श विद्यालय"), {"school", "school-2"}) == "school-3"
+    # Vowel signs count: these are different words.
+    _refuse_duplicate_name("शिला", ["शाला"])
+
+
+@pytest.mark.parametrize("name", ["QA-Spaces", "qa spaces", "QА Spaces", "QA. Spaces!"])
+def test_lookalike_school_names_are_refused(name):
+    from app.routers.owner import _refuse_duplicate_name
+    with pytest.raises(HTTPException):
+        _refuse_duplicate_name(name, ["QA Spaces"])
+
+
+def test_long_name_gets_a_slug_that_fits():
+    from app.routers.owner import _slugify
+    assert len(_slugify("a" * 200)) <= 70
+
+
+def test_school_name_is_one_clean_line():
+    assert SchoolCreate(name="  QA \n  Spaces ").name == "QA Spaces"
+    with pytest.raises(ValueError):
+        SchoolCreate(name="QA‮School")

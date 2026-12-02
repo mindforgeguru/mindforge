@@ -7,6 +7,7 @@ never touch student/teacher data — that's the school admins' job.
 """
 
 import re
+import unicodedata
 from typing import List
 
 from datetime import datetime, timezone
@@ -17,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.username_guard import username_taken
+from app.core.username_identity import confusable_skeleton
 from app.core.database import get_db
 from app.core.security import get_current_owner, hash_mpin_async
 from app.models.audit_log import AuditLog
@@ -38,7 +40,33 @@ router = APIRouter()
 def _slugify(name: str) -> str:
     """Derive a URL-safe slug from a school name."""
     s = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
-    return s or "school"
+    # The column holds 80 characters; leave room for a "-12" suffix.
+    return s[:70].strip("-") or "school"
+
+
+def _name_key(name: str) -> str:
+    """A school name for comparison: case, look-alike letters, punctuation and
+    spacing don't count ("QA-School" is "qa  school")."""
+    return " ".join("".join(
+        ch if unicodedata.category(ch)[0] in "LNM" else " "
+        for ch in confusable_skeleton(name)
+    ).split())
+
+
+def _refuse_duplicate_name(name: str, existing: List[str]) -> None:
+    key = _name_key(name)
+    if any(n == name or (key and _name_key(n) == key) for n in existing):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"A school named '{name}' already exists. Choose a different name.",
+        )
+
+
+def _unique_slug(base: str, taken: set) -> str:
+    slug, n = base, 2
+    while slug in taken:
+        slug, n = f"{base}-{n}", n + 1
+    return slug
 
 
 async def _counts_for(db: AsyncSession, school_id: int) -> dict:
@@ -98,17 +126,21 @@ async def create_school(
 ):
     """Onboard a new school. Slug is derived from the name when not supplied and
     must be unique across the platform."""
-    slug = payload.slug or _slugify(payload.name)
-    existing = await db.execute(select(School).where(School.slug == slug))
-    if existing.scalar_one_or_none():
-        # The owner console only asks for a name and never shows the derived
-        # slug, so point at the name unless the caller chose the slug itself.
-        detail = (
-            f"A school with slug '{slug}' already exists. Choose a different slug."
-            if payload.slug
-            else f"A school named '{payload.name}' already exists. Choose a different name."
-        )
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+    rows = (await db.execute(select(School.name, School.slug))).all()
+    if payload.slug:
+        slug = payload.slug
+        if any(s == slug for _, s in rows):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A school with slug '{slug}' already exists. Choose a different slug.",
+            )
+    else:
+        # The owner console only asks for a name, so names must differ; the
+        # slug is then made unique. Slugs alone can't tell names apart: they
+        # drop non-Latin letters, so every Hindi or Gujarati name was "school"
+        # and the second one was refused as a duplicate.
+        _refuse_duplicate_name(payload.name, [n for n, _ in rows])
+        slug = _unique_slug(_slugify(payload.name), {s for _, s in rows})
 
     school = School(
         name=payload.name,
@@ -153,6 +185,9 @@ async def update_school(
     users can no longer log in — no data is deleted."""
     school = await _get_school_or_404(db, school_id)
     data = payload.model_dump(exclude_none=True)
+    if "name" in data and data["name"] != school.name:
+        _refuse_duplicate_name(data["name"], list((await db.execute(
+            select(School.name).where(School.id != school_id))).scalars()))
     changes = {k: {"before": getattr(school, k), "after": v}
                for k, v in data.items() if getattr(school, k) != v}
     for field, value in data.items():

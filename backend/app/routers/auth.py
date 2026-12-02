@@ -40,7 +40,8 @@ from app.core.account_state import (
     self_delete_block_response,
 )
 from app.core.security_events import note_failed_login
-from app.core.username_identity import confusable_skeleton
+from app.core.username_guard import username_taken
+from app.core.username_identity import clean_username, confusable_skeleton
 from app.core.mfa import consume_recovery_code
 from app.core.mpin_guard import client_ip, mpin_matches
 from app.core.totp import (
@@ -364,7 +365,12 @@ async def _register(
                 # teacher, or student). Username uniqueness is per-role-blind
                 # in the schema but we don't want a student creating a "parent"
                 # row that collides with an admin's username.
-                if await find_by_username(db, school.id, payload.parent_username):
+                # Look-alikes count, as for the student's own username.
+                try:
+                    new_parent_name = clean_username(payload.parent_username)
+                except ValueError as e:
+                    raise HTTPException(status_code=422, detail=f"Parent: {e}")
+                if await username_taken(db, school.id, new_parent_name):
                     raise HTTPException(
                         status_code=status.HTTP_409_CONFLICT,
                         detail="The parent username is already in use by another account.",
@@ -374,7 +380,7 @@ async def _register(
                 # student-supplied parent MPIN (NOT the student's own MPIN),
                 # in the same school as the student.
                 new_parent = User(
-                    username=payload.parent_username.strip(),
+                    username=new_parent_name,
                     mpin_hash=await hash_mpin_async(payload.parent_mpin),
                     role="parent",
                     school_id=school.id,

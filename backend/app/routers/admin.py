@@ -20,6 +20,7 @@ from sqlalchemy import func as sqlfunc
 from app.core.year_label import make_year_label, next_year_label
 from app.core.grades_offered import GradesOfferedError, checked_grades_offered
 from app.core.username_guard import approved_lookalike, username_taken
+from app.core.username_identity import clean_username
 from app.core.grade_guard import require_grade_offered
 from app.core.report_math import LOW_ATTENDANCE_PERCENT, attendance_rows, marks_rows
 from app.core.database import get_db
@@ -488,6 +489,10 @@ async def edit_user(
                             # No parent with that username — but the admin may be
                             # backfilling a parent for a legacy student account.
                             # If a non-parent user already has that username, refuse.
+                            try:
+                                parent_username_clean = clean_username(parent_username_clean)
+                            except ValueError as e:
+                                raise HTTPException(status_code=422, detail=f"Parent: {e}")
                             if await username_taken(db, current_admin.school_id, parent_username_clean):
                                 raise HTTPException(
                                     status_code=409,

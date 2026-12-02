@@ -57,6 +57,42 @@ _CONFUSABLES = {
 }
 
 
+# Draw nothing but aren't in Unicode's "format" category: combining grapheme
+# joiner, Hangul fillers, variation selectors.
+_BLANKS = {"\u034f", "\u115f", "\u1160", "\u3164", "\uffa0", "\u2800"}
+# Zero-width non-joiner / joiner: some Indic spellings need them.
+_JOINERS = {"\u200c", "\u200d"}
+
+
+def is_invisible(ch: str) -> bool:
+    """A character that shows nothing: zero-width, direction control, soft
+    hyphen, control code, filler."""
+    return (unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co", "Cn")
+            or ch in _BLANKS
+            or "\ufe00" <= ch <= "\ufe0f" or "\U000e0100" <= ch <= "\U000e01ef")
+
+
+def has_hidden_characters(text: str) -> bool:
+    """Invisible characters that no name needs (Indic joiners excepted)."""
+    return any(is_invisible(ch) and ch not in _JOINERS for ch in text)
+
+
+def clean_username(username: str) -> str:
+    """A new username, trimmed; ValueError when it can't be one.
+
+    Spaces are refused because the sign-in box doesn't take them: an account
+    created with one could never sign in.
+    """
+    name = username.strip()
+    if len(name) < 3 or len(name) > 100:
+        raise ValueError("Username must be 3–100 characters.")
+    if any(ch.isspace() for ch in name):
+        raise ValueError("Username can't contain spaces.")
+    if has_hidden_characters(name):
+        raise ValueError("Username contains hidden characters. Please type it again.")
+    return name
+
+
 def confusable_skeleton(username: str) -> str:
     """Canonical form of a username for uniqueness comparison.
 
@@ -68,4 +104,7 @@ def confusable_skeleton(username: str) -> str:
     s = unicodedata.normalize("NFKC", username).strip().casefold()
     # Case-fold again after NFKC in case normalisation introduced upper-case.
     s = unicodedata.normalize("NFKC", s).casefold()
+    # "iyer" + a zero-width space looks exactly like "iyer". Joiners go too:
+    # this form is only compared, never stored.
+    s = " ".join("".join(ch for ch in s if ch.isspace() or not is_invisible(ch)).split())
     return "".join(_CONFUSABLES.get(ch, ch) for ch in s)

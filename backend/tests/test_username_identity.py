@@ -44,3 +44,27 @@ def test_non_latin_scripts_do_not_collide_with_latin():
     assert sk("आरव") != sk("aarav")
     assert sk("આરવ") != sk("aarav")
     assert sk("आरव") == sk("आरव")
+
+
+# ── invisible characters ─────────────────────────────────────────────────────
+
+import pytest
+from app.core.username_identity import clean_username
+
+
+@pytest.mark.parametrize("hidden", ["​", "‍", "­", "‮", "️",
+                                    "﻿", "⁠", "͏", "ㅤ", "\x07", "\U000e0041"])
+def test_invisible_characters_do_not_make_a_new_handle(hidden):
+    assert sk("iyer" + hidden + "_maths") == sk("iyer_maths")
+
+
+@pytest.mark.parametrize("bad", ["ab", "a b c", "ab\tcd", "ab cd", "ab​cd",
+                                 "ab‮cd", "ab\x00cd", "o" * 101])
+def test_unusable_usernames_refused(bad):
+    with pytest.raises(ValueError):
+        clean_username(bad)
+
+
+def test_ordinary_usernames_accepted():
+    for ok in ("aarav8", "शिक्षिका_१", "ક્ષિતિજ", "क्‍ष_राम", "d'souza.k"):
+        assert clean_username(f" {ok} ") == ok
