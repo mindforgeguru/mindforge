@@ -1752,3 +1752,13 @@ API probes on #975 with a hand-inserted 12-slide deck whose text is too short fo
 - **Fixed:** period dates in year 1 or 2030 were accepted (now from a year ago to tomorrow); a failed deck showed the raw storage error with bucket and file names; a deactivated teacher's progress cards stayed on dashboards (code only, not probed).
 - **Noted, not changed:** "make slides" on a chapter whose deck failed returns that failed deck until its uploader deletes it; a deck also leaves the dashboard once the recommended periods are used, even with slides left (by design).
 - `tests/test_period_log_safety.py` (11 tests); 846 backend pass. No app change; not driven in the app. Probe rows removed.
+
+### 2026-12-02 — timetable: holiday alerts, double-booking, dates, clearing
+API probes on #975; pushes captured in-process with temporary fake tokens (old vs new code).
+- **Bug fixed: marking a holiday told families "The timetable for Grade 8 on … has been published."** Now "Holiday: 2026-12-04 is a holiday for Grade 8: Sports Day". Filling in a past day no longer sends anything.
+- **Bug fixed: that push sent parents to `/student/timetable`,** which the router bounces them from. Parents now get `/parent/timetable`.
+- **Bug fixed: a teacher on another grade's holiday counted as busy** (409 "already has Grade 9 in period 1"). Reachable through the API; the app's own Mark Holiday stores no teacher.
+- **Bug fixed: an admin clearing the timetable sent no live update,** so open screens kept the periods. Now `timetable_updated` goes to the grade or school and staff (captured: 6 recipients; not watched on a phone).
+- **Fixed:** slot dates in year 1 or 9999 were accepted; now within a year of today.
+- **Noted, not changed:** attendance can be taken on a declared holiday or an unscheduled period, and counts toward the percentage (decision needed); Mark Holiday deletes the day and then adds the marker in two requests, so a lost connection between them leaves the day empty; deleting and re-entering a day announces it again.
+- `tests/test_timetable_alerts.py` (9 tests); 855 backend pass. No app change. Test rows removed.

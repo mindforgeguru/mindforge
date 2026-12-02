@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.core.attempt_policy import is_missed
 from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
 from app.core.test_publishing import empty_paper_error
+from app.core.timetable_alerts import timetable_alert
 from app.core.absence_alerts import newly_absent, parent_absence_body
 from app.core.push_recipients import can_receive_push
 from app.core.test_ownership import decide_test_change
@@ -675,6 +676,8 @@ async def create_timetable_slot(
                 TimetableSlot.period_number == payload.period_number,
                 TimetableSlot.teacher_id == payload.teacher_id,
                 TimetableSlot.grade != payload.grade,
+                # The other class has that day off.
+                TimetableSlot.is_holiday == False,  # noqa: E712
             ).limit(1)
         )).scalar_one_or_none()
         if clash_grade is not None:
@@ -757,7 +760,9 @@ async def create_timetable_slot(
     # ── Push notification — fire once when period 1 is first created ──────────
     # Sending per-slot would spam students. Period 1 being newly saved signals
     # the teacher has started entering the day's timetable.
-    if is_new_slot and payload.period_number == 1:
+    alert = timetable_alert(payload.grade, payload.slot_date, school_today(),
+                            payload.is_holiday, payload.comment)
+    if is_new_slot and payload.period_number == 1 and alert is not None:
         sp_result = await db.execute(
             select(StudentProfile)
             .join(User, User.id == StudentProfile.user_id)
@@ -771,22 +776,22 @@ async def create_timetable_slot(
         )
         profiles = sp_result.scalars().all()
 
-        all_user_ids = {p.user_id for p in profiles}
-        all_user_ids.update(p.parent_user_id for p in profiles if p.parent_user_id)
-
-        if all_user_ids:
-            token_result = await db.execute(
-                select(User.fcm_token)
-                .where(User.id.in_(all_user_ids), can_receive_push())
-            )
-            tokens = [row.fcm_token for row in token_result]
+        # Each role its own screen: the router sends a parent away from
+        # /student pages.
+        audiences = (
+            ("/student/timetable", {p.user_id for p in profiles}),
+            ("/parent/timetable", {p.parent_user_id for p in profiles if p.parent_user_id}),
+        )
+        for route, user_ids in audiences:
+            if not user_ids:
+                continue
+            tokens = [row.fcm_token for row in await db.execute(
+                select(User.fcm_token).where(User.id.in_(user_ids), can_receive_push())
+            )]
             if tokens:
-                date_str = str(payload.slot_date)
                 asyncio.create_task(notification_service.send_to_tokens(
-                    tokens=tokens,
-                    title="Timetable Ready",
-                    body=f"The timetable for Grade {payload.grade} on {date_str} has been published.",
-                    data={"route": "/student/timetable"},
+                    tokens=tokens, title=alert[0], body=alert[1],
+                    data={"route": route},
                 ))
 
     return slot

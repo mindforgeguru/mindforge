@@ -25,7 +25,7 @@ from app.core.grade_guard import require_grade_offered
 from app.core.report_math import LOW_ATTENDANCE_PERCENT, attendance_rows, marks_rows
 from app.core.database import get_db
 from app.core.redis_client import redis_manager
-from app.services.realtime_service import publish_to_school, publish_to_users
+from app.services.realtime_service import publish_to_grade, publish_to_school, publish_to_users
 from app.core.security import get_current_admin
 from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
 from app.core.school_time import parse_iso_date, school_day_start, school_today
@@ -1653,6 +1653,14 @@ async def clear_all_timetable_slots(
     await _audit(db, current_admin.id, "clear_timetable_slots", "timetable", grade,
                  {"grade": grade, "slots": cleared.rowcount})
     await db.commit()
+    if cleared.rowcount:
+        # Like a teacher deleting a day: open screens must drop the periods.
+        payload = {"event": "timetable_updated", "grade": grade, "deleted": True}
+        if grade is None:
+            await publish_to_school(db, school_id=current_admin.school_id, payload=payload)
+        else:
+            await publish_to_grade(db, school_id=current_admin.school_id, grade=grade,
+                                   include_staff=True, payload=payload)
     return {"message": "Timetable slots cleared." if grade is None else f"Timetable slots for grade {grade} cleared."}
 
 

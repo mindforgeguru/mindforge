@@ -2,11 +2,12 @@
 Pydantic schemas for Timetable.
 """
 
-from datetime import date, time
-from typing import Any, Optional
+from datetime import date, time, timedelta
+from typing import Annotated, Any, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
+from app.core.school_time import school_today
 from app.schemas.bounds import OptionalSubject, Period, SchoolGrade, Text
 
 
@@ -66,9 +67,19 @@ class TimetableSlotSnapshot(BaseModel):
     comment: Optional[str] = None
 
 
+def _slot_date(v: date) -> date:
+    today = school_today()
+    if abs(v - today) > timedelta(days=366):
+        raise ValueError("Choose a date within a year of today.")
+    return v
+
+
+SlotDate = Annotated[date, AfterValidator(_slot_date)]
+
+
 class TimetableSlotCreate(BaseModel):
     grade: SchoolGrade
-    slot_date: date          # specific calendar date
+    slot_date: SlotDate      # specific calendar date
     period_number: Period
     subject: Optional[OptionalSubject(100)] = None
     teacher_id: Optional[int] = None
