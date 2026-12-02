@@ -190,11 +190,15 @@ async def lifespan(app: FastAPI):
     # Start Redis subscriber in background
     import asyncio
     subscriber = asyncio.create_task(redis_manager.start_subscriber(ws_manager))
+    # Quizzes and decks a restart cut short: see app/core/stuck_jobs.py
+    from app.core.stuck_jobs import sweep_after_startup
+    sweeper = asyncio.create_task(sweep_after_startup(engine))
     logger.info("MIND FORGE backend is ready.")
     yield
     logger.info("Shutting down MIND FORGE backend...")
     # Stop the subscriber before closing Redis; it would otherwise treat the
     # closed connection as a drop and try to re-subscribe.
+    sweeper.cancel()
     subscriber.cancel()
     try:
         await subscriber

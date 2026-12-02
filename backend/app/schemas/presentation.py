@@ -1,9 +1,11 @@
 """Pydantic schemas for the auto-presentation feature."""
 
-from datetime import date, datetime
-from typing import List, Optional
+from datetime import date, datetime, timedelta
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
+
+from app.core.school_time import school_today
 
 
 # ── Responses ────────────────────────────────────────────────────────────────
@@ -133,8 +135,21 @@ class PresentationSlidePatch(BaseModel):
         return v
 
 
+def _period_date(v: date) -> date:
+    # A phone east of India may already be on the next day, hence the +1.
+    today = school_today()
+    if v > today + timedelta(days=1):
+        raise ValueError("That date is in the future.")
+    if v < today - timedelta(days=366):
+        raise ValueError("That date is more than a year ago.")
+    return v
+
+
+PeriodDate = Annotated[date, AfterValidator(_period_date)]
+
+
 class PresentationPeriodLogCreate(BaseModel):
-    period_date: date
+    period_date: PeriodDate
     period_number: Optional[int] = Field(None, ge=1, le=12)
     slides_covered_to: int = Field(..., ge=0)
     notes: Optional[str] = Field(None, max_length=1000)
@@ -143,7 +158,7 @@ class PresentationPeriodLogCreate(BaseModel):
 class PresentationPeriodLogPatch(BaseModel):
     """Edit an existing period log. All fields optional — only the ones sent
     are changed. Editing never schedules an auto-quiz."""
-    period_date: Optional[date] = None
+    period_date: Optional[PeriodDate] = None
     period_number: Optional[int] = Field(None, ge=1, le=12)
     slides_covered_to: Optional[int] = Field(None, ge=0)
     notes: Optional[str] = Field(None, max_length=1000)

@@ -32,6 +32,7 @@ from app.core.config import settings
 from app.core.database import AsyncSessionLocal, get_db
 from app.core.redis_client import redis_manager
 from app.core.security import get_current_user
+from app.core.academic_year import since, year_started_at
 from app.core.grade_guard import require_grade_offered
 from app.core.upload_scope import checked_chapter, checked_subject
 from app.core.upload_utils import (
@@ -722,7 +723,7 @@ async def create_from_chapter(
         select(ChapterDocument).where(
             ChapterDocument.id == payload.chapter_document_id,
             ChapterDocument.school_id == current_user.school_id,
-        )
+        ).with_for_update()  # two taps must not pay for two decks
     )).scalar_one_or_none()
     if chapter is None:
         raise HTTPException(status_code=404, detail="Chapter document not found.")
@@ -946,7 +947,7 @@ async def in_progress_presentation_items(
             PresentationTeacherProgress.presentation_id == ChapterPresentation.id,
         )
         .join(User, User.id == PresentationTeacherProgress.teacher_id)
-        .where(*conditions, User.deleted_at.is_(None))
+        .where(*conditions, User.deleted_at.is_(None), User.is_active.is_(True))
         .order_by(PresentationTeacherProgress.updated_at.desc())
     )).all()
 
@@ -1322,11 +1323,15 @@ async def create_period_log(
     # bar only exists after the teacher hits POST /adopt. We don't auto-
     # create here because that would put the deck on the teacher's
     # dashboard via a side-channel.
+    #
+    # Locked until the log, the progress and the quiz placeholder are saved: a
+    # double tap read the same position twice and made two logs, two quizzes
+    # and one counted period.
     progress = (await db.execute(
         select(PresentationTeacherProgress).where(
             PresentationTeacherProgress.presentation_id == presentation_id,
             PresentationTeacherProgress.teacher_id == current_user.id,
-        )
+        ).with_for_update()
     )).scalar_one_or_none()
     if progress is None:
         raise HTTPException(
@@ -1345,6 +1350,14 @@ async def create_period_log(
             ),
         )
     to_idx = min(payload.slides_covered_to, pres.total_slides)
+    # The same log again (a double tap, or the app's retry after a lost
+    # response) would otherwise count a second period.
+    if not await redis_manager.consume_idempotency_key(
+        f"period-log:{current_user.id}:{presentation_id}:"
+        f"{payload.period_date}:{payload.period_number}:{to_idx}",
+        ttl_seconds=60,
+    ):
+        raise HTTPException(status_code=409, detail="That period was just logged.")
 
     slides_from = progress.current_slide_index
     log = PresentationPeriodLog(
@@ -1361,24 +1374,25 @@ async def create_period_log(
 
     progress.current_slide_index = to_idx
     progress.periods_used += 1
+    await db.flush()
 
-    await db.commit()
-    await db.refresh(log)
-
+    placeholder = None
     # Auto-quiz the portion just taught (no-op if no new slides were covered).
     # The Test row is created here, synchronously, in a `generating` state so
     # the teacher's Tests tab shows progress immediately; the background job
     # fills it in (→ ready/published) or flips it to `failed`.
     if to_idx > slides_from:
-        # Idempotency: don't create a second placeholder for a range we've
-        # already quizzed (e.g. a retried request).
+        # Don't quiz a range twice in a year. Decks outlive Close Year, so last
+        # year's quiz must not cost this year's class theirs.
         already = (await db.execute(
             select(Test.id).where(
                 Test.presentation_id == presentation_id,
                 Test.auto_generated == True,   # noqa: E712
                 Test.slides_from == slides_from,
                 Test.slides_to == to_idx,
-            )
+                since(Test.created_at,
+                      await year_started_at(db, current_user.school_id)),
+            ).limit(1)
         )).scalar_one_or_none()
         if already is None:
             placeholder = Test(
@@ -1400,18 +1414,20 @@ async def create_period_log(
                 school_id=current_user.school_id,
             )
             db.add(placeholder)
-            await db.commit()
-            await db.refresh(placeholder)
-            # Push the placeholder to every teacher's Tests list right away —
-            # otherwise it only appears on a manual refresh, and the polling
-            # that tracks generating → ready never starts because the list the
-            # screen is showing has no generating row in it.
-            await _broadcast_auto_quiz_status(db, placeholder)
-            background_tasks.add_task(
-                _run_auto_test_job,
-                placeholder.id, presentation_id, current_user.id,
-                slides_from, to_idx,
-            )
+    await db.commit()
+    await db.refresh(log)
+    if placeholder is not None:
+        await db.refresh(placeholder)
+        # Push the placeholder to every teacher's Tests list right away —
+        # otherwise it only appears on a manual refresh, and the polling
+        # that tracks generating → ready never starts because the list the
+        # screen is showing has no generating row in it.
+        await _broadcast_auto_quiz_status(db, placeholder)
+        background_tasks.add_task(
+            _run_auto_test_job,
+            placeholder.id, presentation_id, current_user.id,
+            slides_from, to_idx,
+        )
 
     await _announce_presentation_change(
         db, current_user.school_id, presentation_id, "period_logged")
@@ -1575,12 +1591,17 @@ async def retry_auto_quiz(
     # Retry is a fresh paid-AI call — hold it to the same per-teacher quota.
     await _enforce_ai_generation_quota(current_user)
 
-    await db.execute(
-        update(Test).where(Test.id == test_id).values(
-            generation_status="generating", generation_error=None,
-        )
+    # Only one of several retries sent at once gets to start the job.
+    claimed = await db.execute(
+        update(Test).where(
+            Test.id == test_id, Test.generation_status == "failed",
+        ).values(generation_status="generating", generation_error=None)
     )
     await db.commit()
+    if claimed.rowcount == 0:
+        raise HTTPException(
+            status_code=409, detail="Only a failed quiz can be retried.",
+        )
 
     background_tasks.add_task(
         _run_auto_test_job,

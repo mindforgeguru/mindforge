@@ -1742,3 +1742,13 @@ API probes: owner endpoints, admin provisioning, public registration into #975.
 - School names collapse to one line and refuse hidden characters.
 - **Noted, not changed (owner API only, the app never sends them):** `subscription_status`, `logo_url` and `contact_email` accept any text. The contact email is also unchecked in Add School.
 - Tests: 835 backend pass (27 new). Not driven in the app. Probe schools, accounts and their audit rows removed.
+
+### 2026-12-02 — presentations: logging periods, auto-quizzes, interrupted jobs
+API probes on #975 with a hand-inserted 12-slide deck whose text is too short for a quiz, so no paid AI call was made.
+- **Bug fixed: a double-tapped "log period" counted wrongly and broke the deck.** Six at once made 6 logs, 6 quizzes and 1 counted period; a duplicate quiz then made logging that slide range fail with 500. One after another, each repeat used up another period, and the deck left the dashboard. Now the progress row is locked, the same log within 60 s gets 409 "That period was just logged.", and log, progress and quiz are saved together. After: 1 log, 1 quiz, 1 period.
+- **Bug fixed: no auto-quiz for a new year's class.** Decks outlive Close Year, and last year's quiz on the same slides stopped a new one. Only this year's quizzes count now.
+- **Bug fixed: retrying a failed quiz five times at once started five AI jobs** (now 1 × 202, 4 × 409). Making a deck from a chapter locks the chapter, so two taps can't pay for two decks (after: 1 deck from 5; the old behaviour wasn't measured).
+- **Bug fixed: a restart mid-generation left a quiz or deck "generating" for good** (a quiz can only be retried once failed). `core/stuck_jobs.py`: 15 minutes after a worker starts, whatever was unfinished before it started becomes failed with "Generation was interrupted. Please try again." The sweep query was run on the local DB (5-minute-old row failed, newer one untouched); the 15-minute timer wasn't waited out.
+- **Fixed:** period dates in year 1 or 2030 were accepted (now from a year ago to tomorrow); a failed deck showed the raw storage error with bucket and file names; a deactivated teacher's progress cards stayed on dashboards (code only, not probed).
+- **Noted, not changed:** "make slides" on a chapter whose deck failed returns that failed deck until its uploader deletes it; a deck also leaves the dashboard once the recommended periods are used, even with slides left (by design).
+- `tests/test_period_log_safety.py` (11 tests); 846 backend pass. No app change; not driven in the app. Probe rows removed.

@@ -200,6 +200,10 @@ def _friendly_failure_reason(exc: Exception) -> str:
     msg = str(exc)
     low = msg.lower()
     # First: "timed out after 400s" would otherwise match the "400" check below.
+    # Storage errors name buckets, keys and hosts.
+    if "nosuchkey" in low or "s3 operation" in low:
+        return ("The chapter file couldn't be found. Please upload the "
+                "chapter again.")
     if "timed out" in low or "time budget" in low:
         return ("The AI took too long to respond. Please try generating "
                 "again in a few minutes.")
@@ -217,7 +221,11 @@ def _friendly_failure_reason(exc: Exception) -> str:
     if "no json" in low or "json" in low:
         return ("The AI returned an unreadable response. Please try "
                 "generating again.")
-    return msg[:500]
+    # Our own ValueErrors are written for the teacher; anything else (database,
+    # network, SDK) is internal detail and stays in the log.
+    if type(exc) is ValueError and msg:
+        return msg[:500]
+    return "Something went wrong while making the slides. Please try again."
 
 
 def _clamp(value: int, lo: int, hi: int) -> int:
