@@ -26,6 +26,7 @@ from app.core.redis_client import redis_manager
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.subjects import normalize_subject
+from app.core.homework_review import locked_absent
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
 from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
@@ -2055,6 +2056,7 @@ async def mark_no_homework(
     student-facing assignment. Subject to the same review gate as a real
     assignment — yesterday's review must be closed out first.
     """
+    await require_grade_offered(db, current_teacher.school_id, payload.grade)
     today = school_today()
     pending = await _pending_hw_review_ids(
         payload.grade, current_teacher.school_id, today, db
@@ -2111,9 +2113,13 @@ async def list_teacher_homework(
 
     Homework is shared school-wide: every teacher sees every teacher's
     assignments so any of them can review completion. "No homework" markers
-    are workflow-only and excluded from the list."""
+    are workflow-only and excluded from the list. So is last year's homework:
+    its students are gone, so finished reviews came back as "Pending" with
+    nobody to review."""
     q = select(Homework).where(
         Homework.school_id == current_teacher.school_id,
+        since(Homework.created_at,
+              await year_started_at(db, current_teacher.school_id)),
         Homework.is_no_homework == False,  # noqa: E712
     )
     if grade is not None:
@@ -2206,6 +2212,19 @@ async def delete_homework(
 
 # ─── Homework completion tracking ─────────────────────────────────────────────
 
+def _locked_absent_ids(absent_ids, existing, today: date) -> set[int]:
+    """Students locked as not done (see core/homework_review.py)."""
+    return {
+        sid for sid in absent_ids
+        if locked_absent(
+            True,
+            existing[sid].completed if sid in existing else None,
+            school_today(existing[sid].marked_at) if sid in existing else None,
+            today,
+        )
+    }
+
+
 async def _build_completions_response(
     homework_id: int,
     db: AsyncSession,
@@ -2272,16 +2291,17 @@ async def _build_completions_response(
         if a.status == AttendanceStatus.absent
     }
 
+    locked_ids = _locked_absent_ids(absent_student_ids, existing, attendance_date)
     students_out = [
         HomeworkCompletionDetail(
             student_id=s.id,
             username=s.username,
             completed=(
-                False if s.id in absent_student_ids
+                False if s.id in locked_ids
                 else (existing[s.id].completed if s.id in existing else False)
             ),
             marked_at=existing[s.id].marked_at if s.id in existing else None,
-            was_absent=s.id in absent_student_ids,
+            was_absent=s.id in locked_ids,
         )
         for s in students
     ]
@@ -2329,7 +2349,8 @@ async def upsert_homework_completions(
          has no lessons (see _attendance_required) — there is no attendance
          to take, and requiring it would deadlock the review gate.
       2. Students marked absent today are forced to completed=False
-         regardless of payload. They couldn't have done the homework.
+         regardless of payload. They couldn't have done the homework. One
+         already recorded as done on an earlier day keeps that.
 
     Rule 1 is preceded by an enrolment check so an empty grade reports why it
     is empty instead of demanding attendance that cannot be recorded.
@@ -2409,6 +2430,7 @@ async def upsert_homework_completions(
     # award XP exactly once per homework × student. (The XP transaction is
     # also guarded by a unique index keyed on homework_id, but the explicit
     # transition check avoids spurious idempotency-skip work.)
+    locked_ids = _locked_absent_ids(absent_student_ids, existing, attendance_date)
     newly_completed_student_ids: list[int] = []
     no_longer_completed_ids: list[int] = []
     for rec in payload.records:
@@ -2416,9 +2438,13 @@ async def upsert_homework_completions(
             continue
         # Force absent students to incomplete regardless of what the client
         # tried to send. See rule 2 above.
-        completed = False if rec.student_id in absent_student_ids else rec.completed
+        completed = False if rec.student_id in locked_ids else rec.completed
         if rec.student_id in existing:
             was_complete = existing[rec.student_id].completed
+            if completed == was_complete:
+                # Unchanged: leave who recorded it and when. Another teacher's
+                # re-save must not make an earlier day's mark today's.
+                continue
             existing[rec.student_id].completed = completed
             existing[rec.student_id].marked_by = current_teacher.id
             if completed and not was_complete:

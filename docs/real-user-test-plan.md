@@ -1724,3 +1724,11 @@ The server and database run in UTC while every school is on IST (UTC+5:30), so b
   - Correcting absent → present sends no "marked present" message, so a parent keeps the earlier alert.
   - The new-test push says "your child (Grade 9 — Physics)" without a name, and tapping opens Grades for whichever child is selected.
 - Cleanup: fake tokens, attendance, the period and the announcement removed; XP totals unchanged (1,010 and 0). #975 suspended again.
+
+### 2026-12-02 — homework review: absence lock, last year's list, "no homework" marker
+API probes on throwaway school #975 (`qay_teach2`), homework and marks back-dated in the DB.
+- **Bug fixed: an absence today undid homework recorded as done earlier.** qay_stu was recorded done yesterday (+20 XP) and absent today. Reopening that homework to correct another student saved qay_stu as not done and took back the 20 XP; the screen also showed "Absent" in place of "Complete". The absence lock (`core/homework_review.py`) now skips a student recorded done on an earlier school day, who stays editable. A student not done yet, or ticked today and then marked absent, is still locked. Unchanged rows keep who recorded them and when, so another teacher's re-save can't turn an earlier mark into today's.
+- **Bug fixed: the teacher homework list included last year's homework**, with finished reviews back to "Pending" and nobody to review. The list now starts at the current year, like the student and parent lists.
+- **Fixed: "No homework today" accepted any grade** (grade 3 → 201). It now checks the grade like assigning homework does.
+- **Noted, not changed:** the review gate and the road check only the most recent homework from earlier days (by design in the code). With two set on one day, the first can stay unreviewed while the road shows review done; it is still "Pending" in the list.
+- `tests/test_homework_review_lock.py` (7 tests); 808 backend pass. No app change; not run in the app. Test rows removed, XP back to its starting values.

@@ -23,7 +23,7 @@ class HomeworkCreate(BaseModel):
 
 class NoHomeworkCreate(BaseModel):
     """Record a grade-wide 'no homework today' marker."""
-    grade: int
+    grade: SchoolGrade
 
 
 class HomeworkResponse(BaseModel):
