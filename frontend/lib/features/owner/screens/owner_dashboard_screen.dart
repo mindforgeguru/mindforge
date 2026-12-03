@@ -376,6 +376,8 @@ class _SubmitDialogState extends State<_SubmitDialog> {
   String? _error;
 
   Future<void> _submit() async {
+    // With the keyboard up on a small phone an error is below the fold.
+    FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;

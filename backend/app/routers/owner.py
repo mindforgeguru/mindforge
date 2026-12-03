@@ -55,11 +55,17 @@ def _name_key(name: str) -> str:
 
 def _refuse_duplicate_name(name: str, existing: List[str]) -> None:
     key = _name_key(name)
-    if any(n == name or (key and _name_key(n) == key) for n in existing):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"A school named '{name}' already exists. Choose a different name.",
-        )
+    twin = next((n for n in existing
+                 if n == name or (key and _name_key(n) == key)), None)
+    if twin is None:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=(f"A school named '{name}' already exists. Choose a different name."
+                if twin == name else
+                f"'{name}' is too close to the existing school '{twin}'. "
+                f"Choose a different name."),
+    )
 
 
 def _unique_slug(base: str, taken: set) -> str:

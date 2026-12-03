@@ -407,7 +407,8 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
               : null;
       _subjects[slot.periodNumber] =
           slot.isHoliday ? null : slot.subject;
-      _comments[slot.periodNumber] = slot.comment;
+      // On a holiday the comment is its reason, not a note on the period.
+      _comments[slot.periodNumber] = slot.isHoliday ? null : slot.comment;
       _loaded[slot.periodNumber] = slot;
       _loadedEditor[slot.periodNumber] = (
         _teacherIds[slot.periodNumber],
@@ -461,6 +462,10 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
             ?.map((s) => s.slotDate)
             .toSet() ??
         const <String>{};
+
+    final holiday = timetableAsync.valueOrNull
+        ?.where((s) => s.slotDate == _dateString && s.isHoliday)
+        .firstOrNull;
 
     // ── Period editor widget (built from async data) ─────────────────────
     Widget periodEditor = timetableAsync.when(
@@ -657,6 +662,21 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
             ),
           ]),
         ),
+        // Nothing else in the editor says so: its fields are just empty.
+        if (holiday != null)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: AppColors.warning.withValues(alpha: 0.14),
+            child: Text(
+              '${holiday.comment?.isNotEmpty == true ? 'Holiday: ${holiday.comment}' : 'Marked as a holiday'}. '
+              'Saving a period makes it a school day again.',
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary),
+            ),
+          ),
         // Period rows
         Expanded(
           child: RefreshIndicator(
@@ -885,7 +905,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
             setState(() {
               _teacherIds[p] = slot?.teacherId;
               _subjects[p] = slot == null || slot.isHoliday ? null : slot.subject;
-              _comments[p] = slot?.comment;
+              _comments[p] = slot == null || slot.isHoliday ? null : slot.comment;
               if (slot == null) {
                 _loaded.remove(p);
                 _loadedEditor.remove(p);
@@ -1578,6 +1598,15 @@ class _PeriodRowState extends State<_PeriodRow> {
 
 // ─── Week Strip ───────────────────────────────────────────────────────────────
 
+/// The month heading of a Monday-to-Sunday week. A week across two months
+/// names both: it took Monday's, so 3 December was headed "November 2026".
+String weekMonthLabel(DateTime monday) {
+  final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+  if (monday.month == sunday.month) return DateFormat('MMMM yyyy').format(monday);
+  final from = DateFormat(monday.year == sunday.year ? 'MMM' : 'MMM yyyy').format(monday);
+  return '$from – ${DateFormat('MMM yyyy').format(sunday)}';
+}
+
 class _WeekStrip extends StatelessWidget {
   final DateTime weekStart; // always a Monday
   final DateTime selectedDate;
@@ -1597,7 +1626,7 @@ class _WeekStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = schoolNow();
     final days = List.generate(7, (i) => weekStart.add(Duration(days: i)));
-    final monthLabel = DateFormat('MMMM yyyy').format(weekStart);
+    final monthLabel = weekMonthLabel(weekStart);
 
     return Container(
       color: Colors.white,

@@ -95,3 +95,10 @@ def test_school_name_is_one_clean_line():
     assert SchoolCreate(name="  QA \n  Spaces ").name == "QA Spaces"
     with pytest.raises(ValueError):
         SchoolCreate(name="QA‮School")
+
+
+def test_lookalike_refusal_names_the_existing_school():
+    from app.routers.owner import _refuse_duplicate_name
+    with pytest.raises(HTTPException) as exc:
+        _refuse_duplicate_name("qa-spaces", ["QA Spaces"])
+    assert "'QA Spaces'" in exc.value.detail

@@ -742,6 +742,16 @@ async def create_timetable_slot(
             },
         )
     is_new_slot = bool(row.inserted)
+    if not payload.is_holiday:
+        # A holiday is a marker in period 1. Teaching another period that day
+        # left the marker, so the day showed both.
+        await db.execute(delete(TimetableSlot).where(
+            TimetableSlot.school_id == current_teacher.school_id,
+            TimetableSlot.grade == payload.grade,
+            TimetableSlot.slot_date == payload.slot_date,
+            TimetableSlot.period_number != payload.period_number,
+            TimetableSlot.is_holiday == True,  # noqa: E712
+        ))
     await db.commit()
     slot = await db.get(TimetableSlot, row.id, populate_existing=True)
 

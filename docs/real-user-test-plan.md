@@ -1762,3 +1762,13 @@ API probes on #975; pushes captured in-process with temporary fake tokens (old v
 - **Fixed:** slot dates in year 1 or 9999 were accepted; now within a year of today.
 - **Noted, not changed:** attendance can be taken on a declared holiday or an unscheduled period, and counts toward the percentage (decision needed); Mark Holiday deletes the day and then adds the marker in two requests, so a lost connection between them leaves the day empty; deleting and re-entering a day announces it again.
 - `tests/test_timetable_alerts.py` (9 tests); 855 backend pass. No app change. Test rows removed.
+
+### 2026-12-03 — in-app pass (iPhone SE) over the last four rounds
+- **Pass in the app:** homework review (a student absent today and done yesterday shows Complete; saving another student kept the mark, its date and 20 XP); last year's homework is hidden; logging a period with Save tapped twice gives 1 log, 1 quiz, 1 period, and the failed quiz shows its reason with Retry; Mark Holiday; an admin clearing the timetable empties the teacher's open screen live; Hindi school names render in the owner console.
+- **Bug fixed: the teacher's week heading used Monday's month** ("November 2026" with 3 Dec selected). Now "Nov – Dec 2026".
+- **Bug fixed: the timetable editor didn't say a day is a holiday** (its fields were just empty, and a holiday's reason sat in period 1's comment box). A banner now shows it with the reason.
+- **Bug fixed: saving another period on a holiday left the holiday marker in period 1,** so the day was both. The server removes it (P2 saved through the API; the banner cleared live).
+- **Fixed: Add School's error was cut off behind the keyboard,** and it said a school with the typed spelling exists. The keyboard now closes, and the message names the real school.
+- **Not covered in the app:** typing hidden characters or Hindi (the simulator takes only ASCII), look-alike usernames on Request Access, real push delivery, the 15-minute cleanup.
+- **Noted:** on a scrolled teacher dashboard the white status-bar text is unreadable on the pale background.
+- Tests: 857 backend, 321 Flutter pass. Test data removed, #975 suspended.

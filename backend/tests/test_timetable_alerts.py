@@ -40,3 +40,9 @@ def test_parents_get_their_own_screen_and_clearing_is_announced():
     from app.routers import admin, teacher
     assert '"/parent/timetable"' in inspect.getsource(teacher.create_timetable_slot)
     assert "timetable_updated" in inspect.getsource(admin.clear_all_timetable_slots)
+
+
+def test_teaching_a_period_ends_the_holiday():
+    from app.routers import teacher
+    src = inspect.getsource(teacher.create_timetable_slot)
+    assert src.index("if not payload.is_holiday:") < src.index("is_holiday == True")
