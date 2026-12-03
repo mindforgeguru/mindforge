@@ -125,17 +125,24 @@ def test_publish_to_users_normalises_the_recipient_list(captured):
 
 # ── WebSocketManager.broadcast_to_users ───────────────────────────────────────
 
-def test_manager_delivers_to_each_listed_user():
-    manager = WebSocketManager()
-    sockets = {}
-    for user_id in (1, 2, 3):
-        ws = MagicMock()
-        ws.accept = AsyncMock()
-        ws.send_text = AsyncMock()
-        sockets[user_id] = ws
-        asyncio.run(manager.connect(ws, user_id))
+def _socket():
+    ws = MagicMock()
+    ws.accept = AsyncMock()
+    ws.send_text = AsyncMock()
+    return ws
 
-    asyncio.run(manager.broadcast_to_users([1, 3], {"event": "homework_added"}))
+
+def test_manager_delivers_to_each_listed_user():
+    sockets = {user_id: _socket() for user_id in (1, 2, 3)}
+
+    async def run():
+        manager = WebSocketManager()
+        for user_id, ws in sockets.items():
+            await manager.connect(ws, user_id)
+        await manager.broadcast_to_users([1, 3], {"event": "homework_added"})
+        await asyncio.sleep(0.05)  # each connection's writer sends
+
+    asyncio.run(run())
 
     sockets[1].send_text.assert_awaited_once()
     sockets[3].send_text.assert_awaited_once()
@@ -144,12 +151,14 @@ def test_manager_delivers_to_each_listed_user():
 
 def test_manager_ignores_users_with_no_connection():
     """A resolved audience routinely contains users who aren't online."""
-    manager = WebSocketManager()
-    ws = MagicMock()
-    ws.accept = AsyncMock()
-    ws.send_text = AsyncMock()
-    asyncio.run(manager.connect(ws, 1))
+    ws = _socket()
 
-    asyncio.run(manager.broadcast_to_users([1, 999], {"event": "x"}))
+    async def run():
+        manager = WebSocketManager()
+        await manager.connect(ws, 1)
+        await manager.broadcast_to_users([1, 999], {"event": "x"})
+        await asyncio.sleep(0.05)
+
+    asyncio.run(run())
 
     ws.send_text.assert_awaited_once()
