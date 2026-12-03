@@ -11,6 +11,7 @@ import '../../../core/widgets/error_view.dart';
 import '../providers/teacher_provider.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
+import '../../../core/utils/marks.dart';
 
 class TestDetailScreen extends ConsumerStatefulWidget {
   final TestModel test;
@@ -53,7 +54,7 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
 
   void _recalcMarks() {
     setState(() {
-      _totalMarks = _questions.fold(0, (s, q) => s + (q['marks'] as int? ?? 1));
+      _totalMarks = _questions.fold(0.0, (s, q) => s + (q['marks'] as num? ?? 1).toDouble());
     });
   }
 
@@ -415,7 +416,7 @@ class _PreviewEditTab extends StatelessWidget {
                       label: '${questions.length} questions'),
                   _InfoChip(
                       icon: Icons.grade,
-                      label: '${totalMarks.toInt()} marks'),
+                      label: '${fmtMarks(totalMarks)} marks'),
                   if (test.timeLimitMinutes != null)
                     _InfoChip(
                         icon: Icons.timer,
@@ -559,7 +560,7 @@ class _PreviewEditTab extends StatelessWidget {
             ),
             const Spacer(),
             Text(
-              '${totalMarks.toInt()} marks total',
+              '${fmtMarks(totalMarks)} marks total',
               style: const TextStyle(
                   color: AppColors.textSecondary, fontSize: 13),
             ),
@@ -674,7 +675,7 @@ class _EditableQuestionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final qType = question['type'] as String? ?? 'vsa';
     final qText = question['question'] as String? ?? '';
-    final marks = question['marks'] as int? ?? 1;
+    final marks = question['marks'] as num? ?? 1;
     final options = question['options'] as Map<String, dynamic>?;
     final answer = question['answer'];
     final typeColor = _typeColor(qType);
@@ -731,7 +732,7 @@ class _EditableQuestionCard extends StatelessWidget {
                 ],
                 const Spacer(),
                 Text(
-                  '$marks mark${marks > 1 ? 's' : ''}',
+                  '${fmtMarks(marks)} mark${marks > 1 ? 's' : ''}',
                   style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,
@@ -847,7 +848,8 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
   late final TextEditingController _optBCtrl;
   late final TextEditingController _optCCtrl;
   late final TextEditingController _optDCtrl;
-  late int _marks;
+  // num: a question may carry half marks.
+  late num _marks;
   late String _qType;
 
   @override
@@ -859,7 +861,7 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
         TextEditingController(text: q['question'] as String? ?? '');
     _answerCtrl =
         TextEditingController(text: q['answer'] as String? ?? '');
-    _marks = q['marks'] as int? ?? 1;
+    _marks = q['marks'] as num? ?? 1;
     final opts = q['options'] as Map<String, dynamic>? ?? {};
     _optACtrl = TextEditingController(text: opts['A'] as String? ?? '');
     _optBCtrl = TextEditingController(text: opts['B'] as String? ?? '');
@@ -992,7 +994,7 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    '$_marks',
+                    fmtMarks(_marks),
                     style: const TextStyle(
                         fontSize: 18, fontWeight: FontWeight.bold),
                   ),
@@ -1144,7 +1146,7 @@ class _OnlineGradesTab extends ConsumerWidget {
                         value: _avgScore(submissions, test.totalMarks)),
                     _StatItem(
                         label: 'Max Marks',
-                        value: '${test.totalMarks.toInt()}'),
+                        value: '${fmtMarks(test.totalMarks)}'),
                   ],
                 ),
               ),
@@ -1238,7 +1240,7 @@ class _SubmissionTile extends StatelessWidget {
                 : 'Submitted'),
         trailing: score != null
             ? Text(
-                '${score.toStringAsFixed(1)} / ${totalMarks.toInt()}',
+                '${fmtMarks(score)} / ${fmtMarks(totalMarks)}',
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: pctColor,
@@ -1312,7 +1314,7 @@ class _OfflineGradeEntryTabState
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Total Marks: ${widget.test.totalMarks.toInt()}  •  Grade ${widget.test.grade}  •  ${widget.test.subject}',
+                      'Total Marks: ${fmtMarks(widget.test.totalMarks)}  •  Grade ${widget.test.grade}  •  ${widget.test.subject}',
                       style: const TextStyle(
                           fontSize: 12, color: AppColors.textSecondary),
                     ),
@@ -1395,7 +1397,7 @@ class _OfflineGradeEntryTabState
       if (marks < 0 || marks > widget.test.totalMarks) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(
-                'Marks for ${s.username} must be 0–${widget.test.totalMarks.toInt()}'),
+                'Marks for ${s.username} must be 0–${fmtMarks(widget.test.totalMarks)}'),
             backgroundColor: AppColors.error));
         return;
       }
@@ -1482,7 +1484,7 @@ class _MarkEntryRow extends StatelessWidget {
                     const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [DecimalInputFormatter.marks()],
                 decoration: InputDecoration(
-                  hintText: '/ ${maxMarks.toInt()}',
+                  hintText: '/ ${fmtMarks(maxMarks)}',
                   contentPadding: const EdgeInsets.symmetric(
                       horizontal: 10, vertical: 8),
                   isDense: true,
@@ -1533,7 +1535,7 @@ class _SavedGradeTile extends StatelessWidget {
             style: const TextStyle(
                 fontWeight: FontWeight.w600, fontSize: 13)),
         trailing: Text(
-          '${marks.toStringAsFixed(1)} / ${max.toInt()}',
+          '${fmtMarks(marks)} / ${fmtMarks(max)}',
           style: TextStyle(
               fontWeight: FontWeight.bold, color: color, fontSize: 13),
         ),

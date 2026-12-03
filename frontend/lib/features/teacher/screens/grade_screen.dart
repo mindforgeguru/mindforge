@@ -19,6 +19,7 @@ import '../../../core/security/screen_security.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
 import '../../../core/utils/menu_value.dart';
+import '../../../core/utils/marks.dart';
 
 class TeacherGradeScreen extends ConsumerStatefulWidget {
   const TeacherGradeScreen({super.key});
@@ -376,7 +377,7 @@ class _GradeTile extends StatelessWidget {
               children: [
                 Text(grade.subject, style: const TextStyle(fontWeight: FontWeight.bold)),
                 Text(grade.chapter, style: Theme.of(context).textTheme.bodySmall),
-                Text('${grade.marksObtained}/${grade.maxMarks} marks',
+                Text('${fmtMarks(grade.marksObtained)}/${fmtMarks(grade.maxMarks)} marks',
                     style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: R.fs(context, 12, min: 10, max: 14))),
@@ -558,7 +559,7 @@ class _OfflineTestCard extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
                 Text(
-                  '${test.subject} · Grade ${test.grade} · ${test.totalMarks.toInt()} marks',
+                  '${test.subject} · Grade ${test.grade} · ${fmtMarks(test.totalMarks)} marks',
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
                 ),
@@ -715,7 +716,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
       final marks = double.tryParse(text);
       if (marks == null || marks < 0 || marks > widget.test.totalMarks) {
         _showError(
-            '${student.username}: marks must be 0 – ${widget.test.totalMarks.toInt()}');
+            '${student.username}: marks must be 0 – ${fmtMarks(widget.test.totalMarks)}');
         return;
       }
       grades.add({'student_id': student.id, 'marks_obtained': marks});
@@ -806,7 +807,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
                             fontWeight: FontWeight.bold, fontSize: 15),
                       ),
                       Text(
-                        '${widget.test.title} · out of ${widget.test.totalMarks.toInt()} marks',
+                        '${widget.test.title} · out of ${fmtMarks(widget.test.totalMarks)} marks',
                         style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary),
@@ -928,7 +929,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
                             decoration: InputDecoration(
                               isDense: true,
                               hintText:
-                                  '/ ${widget.test.totalMarks.toInt()}',
+                                  '/ ${fmtMarks(widget.test.totalMarks)}',
                               contentPadding:
                                   const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 8),

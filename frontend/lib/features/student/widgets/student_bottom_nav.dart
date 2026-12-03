@@ -35,8 +35,6 @@ class StudentBottomNav extends ConsumerWidget {
       orElse: () => false,
     );
 
-    final showTestsBadge = hasTestBadge || hasGradeBadge;
-
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -65,16 +63,20 @@ class StudentBottomNav extends ConsumerWidget {
                 _NavItem(
                   icon: Icons.grade_outlined,
                   label: 'Grades',
-                  onTap: () =>
-                      context.go('${RouteNames.studentDashboard}/grades'),
+                  // New marks show here. The dot used to sit on Tests, which
+                  // doesn't list marks, and opening Grades didn't clear it.
+                  showBadge: hasGradeBadge,
+                  onTap: () {
+                    ref.read(studentGradeBadgeNotifier.notifier).markSeen();
+                    context.go('${RouteNames.studentDashboard}/grades');
+                  },
                 ),
                 _NavItem(
                   icon: Icons.quiz_outlined,
                   label: 'Tests',
-                  showBadge: showTestsBadge,
+                  showBadge: hasTestBadge,
                   onTap: () {
                     ref.read(studentTestBadgeNotifier.notifier).markSeen();
-                    ref.read(studentGradeBadgeNotifier.notifier).markSeen();
                     context.go('${RouteNames.studentDashboard}/tests');
                   },
                 ),

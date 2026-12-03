@@ -14,6 +14,7 @@ import '../../../core/utils/leave_guard.dart' as leave_guard;
 import '../../../core/utils/responsive.dart';
 import '../providers/student_provider.dart';
 import '../../../core/utils/api_error.dart';
+import '../../../core/utils/marks.dart';
 
 /// True when the server ended this attempt because the student left the test
 /// (closed the app, went back, opened it again) rather than because time ran
@@ -663,7 +664,7 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
                       _TypeChip(qType: qType),
                       const Spacer(),
                       Text(
-                        '${q['marks']} mark${q['marks'] == 1 ? '' : 's'}',
+                        '${fmtMarks(q['marks'] as num? ?? 1)} mark${q['marks'] == 1 ? '' : 's'}',
                         style:       TextStyle(
                             fontSize: 12,
                             color: AppColors.accentText,
@@ -1203,7 +1204,7 @@ class TestResultDialog extends StatelessWidget {
                       color: color),
                 ),
                 Text(
-                  '${score.toStringAsFixed(1)} / ${total.toStringAsFixed(0)}',
+                  '${fmtMarks(score)} / ${fmtMarks(total)}',
                   style: TextStyle(fontSize: 12, color: color),
                 ),
               ],

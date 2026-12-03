@@ -15,6 +15,7 @@ import '../widgets/parent_scaffold.dart';
 import '../widgets/parent_error_widget.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/security/screen_security.dart';
+import '../../../core/utils/marks.dart';
 
 class ParentGradeScreen extends StatelessWidget {
   const ParentGradeScreen({super.key});
@@ -571,7 +572,7 @@ class _ProgressChart extends StatelessWidget {
                         children: [
                           TextSpan(
                             text:
-                                '${g.marksObtained.toStringAsFixed(0)}/${g.maxMarks.toStringAsFixed(0)} marks\n${DateFormat('d MMM').format(g.createdAt)}',
+                                '${fmtMarks(g.marksObtained)}/${fmtMarks(g.maxMarks)} marks\n${DateFormat('d MMM').format(g.createdAt)}',
                             style: const TextStyle(
                                 color: AppColors.textSecondary,
                                 fontSize: 10,
@@ -799,7 +800,7 @@ class _RecentList extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        '${g.marksObtained.toStringAsFixed(0)}/${g.maxMarks.toStringAsFixed(0)}',
+                        '${fmtMarks(g.marksObtained)}/${fmtMarks(g.maxMarks)}',
                         style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: R.fs(context, 13, min: 11, max: 15)),
@@ -980,7 +981,7 @@ class _GradeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '${grade.marksObtained}/${grade.maxMarks}',
+                    '${fmtMarks(grade.marksObtained)}/${fmtMarks(grade.maxMarks)}',
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: R.fs(context, 15, min: 13, max: 17)),

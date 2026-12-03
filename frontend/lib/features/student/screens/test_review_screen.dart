@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/error_view.dart';
 import '../providers/student_provider.dart';
+import '../../../core/utils/marks.dart';
 
 class TestReviewScreen extends ConsumerWidget {
   final int testId;
@@ -23,7 +24,7 @@ class TestReviewScreen extends ConsumerWidget {
             children: [
               Text(d['title'] as String, style: const TextStyle(fontSize: 15)),
               Text(
-                '${d['subject']}  ·  Score: ${(d['score'] as num).toStringAsFixed(1)} / ${(d['total_marks'] as num).toStringAsFixed(0)}',
+                '${d['subject']}  ·  Score: ${fmtMarks(d['score'] as num)} / ${fmtMarks(d['total_marks'] as num)}',
                 // On the app bar's dark ground.
                 style: TextStyle(
                     fontSize: 11, color: Colors.white.withValues(alpha: 0.85)),
@@ -95,7 +96,7 @@ class TestReviewScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${score.toStringAsFixed(1)} / ${total.toStringAsFixed(0)} marks',
+                            '${fmtMarks(score)} / ${fmtMarks(total)} marks',
                             style: const TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 16),
                           ),
@@ -274,7 +275,7 @@ class _QuestionReviewCard extends StatelessWidget {
                         fontSize: 12)),
                 const SizedBox(width: 8),
                 Text(
-                  '${question['marks']} mark${question['marks'] == 1 ? '' : 's'}',
+                  '${fmtMarks(question['marks'] as num? ?? 1)} mark${question['marks'] == 1 ? '' : 's'}',
                   style: const TextStyle(
                       fontSize: 11, color: AppColors.textMuted),
                 ),

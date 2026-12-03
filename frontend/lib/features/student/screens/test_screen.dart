@@ -12,6 +12,7 @@ import '../../../core/utils/responsive.dart';
 import '../providers/student_provider.dart';
 import '../widgets/student_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
+import '../../../core/utils/marks.dart';
 
 class StudentTestScreen extends ConsumerWidget {
   const StudentTestScreen({super.key});
@@ -216,7 +217,7 @@ class _OnlineTestCard extends StatelessWidget {
                     _Chip(label: test.subject, color: AppColors.secondary),
                     _Chip(label: 'Grade ${test.grade}', color: AppColors.primary),
                     _Chip(label: '${test.questionCount} Qs', color: AppColors.textSecondary),
-                    _Chip(label: '${test.totalMarks.toInt()} marks', color: AppColors.accent),
+                    _Chip(label: '${fmtMarks(test.totalMarks)} marks', color: AppColors.accent),
                     if (test.timeLimitMinutes != null)
                       _Chip(label: '${test.timeLimitMinutes} min', color: AppColors.info),
                   ],
@@ -343,7 +344,7 @@ class _OfflineTestCard extends StatelessWidget {
                     _Chip(label: test.subject, color: AppColors.secondary),
                     _Chip(label: 'Grade ${test.grade}', color: AppColors.primary),
                     _Chip(label: '${test.questionCount} Qs', color: AppColors.textSecondary),
-                    _Chip(label: '${test.totalMarks.toInt()} marks', color: AppColors.accent),
+                    _Chip(label: '${fmtMarks(test.totalMarks)} marks', color: AppColors.accent),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -449,7 +450,7 @@ class _CompletedTestCard extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text('${test.subject} · ${test.totalMarks.toInt()} marks',
+                  Text('${test.subject} · ${fmtMarks(test.totalMarks)} marks',
                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                         Text('Tap to review answers',
                       style: TextStyle(fontSize: 11, color: AppColors.primary)),
