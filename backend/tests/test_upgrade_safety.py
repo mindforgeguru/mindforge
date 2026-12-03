@@ -1,4 +1,5 @@
 """Upgrading production (revision 029) must work or stop, never half-start."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,8 +13,9 @@ def _upgrade(name):
 
 def test_no_migration_requires_unique_phones():
     for f in ("033_*.py", "038_*.py", "043_*.py"):
-        body = "\n".join(l for l in _upgrade(f).splitlines() if not l.strip().startswith("#"))
-        assert not ("UNIQUE" in body and "phone" in body), f
+        # 038 also makes usernames unique, so look at each index's own columns.
+        indexes = re.findall(r"UNIQUE INDEX.*?\(([^)]*)\)", _upgrade(f), re.S)
+        assert not any("phone" in cols for cols in indexes), f
 
 
 def test_payment_info_slot_is_per_school_whatever_the_rule_was_called():
