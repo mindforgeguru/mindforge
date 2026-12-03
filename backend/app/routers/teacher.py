@@ -27,6 +27,7 @@ from app.core.redis_client import redis_manager
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.subjects import normalize_subject
+from app.core.attendance_window import is_declared_holiday
 from app.core.homework_review import locked_absent
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
@@ -338,6 +339,23 @@ async def mark_attendance(
     per_day = config.periods_per_day if config else 8
     if payload.period > per_day:
         raise HTTPException(status_code=422, detail=f"The school day has {per_day} periods.")
+
+    # A declared holiday has no classes; marks on it counted toward every
+    # student's percentage and XP. A day with no timetable at all is not a
+    # holiday, and neither is one where any period is taught.
+    days = (await db.execute(
+        select(TimetableSlot.is_holiday).where(
+            TimetableSlot.school_id == current_teacher.school_id,
+            TimetableSlot.grade == payload.grade,
+            TimetableSlot.slot_date == payload.date,
+        )
+    )).scalars().all()
+    if is_declared_holiday(days):
+        raise HTTPException(
+            status_code=409,
+            detail=(f"{payload.date} is marked as a holiday for Grade {payload.grade}. "
+                    f"To hold classes that day, add its periods in the timetable first."),
+        )
 
     student_ids = [item.student_id for item in payload.records]
 

@@ -35,3 +35,10 @@ def attendance_date_reason(d: date, today: date) -> Optional[str]:
             f"{ATTENDANCE_BACKDATE_LIMIT_DAYS} days."
         )
     return None
+
+
+def is_declared_holiday(slot_holidays) -> bool:
+    """Whether a day's timetable slots (their `is_holiday` flags) make it a
+    holiday: it has some, and every one is."""
+    flags = list(slot_holidays)
+    return bool(flags) and all(flags)

@@ -1789,3 +1789,8 @@ API probes on #975; pushes captured in-process with temporary fake tokens (old v
 - Two fees for one grade and year stop the upgrade with a message naming them (a money decision).
 - An empty database starts cleanly under uvicorn. **Noted:** `start.sh` on an empty database still fails, and XP levels are not seeded there.
 - **Not known:** production's real schema. A schema-only dump (no personal data) would settle which case applies.
+
+### 2026-12-03 — attendance on declared holidays blocked (user's decision)
+- `POST /teacher/attendance` → 409 "2026-12-03 is marked as a holiday for Grade 8. To hold classes that day, add its periods in the timetable first." Only when the grade has a timetable that day and every slot is a holiday. Live: no timetable → 201, holiday → 409, another grade the same day → 201.
+- Marks taken before a day is declared a holiday stay and still count; they can't be corrected until the holiday is lifted.
+- `tests/test_attendance_holiday.py` (6 tests); 873 backend pass. Not driven in the app (it shows the server's message like any other error).
