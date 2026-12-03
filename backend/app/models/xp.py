@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import (
-    DateTime, Enum, ForeignKey, Integer, JSON, String, UniqueConstraint, func
+    DateTime, Enum, ForeignKey, Index, Integer, JSON, String, UniqueConstraint, func, text
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -70,6 +70,11 @@ class StudentXP(TenantMixin, Base):
 class XPTransaction(TenantMixin, Base):
     """Append-only audit log of every XP award."""
     __tablename__ = "xp_transactions"
+    __table_args__ = (
+        # One award per event (migrations 021, 044).
+        Index("uq_xp_txn_student_reason_ref", "student_id", "reason", "reference_id",
+              unique=True, postgresql_where=text("reference_id IS NOT NULL")),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     student_id: Mapped[int] = mapped_column(

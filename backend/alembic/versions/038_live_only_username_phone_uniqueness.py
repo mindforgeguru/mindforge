@@ -42,13 +42,7 @@ def upgrade() -> None:
         "ALTER TABLE users DROP CONSTRAINT IF EXISTS uq_users_school_username"
     )
 
-    op.execute(
-        """
-        CREATE UNIQUE INDEX IF NOT EXISTS ix_users_school_phone_live
-        ON users (school_id, phone)
-        WHERE phone IS NOT NULL AND deleted_at IS NULL
-        """
-    )
+    # Not recreated for live accounts only: see 033 and 043.
     op.execute("DROP INDEX IF EXISTS ix_users_school_phone_unique")
 
 

@@ -6,7 +6,7 @@ import enum
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, JSON, String, func
+from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Index, Integer, JSON, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -94,6 +94,10 @@ class TestSubmission(TenantMixin, Base):
       with the actual finalization time.
     """
     __tablename__ = "test_submissions"
+    __table_args__ = (
+        # One attempt per student and test (migration 044).
+        Index("uidx_submission_test_student", "test_id", "student_id", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     test_id: Mapped[int] = mapped_column(

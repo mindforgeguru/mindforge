@@ -46,7 +46,16 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+# Any constant: "migrations are running on this database".
+MIGRATION_LOCK = 748200301
+
+
 def do_run_migrations(connection: Connection) -> None:
+    # Every worker runs the upgrade at startup. One at a time: together they
+    # collided creating the same tables. Held until the connection closes; the
+    # commit ends the transaction this opened, so Alembic manages its own.
+    connection.exec_driver_sql(f"SELECT pg_advisory_lock({MIGRATION_LOCK})")
+    connection.commit()
     context.configure(
         connection=connection,
         target_metadata=target_metadata,

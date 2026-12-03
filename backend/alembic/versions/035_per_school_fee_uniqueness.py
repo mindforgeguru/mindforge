@@ -27,6 +27,7 @@ Revises: 034
 """
 
 from alembic import op
+from sqlalchemy import text
 
 revision = '035'
 down_revision = '034'
@@ -38,6 +39,18 @@ def upgrade() -> None:
     # fee_structures
     op.execute("ALTER TABLE fee_structures DROP CONSTRAINT IF EXISTS uq_fee_structure")
     op.execute("DROP INDEX IF EXISTS uq_fee_structure")
+    # Two fees for one grade and year: which is right is a money question, so
+    # stop with a readable message rather than pick one.
+    doubled = op.get_bind().execute(text(
+        "SELECT academic_year, grade FROM fee_structures "
+        "GROUP BY school_id, academic_year, grade HAVING count(*) > 1"
+    )).all()
+    if doubled:
+        raise RuntimeError(
+            "fee_structures has more than one row for: "
+            + ", ".join(f"{y} grade {g}" for y, g in doubled)
+            + ". Delete the wrong ones, then run the upgrade again."
+        )
     op.execute(
         """
         ALTER TABLE fee_structures
@@ -51,6 +64,11 @@ def upgrade() -> None:
         "ALTER TABLE payment_info DROP CONSTRAINT IF EXISTS uq_payment_info_slot"
     )
     op.execute("DROP INDEX IF EXISTS uq_payment_info_slot")
+    # Its name on a database whose tables the app created. Left in place, only
+    # one school on the platform could have payment details.
+    op.execute(
+        "ALTER TABLE payment_info DROP CONSTRAINT IF EXISTS payment_info_slot_key"
+    )
     op.execute(
         """
         ALTER TABLE payment_info

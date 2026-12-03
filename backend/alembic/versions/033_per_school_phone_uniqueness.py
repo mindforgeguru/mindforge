@@ -33,15 +33,9 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("DROP INDEX IF EXISTS ix_users_phone_unique")
-    # Partial, so the many users without a phone are not forced to collide on
-    # NULL. Mirrors uq_users_school_username: the owner has school_id NULL and
-    # Postgres treats NULLs as distinct, so the owner is never boxed in.
-    op.execute(
-        """
-        CREATE UNIQUE INDEX IF NOT EXISTS ix_users_school_phone_unique
-        ON users (school_id, phone) WHERE phone IS NOT NULL
-        """
-    )
+    # No per-school rule replaces it. Families share a number, so migration 043
+    # allows that, and creating the index here first would make the whole
+    # upgrade fail on any database where two accounts already share one.
 
 
 def downgrade() -> None:

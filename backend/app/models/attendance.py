@@ -5,7 +5,7 @@ Attendance SQLAlchemy model.
 import enum
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Enum, ForeignKey, Integer, func
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, Index, Integer, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -19,6 +19,11 @@ class AttendanceStatus(str, enum.Enum):
 
 class Attendance(TenantMixin, Base):
     __tablename__ = "attendance"
+    __table_args__ = (
+        # One mark per student and period (migration 044).
+        Index("uidx_attendance_student_date_period", "student_id", "date", "period",
+              unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     student_id: Mapped[int] = mapped_column(

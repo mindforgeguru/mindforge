@@ -94,6 +94,15 @@ async def lifespan(app: FastAPI):
         except Exception:
             users_exist = False
 
+        if not users_exist:
+            # An empty database: the first migrations alter tables they never
+            # create, so make the current tables, then mark it up to date.
+            # One worker at a time (alembic/env.py holds the same lock).
+            async with engine.begin() as _conn:
+                await _conn.execute(text("SELECT pg_advisory_xact_lock(748200301)"))
+                await _conn.run_sync(Base.metadata.create_all)
+            users_exist = True
+
         if users_exist:
             logger.info("DB has tables but no Alembic history — stamping to head.")
             stamp = subprocess.run(
@@ -116,7 +125,10 @@ async def lifespan(app: FastAPI):
         if "Online migration expected to match one row" in stderr:
             logger.info("Alembic: migration already applied by another worker, continuing.")
         else:
+            # Starting anyway served a "healthy" app on an old schema, where
+            # nobody could sign in. Stop, so the previous version stays up.
             logger.error(f"Alembic migration failed: {stderr}")
+            raise RuntimeError("Database migration failed; not starting.")
     else:
         logger.info("Alembic migrations applied.")
     # Create any tables not covered by migrations (idempotent)

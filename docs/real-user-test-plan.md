@@ -1772,3 +1772,20 @@ API probes on #975; pushes captured in-process with temporary fake tokens (old v
 - **Not covered in the app:** typing hidden characters or Hindi (the simulator takes only ASCII), look-alike usernames on Request Access, real push delivery, the 15-minute cleanup.
 - **Noted:** on a scrolled teacher dashboard the white status-bar text is unreadable on the pale background.
 - Tests: 857 backend, 321 Flutter pass. Test data removed, #975 suspended.
+
+### 2026-12-03 — session 2: live updates (K-34, L-06) and an upgrade rehearsal
+- **K-34 PASS.** 49 sockets (7 schools + owner), about 20 actions in #975 covering 14 event types: nothing reached another school. Subscribe and broadcast messages sent by clients are ignored. Re-run after the fixes below.
+- **Bug fixed (L-06): one client that stops reading froze live updates for everyone on that process** (8.0 s late; repeatable). Each socket now has its own bounded outbox (`websockets/manager.py`); after: 0.2 s.
+- **Limit (user's decision): 20 connections per user per process,** oldest closed (1013). 100 opened → the newest 20 stay and work.
+- 1,000 sockets from one user before the limit: about 150 MB, one event to all in 0.2 s; cut without closing → cleaned up within 5 s; no object or task leak over repeated rounds.
+- L-06 idle run: 65 minutes, in progress (result below).
+
+**Upgrade rehearsal, main (029) → this branch.** Earlier notes said deploying runs 042 and 043. **It runs 030–044**, because production is on main. A scratch database was made with main's code, filled with messy data, upgraded, and the branch's app run on it.
+- **PASS:** a normal database upgrades; all four roles sign in with old usernames (one with a space); 364 GETs, no 5xx; writes work.
+- **Bug fixed: two accounts sharing a phone made the upgrade fail** (033, 038) when the old unique rule was absent. Those rules are no longer created.
+- **Bug fixed: after a failed upgrade the app started anyway,** healthy but with nobody able to sign in. It now refuses to start. (`start.sh` already stops, so production would have kept the old version.)
+- **Bug fixed: several workers upgraded at once and collided** (3 of 4 logged failures). One at a time now, by a database lock.
+- **Bug fixed: on a database whose tables the app created,** the one-per-slot payment rule stayed platform-wide (035), and attendance, test attempts and XP had no duplicate protection. Migration **044** adds it; finished attempts are never deleted.
+- Two fees for one grade and year stop the upgrade with a message naming them (a money decision).
+- An empty database starts cleanly under uvicorn. **Noted:** `start.sh` on an empty database still fails, and XP levels are not seeded there.
+- **Not known:** production's real schema. A schema-only dump (no personal data) would settle which case applies.
