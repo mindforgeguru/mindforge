@@ -1814,3 +1814,8 @@ API probes on #975; pushes captured in-process with temporary fake tokens (old v
 - **Bug fixed: new offline marks put the red dot on Tests,** which doesn't list marks, and opening Grades didn't clear it. It is on Grades now and clears there.
 - **Noted:** the API's "manual" marks (no test) appear in neither of the student's tabs; the app has no screen that makes them. The Tests dot goes by when a test was created, so one published later than the student's last visit shows no dot.
 - 322 Flutter tests pass. Test data removed.
+
+### 2026-12-03 — L-06 idle run: PASS
+- Three sockets (two silent, one pinging every 30 s like the app) stayed open 65 minutes, past the 60-minute access token, on one process. Events at 5, 15, 30, 50, 62 and 65 minutes reached all three at once; nothing closed until the script ended.
+- A first run is discarded: its sockets closed after 12 minutes. Its script didn't read between checkpoints, and the client library stops reading (so stops answering keepalives) once 16 messages wait; a burst of test events at about that time fits, but wasn't proved. The server drops a client that stops answering, as intended.
+- Hours-long idling beyond 65 minutes was not measured.
