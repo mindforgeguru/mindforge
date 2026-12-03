@@ -830,14 +830,19 @@ def _strip_answer_key(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def _tests_without_answers(tests: List[Test]) -> List[TestResponse]:
-    """Serialise tests for a student-facing list with the answer key removed.
-    The attempt screen pulls questions from /start, so list views never need
-    the answers — and shouldn't leak them before the student has attempted."""
+    """Serialise tests for a student- or parent-facing list.
+
+    Lists show only how many questions there are; the attempt screen pulls them
+    from /start. They used to carry every question (without answers), so a
+    student could read the whole paper before starting the timer, and the
+    storage paths of the question paper and its answer key."""
     out: List[TestResponse] = []
     for t in tests:
         resp = TestResponse.model_validate(t)
         if resp.questions:
-            resp.questions = _strip_answer_key(resp.questions)
+            resp.questions = [{"id": q.get("id")} for q in resp.questions]
+        resp.source_file_url = None
+        resp.answer_key_url = None
         out.append(resp)
     return out
 
