@@ -45,9 +45,9 @@ def _params():
 def keys(monkeypatch):
     """All three keys configured; a test unsets the ones it wants missing."""
     def set_keys(anthropic="k", gemini="k", groq="k"):
-        monkeypatch.setattr(ai_service.settings, "ANTHROPIC_API_KEY", anthropic)
-        monkeypatch.setattr(ai_service.settings, "GEMINI_API_KEY", gemini)
-        monkeypatch.setattr(ai_service.settings, "GROQ_API_KEY", groq)
+        monkeypatch.setattr(ai_service.settings, "ANTHROPIC_API_KEY", anthropic, raising=False)
+        monkeypatch.setattr(ai_service.settings, "GEMINI_API_KEY", gemini, raising=False)
+        monkeypatch.setattr(ai_service.settings, "GROQ_API_KEY", groq, raising=False)
     set_keys()
     return set_keys
 
@@ -303,7 +303,7 @@ def deck_providers(monkeypatch):
 
     monkeypatch.setattr(presentation_service.ai_service, "claude_generate", claude)
     monkeypatch.setattr(presentation_service, "_gemini_call", gemini)
-    monkeypatch.setattr(presentation_service.settings, "ANTHROPIC_API_KEY", "k")
+    monkeypatch.setattr(presentation_service.settings, "ANTHROPIC_API_KEY", "k", raising=False)
     return rec
 
 
@@ -322,7 +322,7 @@ class TestPresentationGenerateText:
         assert deck_providers.calls == ["claude", "gemini"]
 
     def test_missing_key_goes_straight_to_gemini(self, deck_providers, monkeypatch):
-        monkeypatch.setattr(presentation_service.settings, "ANTHROPIC_API_KEY", "")
+        monkeypatch.setattr(presentation_service.settings, "ANTHROPIC_API_KEY", "", raising=False)
         assert _deck_text() == "gemini text"
         assert deck_providers.calls == ["gemini"]
 
