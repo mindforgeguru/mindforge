@@ -54,6 +54,7 @@ from app.core.cache import (
     get_current_academic_year_cached,
 )
 from app.core.academic_year import since, year_started_at
+from app.core.holiday_attendance import not_on_holiday
 from app.core.school_time import parse_iso_date, school_today
 from app.core.slot_teacher import slot_teacher_join
 from app.core.mpin_guard import mpin_matches
@@ -125,7 +126,10 @@ async def get_my_attendance(
     for the same slot. The latest row (highest id) wins so charts
     don't double-count a single class as both present and absent.
     """
-    query = select(Attendance).where(Attendance.student_id == current_student.id)
+    query = select(Attendance).where(
+        Attendance.student_id == current_student.id,
+        not_on_holiday(current_student.school_id),
+    )
     if period:
         query = query.where(Attendance.period == period)
     result = await db.execute(query.order_by(Attendance.date.desc(), Attendance.period, Attendance.id))
@@ -156,6 +160,7 @@ async def get_my_attendance_summary(
             # Last year's attendance must not set this year's percentage — the
             # same year cut-off tests, homework and broadcasts use.
             since(Attendance.created_at, await year_started_at(db, current_student.school_id)),
+            not_on_holiday(current_student.school_id),
         )
     )
     row = result.one()
@@ -218,6 +223,7 @@ async def get_class_attendance_leaderboard(
             # Scoped to the current year, like the student's own summary: after
             # a close, last year's class must not carry its percentage over.
             since(Attendance.created_at, await year_started_at(db, current_student.school_id)),
+            not_on_holiday(current_student.school_id),
         )
         .group_by(Attendance.student_id)
     )
@@ -1780,7 +1786,12 @@ async def get_student_dashboard_summary(
                 func.cast(Attendance.status == AttendanceStatus.present,
                           type_=func.count(Attendance.id).type)
             ).label("present"),
-        ).where(Attendance.student_id == current_student.id)
+        ).where(
+            Attendance.student_id == current_student.id,
+            # The same cut-offs as /attendance/summary.
+            since(Attendance.created_at, await year_started_at(db, current_student.school_id)),
+            not_on_holiday(current_student.school_id),
+        )
     )).one()
     att_total = att_row.total or 0
     att_present = att_row.present or 0

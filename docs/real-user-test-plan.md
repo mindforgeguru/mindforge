@@ -1794,3 +1794,9 @@ API probes on #975; pushes captured in-process with temporary fake tokens (old v
 - `POST /teacher/attendance` → 409 "2026-12-03 is marked as a holiday for Grade 8. To hold classes that day, add its periods in the timetable first." Only when the grade has a timetable that day and every slot is a holiday. Live: no timetable → 201, holiday → 409, another grade the same day → 201.
 - Marks taken before a day is declared a holiday stay and still count; they can't be corrected until the holiday is lifted.
 - `tests/test_attendance_holiday.py` (6 tests); 873 backend pass. Not driven in the app (it shows the server's message like any other error).
+
+### 2026-12-03 — attendance on a day that becomes a holiday isn't counted (user's decision)
+- The marks stay stored. While every slot of the day is a holiday they are left out of: the student's and parent's lists and percentages, the student dashboard, the class leaderboard, the admin attendance report, and the homework absence lock. Attendance XP is taken back when the holiday is declared and returned when it is lifted (`core/holiday_attendance.py`).
+- Live, 1 absent day and 1 present day: 50% and 5 XP → holiday: 0 of 1, 0 XP → lifted by adding a period, by deleting the day, or by the admin clearing the timetable: 50% and 5 XP. Student, parent, dashboard and leaderboard agreed at every step; both rows stayed. The report returned 200 (its figures weren't read).
+- **Bug fixed along the way:** the parent's percentage and the student dashboard's ignored the academic-year cut-off the student's own page uses, so they would differ after a year change. Covered by a source test; not run across a year change.
+- 3 tests added; 876 backend pass. Not driven in the app.

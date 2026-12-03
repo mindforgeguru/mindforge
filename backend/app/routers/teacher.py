@@ -27,7 +27,7 @@ from app.core.redis_client import redis_manager
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.subjects import normalize_subject
-from app.core.attendance_window import is_declared_holiday
+from app.core.holiday_attendance import is_holiday, not_on_holiday, sync_attendance_xp
 from app.core.homework_review import locked_absent
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
@@ -343,14 +343,7 @@ async def mark_attendance(
     # A declared holiday has no classes; marks on it counted toward every
     # student's percentage and XP. A day with no timetable at all is not a
     # holiday, and neither is one where any period is taught.
-    days = (await db.execute(
-        select(TimetableSlot.is_holiday).where(
-            TimetableSlot.school_id == current_teacher.school_id,
-            TimetableSlot.grade == payload.grade,
-            TimetableSlot.slot_date == payload.date,
-        )
-    )).scalars().all()
-    if is_declared_holiday(days):
+    if await is_holiday(db, current_teacher.school_id, payload.grade, payload.date):
         raise HTTPException(
             status_code=409,
             detail=(f"{payload.date} is marked as a holiday for Grade {payload.grade}. "
@@ -621,6 +614,7 @@ async def delete_timetable_for_grade_date(
     """Delete all timetable slots for a given grade and date."""
     from sqlalchemy import delete as sql_delete
     slot_date = parse_iso_date(date)
+    was_holiday = await is_holiday(db, current_teacher.school_id, grade, slot_date)
     result = await db.execute(
         sql_delete(TimetableSlot).where(
             TimetableSlot.grade == grade,
@@ -630,6 +624,7 @@ async def delete_timetable_for_grade_date(
     )
     await db.commit()
     deleted = result.rowcount
+    await sync_attendance_xp(db, current_teacher.school_id, grade, slot_date, was=was_holiday)
     if deleted:
         # Saving a slot is announced; so is taking the day away.
         await publish_to_grade(
@@ -713,6 +708,8 @@ async def create_timetable_slot(
     # the editor loaded it — checked inside the same statement, so two teachers
     # saving the same period at once can't both pass. The loser gets 409 and
     # the current slot instead of being silently overwritten (J-21 / #39).
+    was_holiday = await is_holiday(
+        db, current_teacher.school_id, payload.grade, payload.slot_date)
     fields = payload.model_dump(exclude={"expected"})
     expected = payload.expected
     stmt = pg_insert(TimetableSlot).values(**fields, school_id=current_teacher.school_id)
@@ -771,6 +768,8 @@ async def create_timetable_slot(
             TimetableSlot.is_holiday == True,  # noqa: E712
         ))
     await db.commit()
+    await sync_attendance_xp(
+        db, current_teacher.school_id, payload.grade, payload.slot_date, was=was_holiday)
     slot = await db.get(TimetableSlot, row.id, populate_existing=True)
 
     await publish_to_grade(
@@ -2315,6 +2314,7 @@ async def _build_completions_response(
             Attendance.grade == hw.grade,
             Attendance.school_id == teacher.school_id,
             Attendance.date == attendance_date,
+            not_on_holiday(teacher.school_id),
         )
     )).scalars().all()
 
@@ -2433,6 +2433,7 @@ async def upsert_homework_completions(
             Attendance.grade == hw.grade,
             Attendance.school_id == current_teacher.school_id,
             Attendance.date == attendance_date,
+            not_on_holiday(current_teacher.school_id),
         )
     )).scalars().all()
     if not att_rows and await _attendance_required(

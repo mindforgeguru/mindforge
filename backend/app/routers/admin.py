@@ -21,6 +21,7 @@ from app.core.year_label import make_year_label, next_year_label
 from app.core.grades_offered import GradesOfferedError, checked_grades_offered
 from app.core.username_guard import approved_lookalike, username_taken
 from app.core.username_identity import clean_username
+from app.core.holiday_attendance import holidays_among, not_on_holiday, sync_lifted
 from app.core.grade_guard import require_grade_offered
 from app.core.report_math import LOW_ATTENDANCE_PERCENT, attendance_rows, marks_rows
 from app.core.database import get_db
@@ -1643,6 +1644,8 @@ async def clear_all_timetable_slots(
 ):
     """Delete all timetable slots (or only for a specific grade if provided)."""
     from sqlalchemy import delete as sql_delete
+    on_grade = () if grade is None else (TimetableSlot.grade == grade,)
+    were = await holidays_among(db, current_admin.school_id, *on_grade)
     base = sql_delete(TimetableSlot).where(
         TimetableSlot.school_id == current_admin.school_id
     )
@@ -1653,6 +1656,7 @@ async def clear_all_timetable_slots(
     await _audit(db, current_admin.id, "clear_timetable_slots", "timetable", grade,
                  {"grade": grade, "slots": cleared.rowcount})
     await db.commit()
+    await sync_lifted(db, current_admin.school_id, were)
     if cleared.rowcount:
         # Like a teacher deleting a day: open screens must drop the periods.
         payload = {"event": "timetable_updated", "grade": grade, "deleted": True}
@@ -2242,7 +2246,8 @@ async def download_attendance_report(
         select(Attendance.student_id, Attendance.status)
         .where(Attendance.school_id == current_admin.school_id,
                Attendance.grade == grade,
-               Attendance.date >= start, Attendance.date <= end)
+               Attendance.date >= start, Attendance.date <= end,
+               not_on_holiday(current_admin.school_id))
     )).all()
     rows = attendance_rows(students, [(sid, st.value if hasattr(st, "value") else st)
                                       for sid, st in marks])

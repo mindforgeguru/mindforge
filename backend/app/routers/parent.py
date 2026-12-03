@@ -13,6 +13,7 @@ from app.core.optional_subjects import hide_untaken
 from app.core.database import get_db
 from app.core.security import get_current_parent
 from app.core.academic_year import since, year_started_at
+from app.core.holiday_attendance import not_on_holiday
 from app.core.school_time import parse_iso_date, school_today
 from app.core.slot_teacher import slot_teacher_join
 from app.core.mpin_guard import mpin_matches
@@ -140,7 +141,10 @@ async def get_child_attendance(
 ):
     """Get child's attendance records."""
     profile = await _get_child_profile(current_parent, db, child_id)
-    query = select(Attendance).where(Attendance.student_id == profile.user_id)
+    query = select(Attendance).where(
+        Attendance.student_id == profile.user_id,
+        not_on_holiday(profile.school_id),
+    )
     if period:
         query = query.where(Attendance.period == period)
     result = await db.execute(query.order_by(Attendance.date.desc()).offset(skip).limit(limit))
@@ -155,13 +159,18 @@ async def get_child_attendance_summary(
 ):
     """Get aggregated attendance stats for the child."""
     profile = await _get_child_profile(current_parent, db, child_id)
-    result = await db.execute(
-        select(func.count(Attendance.id)).where(Attendance.student_id == profile.user_id)
+    # The student's own cut-offs: this year only, and no holidays. Without the
+    # year, parent and child saw different percentages after a year change.
+    counted = (
+        Attendance.student_id == profile.user_id,
+        since(Attendance.created_at, await year_started_at(db, profile.school_id)),
+        not_on_holiday(profile.school_id),
     )
+    result = await db.execute(select(func.count(Attendance.id)).where(*counted))
     total = result.scalar() or 0
     present_result = await db.execute(
         select(func.count(Attendance.id)).where(
-            Attendance.student_id == profile.user_id,
+            *counted,
             Attendance.status == AttendanceStatus.present,
         )
     )
