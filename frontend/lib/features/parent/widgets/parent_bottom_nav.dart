@@ -22,7 +22,7 @@ class ParentBottomNav extends ConsumerWidget {
       data: (list) {
         if (list.isEmpty) return false;
         final latest = list
-            .map((t) => t.createdAt)
+            .map((t) => t.newSince)
             .reduce((a, b) => a.isAfter(b) ? a : b);
         return _isNew(lastSeenTest, latest);
       },

@@ -154,6 +154,15 @@ async def publish_to_school(
     await publish_to_users(user_ids, payload)
 
 
+def _time_left(test) -> str:
+    """The window as the push states it; it said "48 hours" for every test."""
+    from datetime import datetime, timezone
+    if test.expires_at is None:
+        return "until your teacher closes it"
+    hours = max(1, round((test.expires_at - datetime.now(timezone.utc)).total_seconds() / 3600))
+    return f"{hours // 24} days" if hours % 24 == 0 and hours >= 48 else f"{hours} hours"
+
+
 async def announce_test_to_students(db: AsyncSession, test) -> None:
     """Tell a grade (and its parents) that a test is now open to them.
 
@@ -215,7 +224,7 @@ async def announce_test_to_students(db: AsyncSession, test) -> None:
             tokens=student_tokens,
             title="New Quiz Available",
             body=(f"A new quiz '{test.title}' is ready — Grade {test.grade} "
-                  f"{test.subject}. You have 48 hours to take it."),
+                  f"{test.subject}. You have {_time_left(test)} to take it."),
             data={"route": "/student/tests"},
         ))
     if parent_tokens:

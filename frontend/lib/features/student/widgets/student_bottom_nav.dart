@@ -109,7 +109,7 @@ class StudentBottomNav extends ConsumerWidget {
       if (list == null || list.isEmpty) continue;
       try {
         final latest = list
-            .map((e) => (e as dynamic).createdAt as DateTime)
+            .map((e) => (e as dynamic).newSince as DateTime)
             .reduce((a, b) => a.isAfter(b) ? a : b);
         if (_isNew(lastSeen, latest)) return true;
       } catch (_) {}

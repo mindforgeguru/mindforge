@@ -21,6 +21,8 @@ class TestModel {
   final String? generationError;
   final DateTime createdAt;
   final DateTime? expiresAt;
+  /// First published; null for a draft, or from a server before migration 045.
+  final DateTime? publishedAt;
   /// Whether this teacher may edit, delete or publish the test — their own,
   /// or a colleague's whose creator has left. Sent by the school-wide tests
   /// listing; other teachers' tests are view-only (#40).
@@ -45,8 +47,13 @@ class TestModel {
     this.generationError,
     required this.createdAt,
     this.expiresAt,
+    this.publishedAt,
     this.canManage = true,
   });
+
+  /// When students could first see it: what the "new" dot goes by. A test
+  /// published days after it was created used to get no dot.
+  DateTime get newSince => publishedAt ?? createdAt;
 
   bool get isExpired =>
       expiresAt != null && expiresAt!.isBefore(DateTime.now());
@@ -81,6 +88,9 @@ class TestModel {
         createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
         expiresAt: json['expires_at'] != null
             ? DateTime.parse(json['expires_at'] as String).toLocal()
+            : null,
+        publishedAt: json['published_at'] != null
+            ? DateTime.parse(json['published_at'] as String).toLocal()
             : null,
         canManage: json['can_manage'] as bool? ?? true,
       );

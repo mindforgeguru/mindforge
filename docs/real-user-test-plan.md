@@ -1862,3 +1862,11 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 - **Fixed: any 7–20 of digits, spaces and "+ - ( )" was a valid phone,** so "-------" or "+++++++" satisfied a student's required phone (the app checks only that it isn't empty), and Devanagari digits were taken as digits. Now 7–15 ASCII digits, separators allowed, "+" only in front (`_check_phone`). Live: "-------" and "९८७६५४३२१०" → 422 "Enter a phone number with 7 to 15 digits."; "+91 98765 43210" → 201; the admin editor refuses "+++++++". All 157 stored numbers already fit, and the editor sends the phone only when it changes, so older accounts still save.
 - Email: unchanged (needs something@something.something).
 - `tests/test_phone_format.py` (16 cases); 896 backend pass. Not seen in the app.
+
+### 2026-12-04 — online test windows start at publish; the "new test" dot
+- **Bug fixed: a teacher's online test got its 3 days from creation,** not publication. Tests are created as unpublished drafts for review, so a draft published 3 days later reached students already closed, and one published after 2 days had a day left. The window now opens at first publish (72 hours; auto-quizzes keep 48), as auto-quizzes already did.
+- **Fixed: the new-quiz push always said "48 hours"**; it now states the test's own window.
+- **Fixed: the Tests dot went by creation date,** so a test published after the student's last visit to Tests showed no dot. Migration **045** adds `tests.published_at`, set on first publish; the student and parent dots use it.
+- **045 backfill:** published tests get published_at = created_at; never-published online drafts with no attempts lose the deadline set at creation. Dry-run on a copy of the local DB: 21 published tests filled, 1 draft deadline cleared, nothing else touched.
+- Live: a draft created 1 Dec and published 4 Dec → 72 hours left, in the student's pending list, and a red dot on the SE (the student had last opened Tests on 3 Dec).
+- Tests: 899 backend (3 added), 325 Flutter (2 added). **Deploying now runs migrations 030–045.**

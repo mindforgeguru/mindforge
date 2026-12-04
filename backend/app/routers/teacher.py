@@ -1250,9 +1250,9 @@ async def generate_test(
     else:
         total_marks = sum(q.get("marks", 1) for q in questions)
 
-    # Set expiry for online tests (3-day window)
-    now = datetime.now(timezone.utc)
-    expires_at = now + timedelta(days=3) if test_type == "online" else None
+    # No deadline yet: the window opens when the teacher publishes (see
+    # core/quiz_window.py), so review time isn't taken from the students.
+    expires_at = None
 
     # For online tests: 30 seconds per question (see core/test_timing.py).
     # For offline: use the slider value the teacher chose.

@@ -37,9 +37,12 @@ from app.core.quiz_window import (
 
 class _Test:
     """Stand-in for the Test row — only the fields this logic touches."""
-    def __init__(self, is_published=False, expires_at=None):
+    def __init__(self, is_published=False, expires_at=None, auto_generated=True,
+                 published_at=None):
         self.is_published = is_published
         self.expires_at = expires_at
+        self.auto_generated = auto_generated
+        self.published_at = published_at
 
 
 class TestWindowStartsAtPublish:
@@ -100,3 +103,29 @@ class TestGenerationDefaults:
         # The teacher notification quotes this number. If one changes without
         # the other, the app tells teachers something untrue.
         assert _AUTO_TEST_WINDOW_HOURS == 48
+
+
+class TestManualTestsToo:
+    """A teacher's own online test opens at publish too (migration 045)."""
+
+    def test_manual_test_gets_three_days_from_publish(self):
+        t = _Test(is_published=True, auto_generated=False)
+        later = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+        _start_window_on_first_publish(t, now=later)
+        assert t.expires_at == later + timedelta(hours=72)
+
+    def test_first_publish_is_recorded_once(self):
+        first = datetime(2026, 12, 4, 9, 0, tzinfo=timezone.utc)
+        t = _Test(is_published=True)
+        _start_window_on_first_publish(t, now=first)
+        t.is_published = False
+        t.is_published = True
+        _start_window_on_first_publish(t, now=first + timedelta(days=1))
+        assert t.published_at == first
+
+
+def test_generation_sets_no_deadline():
+    import inspect
+    from app.routers import teacher
+    src = inspect.getsource(teacher.generate_test)
+    assert "timedelta(days=3)" not in src and "expires_at = None" in src
