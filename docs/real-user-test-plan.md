@@ -1829,3 +1829,4 @@ Release web build with Flutter's accessibility tree switched on, read in the bro
 - **Caught during the fix:** hiding a widget's inner text from the reader also hid its tap action, so with VoiceOver only 2 of 6 PIN digits registered. Every such label now carries its tap. Re-checked: a full sign-in done only through the accessibility buttons, all six digits, Delete, Sign in.
 - **Noted:** the attendance grade dropdown reads "Grade Grade 8"; the road doesn't say which grade a row is for.
 - Not tried with VoiceOver on a device. 323 Flutter tests pass (1 new); iOS simulator build compiles.
+- **Parent screens (2026-12-04), PASS:** 8 screens, nothing unlabeled. The child switcher is announced with its selection ("qay_stu · Grade 8", checked) and switching works through it. Flutter web gives the chips a checkbox role; marking them as one group didn't change that, so the attempt was dropped.
