@@ -1294,13 +1294,17 @@ class _TestTileState extends ConsumerState<_TestTile> {
                 else if (isFailed)
                   const Text('Generation failed',
                       style: TextStyle(fontSize: 11, color: AppColors.error))
-                else if (isOnline && test.expiresAt != null)
+                // Drafts have no deadline until published (migration 045), so
+                // this can't require one.
+                else if (isOnline)
                   Text(
                     (test.isGraded || test.isExpired)
                         ? 'Completed'
-                        : test.isPublished
-                            ? 'Active • expires ${_expiryStr(test.expiresAt!)}'
-                            : 'Draft',
+                        : !test.isPublished
+                            ? 'Draft'
+                            : test.expiresAt != null
+                                ? 'Active • expires ${_expiryStr(test.expiresAt!)}'
+                                : 'Active',
                     style: TextStyle(
                       fontSize: 11,
                       color: (test.isGraded || test.isExpired)
@@ -1433,8 +1437,12 @@ class _TestTileState extends ConsumerState<_TestTile> {
   }
 
   String _expiryStr(DateTime dt) {
+    // Days and hours: a fresh 3-day test read "expires 2d" (whole days only).
     final diff = dt.difference(DateTime.now());
-    if (diff.inDays > 0) return '${diff.inDays}d';
+    if (diff.inDays > 0) {
+      final h = diff.inHours % 24;
+      return h == 0 ? '${diff.inDays}d' : '${diff.inDays}d ${h}h';
+    }
     if (diff.inHours > 0) return '${diff.inHours}h';
     return '${diff.inMinutes}m';
   }
