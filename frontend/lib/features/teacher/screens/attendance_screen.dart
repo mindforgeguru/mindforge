@@ -17,6 +17,7 @@ import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
+import '../../../core/utils/a11y.dart';
 
 // Responsive scale helper — base ref width 390 px
 double _s(BuildContext ctx, double base, {double min = 0, double max = double.infinity}) {
@@ -313,7 +314,7 @@ class _AttendanceCalendarDialogState
         }
 
         cells.add(Expanded(
-          child: GestureDetector(
+          child: Semantics(button: true, selected: isSelected, label: calendarDayLabel(date, today: isToday, selected: isSelected, status: isMarked ? 'attendance taken' : null), excludeSemantics: true, onTap: isFuture ? null : () => setState(() => _selected = date), child: GestureDetector(
             onTap: isFuture ? null : () => setState(() => _selected = date),
             child: Container(
               margin: const EdgeInsets.all(2),
@@ -343,7 +344,7 @@ class _AttendanceCalendarDialogState
                 ),
               ),
             ),
-          ),
+          )),
         ));
       }
       rows.add(Row(children: cells));

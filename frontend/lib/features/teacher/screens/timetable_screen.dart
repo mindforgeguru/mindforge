@@ -17,6 +17,7 @@ import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
+import '../../../core/utils/a11y.dart';
 
 class TeacherTimetableScreen extends ConsumerStatefulWidget {
   const TeacherTimetableScreen({super.key});
@@ -1683,7 +1684,7 @@ class _WeekStrip extends StatelessWidget {
               final isWeekend = date.weekday == DateTime.sunday;
 
               return Expanded(
-                child: GestureDetector(
+                child: Semantics(button: true, selected: isSelected, label: calendarDayLabel(date, today: isToday, selected: isSelected, status: hasTimetable ? 'timetable entered' : null), excludeSemantics: true, onTap: () => onDateSelected(date), child: GestureDetector(
                   onTap: () => onDateSelected(date),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1741,7 +1742,7 @@ class _WeekStrip extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )),
               );
             }).toList(),
           ),

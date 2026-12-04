@@ -15,6 +15,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../providers/student_provider.dart';
 import '../widgets/student_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
+import '../../../core/utils/a11y.dart';
 
 // Responsive scale helper — base ref width 390 px
 double _s(BuildContext ctx, double base,
@@ -1012,6 +1013,7 @@ class _CalendarGrid extends StatelessWidget {
 
         cells.add(Expanded(
           child: _DayCell(
+              month: month,
             dayNum: dayNum,
             status: status,
             isToday: isToday,
@@ -1031,6 +1033,7 @@ class _CalendarGrid extends StatelessWidget {
 // ─── Single day cell ──────────────────────────────────────────────────────────
 
 class _DayCell extends StatelessWidget {
+  final DateTime month;
   final int dayNum;
   final _DayStatus? status;
   final bool isToday;
@@ -1038,6 +1041,7 @@ class _DayCell extends StatelessWidget {
   final bool compact;
 
   const _DayCell({
+    required this.month,
     required this.dayNum,
     required this.status,
     required this.isToday,
@@ -1072,7 +1076,18 @@ class _DayCell extends StatelessWidget {
       }
     }
 
-    return Container(
+    final spoken = calendarDayLabel(
+      DateTime(month.year, month.month, dayNum),
+      today: isToday,
+      status: isFuture || status == null
+          ? null
+          : switch (status!) {
+              _DayStatus.present => 'present',
+              _DayStatus.absent => 'absent',
+              _DayStatus.mixed => 'present for some periods',
+            },
+    );
+    return Semantics(label: spoken, excludeSemantics: true, child: Container(
       margin: EdgeInsets.all(margin),
       height: cellSize,
       decoration: BoxDecoration(
@@ -1102,7 +1117,7 @@ class _DayCell extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

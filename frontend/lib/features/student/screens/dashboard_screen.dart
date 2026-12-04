@@ -545,6 +545,7 @@ class _StudentDashboardScreenState
                     ),
                     child: Text(
                       'See all →',
+                      semanticsLabel: "See all of today's timetable",
                       style: GoogleFonts.poppins(
                         fontSize: _fs(context, 11, min: 9, max: 12),
                         color: AppColors.accentText,
@@ -1144,7 +1145,7 @@ class _DashSectionHeader extends StatelessWidget {
                 minimumSize: const Size(48, 32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: Text('See all →', style: GoogleFonts.poppins(
+              child: Text('See all →', semanticsLabel: 'See all $title', style: GoogleFonts.poppins(
                 fontSize: (sw * 0.028).clamp(10.0, 12.0),
                 color: AppColors.accentText,
               )),

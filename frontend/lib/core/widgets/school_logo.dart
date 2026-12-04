@@ -25,6 +25,16 @@ class SchoolLogo extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // VoiceOver read the logo as just "image".
+    return Semantics(
+      image: true,
+      label: 'School logo',
+      excludeSemantics: true,
+      child: _logo(ref),
+    );
+  }
+
+  Widget _logo(WidgetRef ref) {
     // When an explicit URL is given, `??` short-circuits and the provider is
     // never watched — correct for the pre-auth login screen.
     final url = logoUrl ?? ref.watch(currentSchoolLogoProvider).valueOrNull;

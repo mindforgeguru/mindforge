@@ -13,6 +13,7 @@ import '../providers/parent_provider.dart';
 import '../widgets/parent_scaffold.dart';
 import '../widgets/parent_error_widget.dart';
 import '../../../core/widgets/school_logo.dart';
+import '../../../core/utils/a11y.dart';
 
 // ─── Responsive helpers ───────────────────────────────────────────────────────
 double _s(BuildContext ctx, double base, {double min = 0, double max = double.infinity}) {
@@ -437,6 +438,7 @@ class _CalendarGrid extends StatelessWidget {
 
           cells.add(Expanded(
             child: _DayCell(
+              month: month,
               dayNum: dayNum,
               status: status,
               isToday: isToday,
@@ -459,6 +461,7 @@ class _CalendarGrid extends StatelessWidget {
 // ─── Single day cell ──────────────────────────────────────────────────────────
 
 class _DayCell extends StatelessWidget {
+  final DateTime month;
   final int dayNum;
   final _DayStatus? status;
   final bool isToday;
@@ -466,6 +469,7 @@ class _DayCell extends StatelessWidget {
   final double cellSize;
 
   const _DayCell({
+    required this.month,
     required this.dayNum,
     required this.status,
     required this.isToday,
@@ -499,7 +503,18 @@ class _DayCell extends StatelessWidget {
     // Font scales with cell size, always fits
     final fontSize = (cellSize * 0.34).clamp(8.0, 13.0);
 
-    return Container(
+    final spoken = calendarDayLabel(
+      DateTime(month.year, month.month, dayNum),
+      today: isToday,
+      status: isFuture || status == null
+          ? null
+          : switch (status!) {
+              _DayStatus.present => 'present',
+              _DayStatus.absent => 'absent',
+              _DayStatus.mixed => 'present for some periods',
+            },
+    );
+    return Semantics(label: spoken, excludeSemantics: true, child: Container(
       margin: EdgeInsets.all((cellSize * 0.04).clamp(0.5, 2.0)),
       width: cellSize,
       height: cellSize,
@@ -528,7 +543,7 @@ class _DayCell extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

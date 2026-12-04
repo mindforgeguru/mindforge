@@ -299,7 +299,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   Semantics(
                     button: true,
                     label: 'Change photo',
-                    child: GestureDetector(
+                    child: Semantics(button: true, label: 'Change profile photo', excludeSemantics: true, onTap: _uploadingPhoto ? null : _pickAndUploadPhoto, child: GestureDetector(
                       onTap: _uploadingPhoto ? null : _pickAndUploadPhoto,
                       child: Container(
                         padding: const EdgeInsets.all(8),
@@ -316,7 +316,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                             : const Icon(Icons.camera_alt,
                                 size: 18, color: Colors.white),
                       ),
-                    ),
+                    )),
                   ),
                 ],
               ),
@@ -537,6 +537,8 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   child: Center(
                     child: Text(
                       key,
+                      // Read as the symbol "⌫".
+                      semanticsLabel: isDel ? 'Delete last digit' : null,
                       style: GoogleFonts.poppins(
                         fontSize: isDel ? 16 : 20,
                         fontWeight: FontWeight.w700,

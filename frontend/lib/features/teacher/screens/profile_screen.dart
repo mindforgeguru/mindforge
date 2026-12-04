@@ -128,7 +128,7 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
                   horizontal: R.sp(context, 16), vertical: 14),
               child: Column(
                 children: [
-                  GestureDetector(
+                  Semantics(button: true, label: 'Change profile photo', excludeSemantics: true, onTap: _uploadingPhoto ? null : _pickAndUploadPhoto, child: GestureDetector(
                     onTap: _uploadingPhoto ? null : _pickAndUploadPhoto,
                     child: Stack(
                       alignment: Alignment.bottomRight,
@@ -183,7 +183,7 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
                         ),
                       ],
                     ),
-                  ),
+                  )),
                   const SizedBox(height: 8),
                   Text(username,
                       style: TextStyle(

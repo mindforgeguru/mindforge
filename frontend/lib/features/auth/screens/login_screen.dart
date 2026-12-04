@@ -1565,8 +1565,10 @@ class _PadKeyState extends State<_PadKey> {
             : _Wp.navy;
     return Semantics(
       button: true,
+      // The child's own text was read again: "1 1", "Sign in Sign in".
+      excludeSemantics: true,
       label: widget.isDelete ? 'Delete last digit' : widget.label,
-      child: GestureDetector(
+      onTap: widget.onTap, child: GestureDetector(
         onTapDown: (_) => setState(() => _down = true),
         onTapCancel: () => setState(() => _down = false),
         onTapUp: (_) => setState(() => _down = false),
@@ -1628,9 +1630,11 @@ class _FilledKeyState extends State<_FilledKey> {
             : _Wp.navy;
     return Semantics(
       button: true,
+      // The child's own text was read again: "1 1", "Sign in Sign in".
+      excludeSemantics: true,
       enabled: !disabled,
       label: widget.label,
-      child: InkWell(
+      onTap: widget.onTap, child: InkWell(
         onTap: widget.onTap,
         onHover: (h) => setState(() => _hover = h),
         onFocusChange: (f) => setState(() => _focused = f),
@@ -1688,8 +1692,10 @@ class _OutlineKeyState extends State<_OutlineKey> {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
+      // The child's own text was read again: "1 1", "Sign in Sign in".
+      excludeSemantics: true,
       label: widget.label,
-      child: InkWell(
+      onTap: widget.onTap, child: InkWell(
         onTap: widget.onTap,
         onHover: (h) => setState(() => _hover = h),
         onFocusChange: (f) => setState(() => _focused = f),

@@ -513,6 +513,7 @@ class _ParentDashboardScreenState
                       ),
                       child: Text(
                         'See all →',
+                      semanticsLabel: "See all of today's timetable",
                         style: GoogleFonts.poppins(
                           fontSize: (w * 0.028).clamp(9.5, 12.0),
                           color: AppColors.accentText,
@@ -810,6 +811,7 @@ class _DashSectionHeader extends StatelessWidget {
               ),
               child: Text(
                 'See all →',
+                semanticsLabel: 'See all $title',
                 style: GoogleFonts.poppins(
                   fontSize: (w * 0.028).clamp(10.0, 12.0),
                   color: AppColors.accentText,

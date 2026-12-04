@@ -203,7 +203,12 @@ class SideNav extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 12),
       child: Row(
         children: [
-          GestureDetector(
+          // The initial alone was read out as "Q".
+          Semantics(
+            button: true,
+            label: 'My profile',
+            excludeSemantics: true,
+            onTap: () => context.go(profileRoute), child: GestureDetector(
             onTap: () => context.go(profileRoute),
             child: Container(
               width: 36,
@@ -220,6 +225,7 @@ class SideNav extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ),
           const SizedBox(width: 10),
           Expanded(

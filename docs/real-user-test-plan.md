@@ -1819,3 +1819,13 @@ API probes on #975; pushes captured in-process with temporary fake tokens (old v
 - Three sockets (two silent, one pinging every 30 s like the app) stayed open 65 minutes, past the 60-minute access token, on one process. Events at 5, 15, 30, 50, 62 and 65 minutes reached all three at once; nothing closed until the script ended.
 - A first run is discarded: its sockets closed after 12 minutes. Its script didn't read between checkpoints, and the client library stops reading (so stops answering keepalives) once 16 messages wait; a burst of test events at about that time fits, but wasn't proved. The server drops a client that stops answering, as intended.
 - Hours-long idling beyond 65 minutes was not measured.
+
+### 2026-12-04 — screen readers (VoiceOver / TalkBack)
+Release web build with Flutter's accessibility tree switched on, read in the browser pane; the same tree is what VoiceOver and TalkBack read on phones. Login, student (11 screens), teacher (10) and admin (10); the parent screens were not swept.
+- **Clean:** all 84 icon buttons have labels; custom tap targets carry their text; sign-in fields, school picker and the MPIN state ("MPIN, 2 of 6 digits entered") are announced.
+- **Bug fixed: attendance calendars showed present/absent by colour only.** Now "Tuesday 1 December, present", "Friday 4 December, today". Timetable and week-strip days were bare numbers ("4") and now say the date, today, selected, and "timetable entered" / "attendance taken" (`core/utils/a11y.dart`).
+- **Bug fixed: the teacher's workflow road circles had no label,** done/pending shown by colour: "Homework: pending", "Attendance: not needed today". The admin's setup road the same ("…: done / next / locked").
+- **Fixed:** keypad keys and Sign in read twice ("1 1", "Sign in Sign in"); logos read as "image" (now "School logo"); the profile avatar read as "Q" (now "My profile" / "Change profile photo"); six "See all →" buttons now say what they open; the admin MPIN pad's "⌫" is "Delete last digit".
+- **Caught during the fix:** hiding a widget's inner text from the reader also hid its tap action, so with VoiceOver only 2 of 6 PIN digits registered. Every such label now carries its tap. Re-checked: a full sign-in done only through the accessibility buttons, all six digits, Delete, Sign in.
+- **Noted:** the attendance grade dropdown reads "Grade Grade 8"; the road doesn't say which grade a row is for.
+- Not tried with VoiceOver on a device. 323 Flutter tests pass (1 new); iOS simulator build compiles.

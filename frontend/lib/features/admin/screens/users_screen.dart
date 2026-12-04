@@ -976,6 +976,8 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                           child: Center(
                             child: Text(
                               key,
+                              // Read as the symbol "⌫".
+                              semanticsLabel: isDel ? 'Delete last digit' : null,
                               style: TextStyle(
                                 fontSize: isDel ? 14 : 18,
                                 fontWeight: FontWeight.w700,

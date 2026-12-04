@@ -321,7 +321,15 @@ class _SetupRoad extends StatelessWidget {
               Positioned(
                 left: xAt(i) - radius,
                 top: centerY - radius,
-                child: GestureDetector(
+                child: Semantics(
+                  button: true,
+                  label: () {
+                    final st = i < setupCount ? steps[i] : closeStep;
+                    return '${st.label}: ${st.done ? 'done' : st.enabled ? 'next' : 'locked'}';
+                  }(),
+                  excludeSemantics: true,
+                  onTap: i < setupCount ? steps[i].onTap : closeStep.onTap,
+                  child: GestureDetector(
                   onTap: i < setupCount ? steps[i].onTap : closeStep.onTap,
                   behavior: HitTestBehavior.opaque,
                   child: i < setupCount
@@ -337,7 +345,7 @@ class _SetupRoad extends StatelessWidget {
                           lockedColor: lockedColor,
                           radius: radius,
                         ),
-                ),
+                )),
               ),
             // Label alternates above/below to avoid crowding. One above the
             // road is anchored by its bottom edge, so a label that wraps

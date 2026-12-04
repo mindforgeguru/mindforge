@@ -12,6 +12,7 @@ import '../../../core/widgets/error_view.dart';
 import '../providers/student_provider.dart';
 import '../widgets/student_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
+import '../../../core/utils/a11y.dart';
 
 class StudentTimetableScreen extends ConsumerStatefulWidget {
   const StudentTimetableScreen({super.key});
@@ -386,7 +387,7 @@ class _CalendarGrid extends StatelessWidget {
         }
 
         cells.add(Expanded(
-          child: GestureDetector(
+          child: Semantics(button: true, selected: isSelected, label: calendarDayLabel(date, today: isToday, selected: isSelected), excludeSemantics: true, onTap: () => onDateTapped(date), child: GestureDetector(
             onTap: () => onDateTapped(date),
             child: Container(
               margin: const EdgeInsets.all(2),
@@ -409,7 +410,7 @@ class _CalendarGrid extends StatelessWidget {
                 ),
               ),
             ),
-          ),
+          )),
         ));
       }
       rows.add(Row(children: cells));
