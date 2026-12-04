@@ -11,6 +11,7 @@ import '../../../core/widgets/navy_status_inset.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/xp_provider.dart';
 import 'student_bottom_nav.dart';
+import '../../../core/widgets/status_bar_scrim.dart';
 
 /// Responsive scaffold for student screens.
 /// On wide screens (≥ 900 px) shows the dark left sidebar and hides the bottom
@@ -59,7 +60,7 @@ class StudentScaffold extends ConsumerWidget {
     if (!isWide) {
       return Scaffold(
         appBar: appBar,
-        body: keyedBody,
+        body: appBar == null ? StatusBarScrim(child: keyedBody) : keyedBody,
         bottomNavigationBar: const StudentBottomNav(),
         floatingActionButton: floatingActionButton,
         floatingActionButtonLocation: floatingActionButtonLocation,

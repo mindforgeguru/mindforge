@@ -222,7 +222,9 @@ class _StudentDashboardScreenState
       // Light page with no navy header: the app-wide light status bar
       // would draw the clock white on near-white.
       return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark
+        // The scaffold puts a navy strip behind the status bar, so the
+        // clock stays white like everywhere else.
+        value: SystemUiOverlayStyle.light
             .copyWith(statusBarColor: Colors.transparent),
         child: StudentScaffold(
         backgroundColor: AppColors.background,

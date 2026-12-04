@@ -12,6 +12,7 @@ import '../../../core/widgets/navy_status_inset.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/teacher_provider.dart';
 import 'teacher_bottom_nav.dart';
+import '../../../core/widgets/status_bar_scrim.dart';
 
 /// Responsive scaffold for teacher screens.
 /// On wide screens (≥ 900 px) shows the dark left sidebar and hides the bottom
@@ -46,7 +47,7 @@ class TeacherScaffold extends ConsumerWidget {
       // ── Mobile: identical to the old Scaffold + TeacherBottomNav ──────────
       return Scaffold(
         appBar: appBar,
-        body: body,
+        body: appBar == null ? StatusBarScrim(child: body) : body,
         bottomNavigationBar: const TeacherBottomNav(),
         floatingActionButton: floatingActionButton,
         floatingActionButtonLocation: floatingActionButtonLocation,

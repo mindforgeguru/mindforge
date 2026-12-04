@@ -13,6 +13,7 @@ import '../../../core/widgets/navy_status_inset.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'child_switcher.dart';
 import 'parent_bottom_nav.dart';
+import '../../../core/widgets/status_bar_scrim.dart';
 
 /// Responsive scaffold for parent screens.
 /// On wide screens (≥ 900 px) shows the dark left sidebar and hides the bottom
@@ -75,7 +76,7 @@ class ParentScaffold extends ConsumerWidget {
     if (!isWide) {
       return Scaffold(
         appBar: appBar,
-        body: content,
+        body: appBar == null && !multiChild ? StatusBarScrim(child: content) : content,
         bottomNavigationBar: const ParentBottomNav(),
         floatingActionButton: floatingActionButton,
         floatingActionButtonLocation: floatingActionButtonLocation,

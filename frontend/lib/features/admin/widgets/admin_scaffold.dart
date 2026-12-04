@@ -9,6 +9,7 @@ import '../../../core/widgets/side_nav.dart';
 import '../../../core/widgets/navy_status_inset.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'admin_bottom_nav.dart';
+import '../../../core/widgets/status_bar_scrim.dart';
 
 /// Responsive scaffold for admin screens.
 /// On wide screens (≥ 900 px) shows the dark left sidebar and hides the bottom
@@ -48,7 +49,7 @@ class AdminScaffold extends ConsumerWidget {
     if (!isWide) {
       return Scaffold(
         appBar: appBar,
-        body: body,
+        body: appBar == null ? StatusBarScrim(child: body) : body,
         bottomNavigationBar:
             showMobileBottomNav ? const AdminBottomNav() : null,
         floatingActionButton: floatingActionButton,

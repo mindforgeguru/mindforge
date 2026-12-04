@@ -1839,3 +1839,8 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 - **Fixed: the school picker cut names to one line,** so branches of one school ("… Navrangpura", "… Maninagar") looked the same. Menu rows take two lines; the chosen school stays one line.
 - **Noted:** a school rename isn't picked up by an app that's already signed in until the school list refreshes.
 - 323 Flutter tests pass (child switcher test updated). Checked in the web build at phone width and on the SE.
+
+### 2026-12-04 — status bar over scrolled screens
+- **Fixed:** on screens without an app bar (the four dashboards and others that open on a navy header), scrolling slid pale content under the white clock and battery, which became unreadable. The role scaffolds now draw a navy strip behind the status bar on those screens (`core/widgets/status_bar_scrim.dart`); not on web, and not under the parent's child switcher, which has its own light strip. The dashboards' error pages switch to the white clock to match.
+- Seen on the SE (student): scrolled → clock on navy; top of the page unchanged. Other roles use the same scaffold code but weren't looked at.
+- 323 Flutter tests pass.
