@@ -33,7 +33,21 @@ class ChildSwitcher extends ConsumerWidget {
           children: [
             for (final child in children) ...[
               ChoiceChip(
-                label: Text('${child['username']} · Grade ${child['grade']}'),
+                // Capped so a long name can't push the other children off a
+                // phone screen: the name is cut short, the grade always shows.
+                label: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 170),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text('${child['username']}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      Text(' · Grade ${child['grade']}'),
+                    ],
+                  ),
+                ),
                 selected: child['student_id'] == selected,
                 onSelected: (_) => ref
                     .read(selectedChildIdProvider.notifier)

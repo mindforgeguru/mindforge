@@ -1830,3 +1830,12 @@ Release web build with Flutter's accessibility tree switched on, read in the bro
 - **Noted:** the attendance grade dropdown reads "Grade Grade 8"; the road doesn't say which grade a row is for.
 - Not tried with VoiceOver on a device. 323 Flutter tests pass (1 new); iOS simulator build compiles.
 - **Parent screens (2026-12-04), PASS:** 8 screens, nothing unlabeled. The child switcher is announced with its selection ("qay_stu · Grade 8", checked) and switching works through it. Flutter web gives the chips a checkbox role; marking them as one group didn't change that, so the attempt was dropped.
+
+### 2026-12-04 — very long names (iPhone SE and 375 pt web)
+Test school renamed to 115 characters, a student to 52, plus a long announcement and homework; all put back afterwards.
+- **Clean:** student dashboard (name shrinks to fit), homework and announcement cards cut with "…", detail screens wrap in full, the app header cuts the school name.
+- **Bug fixed: the teacher's attendance and homework-status lists cut names to one line** ("aaravkrishnamurth…"), so two classmates whose names differ at the end looked the same and could be marked for each other. They wrap in full now. Marks and test-result lists already did.
+- **Bug fixed: a long child name pushed the parent's other children off the switcher** with no sign they were there. Each chip is capped; the name is cut, the grade always shows.
+- **Fixed: the school picker cut names to one line,** so branches of one school ("… Navrangpura", "… Maninagar") looked the same. Menu rows take two lines; the chosen school stays one line.
+- **Noted:** a school rename isn't picked up by an app that's already signed in until the school list refreshes.
+- 323 Flutter tests pass (child switcher test updated). Checked in the web build at phone width and on the SE.

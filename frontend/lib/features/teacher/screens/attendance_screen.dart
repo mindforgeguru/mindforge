@@ -1002,7 +1002,8 @@ class _StudentTile extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary,
               ),
-              overflow: TextOverflow.ellipsis,
+              // Whole name, wrapped: cut to one line, "aaravkrishnamurthy_a" and
+              // "…_b" looked the same, and the teacher could mark the wrong child.
             ),
           ),
           Text(

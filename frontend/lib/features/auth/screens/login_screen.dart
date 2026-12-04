@@ -1415,6 +1415,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         key: LoginKeys.school,
         initialValue: _selectedSchoolId,
         isExpanded: true,
+        // Rows grow to two lines: branches of one school ("… Navrangpura",
+        // "… Maninagar") were cut to the same one-line start.
+        itemHeight: null,
         style: _Wp.text(16, color: _Wp.navy),
         dropdownColor: _Wp.white,
         borderRadius: BorderRadius.circular(_Wp.rField),
@@ -1424,9 +1427,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         items: [
           ..._schools.map((s) => DropdownMenuItem<int>(
                 value: s['id'] as int,
-                child: Text(s['name'] as String,
-                    overflow: TextOverflow.ellipsis,
-                    style: _Wp.text(15.5, color: _Wp.navy)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(s['name'] as String,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _Wp.text(15.5, color: _Wp.navy)),
+                ),
               )),
           // Platform owner belongs to no school; sending a school_id would make
           // the backend miss the account entirely (401). Sign-in only.
@@ -1438,6 +1445,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   style: _Wp.text(15.5, color: _Wp.mute)
                       .copyWith(fontStyle: FontStyle.italic)),
             ),
+        ],
+        // The field itself stays one line.
+        selectedItemBuilder: (_) => [
+          for (final s in _schools)
+            Text(s['name'] as String,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _Wp.text(15.5, color: _Wp.navy)),
+          if (!_isRegister)
+            Text('Platform owner (no school)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _Wp.text(15.5, color: _Wp.mute)
+                    .copyWith(fontStyle: FontStyle.italic)),
         ],
         onChanged: (v) => setState(() => _selectedSchoolId = v),
       ),

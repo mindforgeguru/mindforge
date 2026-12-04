@@ -34,8 +34,11 @@ void main() {
       {'student_id': 9, 'username': 'ravi', 'grade': 10},
     ]);
     expect(find.byType(ChoiceChip), findsNWidgets(2));
-    expect(find.text('asha · Grade 8'), findsOneWidget);
-    expect(find.text('ravi · Grade 10'), findsOneWidget);
+    // Name and grade are separate texts, so a long name is cut, not the grade.
+    expect(find.text('asha'), findsOneWidget);
+    expect(find.text(' · Grade 8'), findsOneWidget);
+    expect(find.text('ravi'), findsOneWidget);
+    expect(find.text(' · Grade 10'), findsOneWidget);
     final first = tester.widget<ChoiceChip>(find.byType(ChoiceChip).first);
     expect(first.selected, isTrue);
   });
@@ -46,7 +49,7 @@ void main() {
       {'student_id': 7, 'username': 'asha', 'grade': 8},
       {'student_id': 9, 'username': 'ravi', 'grade': 10},
     ]);
-    await tester.tap(find.text('ravi · Grade 10'));
+    await tester.tap(find.text('ravi'));
     await tester.pumpAndSettle();
     expect(container.read(selectedChildIdProvider), 9);
     final chips = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).toList();
