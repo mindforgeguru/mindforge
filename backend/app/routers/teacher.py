@@ -29,6 +29,7 @@ from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.subjects import normalize_subject
 from app.core.holiday_attendance import is_holiday, not_on_holiday, sync_attendance_xp
 from app.core.homework_review import locked_absent
+from app.core.chapter_match import chapter_contains, exact_chapter
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
 from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
@@ -1134,14 +1135,24 @@ async def generate_test(
         from app.models.database_models import SyllabusEntry
 
         # 1. Chapter documents — strict match on grade+subject+chapter name
-        chapter_q = _select(ChapterDocument).where(
+        mine = (
             ChapterDocument.teacher_id == current_teacher.id,
             ChapterDocument.grade == grade,
             ChapterDocument.subject == subject,
-            ChapterDocument.chapter_name.ilike(f"%{chapter}%"),
-        ).order_by(ChapterDocument.created_at.desc()).limit(3)
-        chapter_res = await db.execute(chapter_q)
-        for chap in chapter_res.scalars().all():
+        )
+        newest = ChapterDocument.created_at.desc()
+        # See core/chapter_match.py: the exact chapter first, else a literal
+        # "contains" match.
+        chapters = (await db.execute(
+            _select(ChapterDocument).where(
+                *mine, exact_chapter(ChapterDocument.chapter_name, chapter),
+            ).order_by(newest).limit(3)
+        )).scalars().all() or (await db.execute(
+            _select(ChapterDocument).where(
+                *mine, chapter_contains(ChapterDocument.chapter_name, chapter),
+            ).order_by(newest).limit(3)
+        )).scalars().all()
+        for chap in chapters:
             try:
                 data = await storage_service.download_file(
                     settings.MINIO_BUCKET_DATABASE, chap.file_key

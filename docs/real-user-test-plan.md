@@ -1844,3 +1844,16 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 - **Fixed:** on screens without an app bar (the four dashboards and others that open on a navy header), scrolling slid pale content under the white clock and battery, which became unreadable. The role scaffolds now draw a navy strip behind the status bar on those screens (`core/widgets/status_bar_scrim.dart`); not on web, and not under the parent's child switcher, which has its own light strip. The dashboards' error pages switch to the white clock to match.
 - Seen on the SE (student): scrolled → clock on navy; top of the page unchanged. Other roles use the same scaffold code but weren't looked at.
 - 323 Flutter tests pass.
+
+### 2026-12-04 — text search: chapter matching in test generation
+- The only text search on the server is test generation choosing the teacher's chapter PDFs (`ILIKE '%<chapter>%'`). Other lists filter in the app.
+- **Bug fixed: "Chapter 1" also took Chapter 10 and 11** (up to three files to the AI), so a test could be written from the wrong chapters; "_" matched every chapter and "Ch_5" also "Ch 5: …". Now an exact name wins (case and outer spaces aside), and only without one does a literal "contains" match apply (`core/chapter_match.py`). Run against Postgres with 6 chapters:
+
+  | Chapter typed | Before | After |
+  |---|---|---|
+  | Chapter 1 | Chapter 1, 10, 11 | Chapter 1 |
+  | chapter 1 (lower case, trailing space) | none | Chapter 1 |
+  | _ | all 6 | Ch_5 heat |
+  | Ch_5 | Ch 5: 50% …, Ch_5 heat | Ch_5 heat |
+  | apter 1 (partial) | Chapter 1, 10, 11 | the same |
+- No generation was run (it calls paid AI). 3 tests added; backend suite passes.
