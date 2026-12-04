@@ -1857,3 +1857,8 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
   | Ch_5 | Ch 5: 50% …, Ch_5 heat | Ch_5 heat |
   | apter 1 (partial) | Chapter 1, 10, 11 | the same |
 - No generation was run (it calls paid AI). 3 tests added; backend suite passes.
+
+### 2026-12-04 — phone numbers at sign-up and in the admin editor
+- **Fixed: any 7–20 of digits, spaces and "+ - ( )" was a valid phone,** so "-------" or "+++++++" satisfied a student's required phone (the app checks only that it isn't empty), and Devanagari digits were taken as digits. Now 7–15 ASCII digits, separators allowed, "+" only in front (`_check_phone`). Live: "-------" and "९८७६५४३२१०" → 422 "Enter a phone number with 7 to 15 digits."; "+91 98765 43210" → 201; the admin editor refuses "+++++++". All 157 stored numbers already fit, and the editor sends the phone only when it changes, so older accounts still save.
+- Email: unchanged (needs something@something.something).
+- `tests/test_phone_format.py` (16 cases); 896 backend pass. Not seen in the app.

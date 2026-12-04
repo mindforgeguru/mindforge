@@ -100,8 +100,16 @@ def _validate_strong_mpin(v: str) -> str:
 def _check_phone(v: str) -> str:
     """Trimmed phone, or "" when blank; raises on anything else that isn't one."""
     v = v.strip()
-    if v and not re.fullmatch(r"[\d\s\+\-\(\)]{7,20}", v):
-        raise ValueError("Invalid phone number format.")
+    if not v:
+        return v
+    # The old pattern took any 7–20 of digits, spaces and + - ( ), so
+    # "-------" or "+++++++" was a student's phone. Now: separators allowed, a
+    # "+" only in front, and 7–15 digits (the international maximum). ASCII
+    # digits only: \d also matched other scripts' digits, which can't be dialled
+    # as typed.
+    digits = re.sub(r"[\s\-\(\)]", "", v)
+    if not re.fullmatch(r"\+?[0-9]{7,15}", digits) or len(v) > 20:
+        raise ValueError("Enter a phone number with 7 to 15 digits.")
     return v
 
 
