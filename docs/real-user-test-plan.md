@@ -1910,3 +1910,6 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 - **Clean: the test timer doesn't trust the phone's clock.** The server sends `remaining_seconds`, the app counts down from it and resyncs when it comes back to the foreground, so a phone set minutes off still gets the right time.
 - **Clean: the holiday filter added on 3 Dec is fast.** On a scratch copy with 300 students × 200 days × 8 periods (480,000 marks) and a holiday every 30 days: one student's percentage 1.3 ms, a 100-student class ranking 27 ms (the holiday list is computed once and hashed). Copy dropped.
 - **Noted:** the red "new" dots compare server times with the phone's clock when marking a list seen, so a phone far behind or ahead could keep or miss a dot.
+
+### 2026-12-05 — reviewing a test with shuffled options
+- **Clean:** a 4-option, 3-question test taken by qay_stu (2 right, 1 wrong → 2/3). While the test was open the review carried no answer key. After it closed, every question showed the same option order the student had seen, the key remapped to it ("chose C = 2, key C = 2"), and the wrong answer marked wrong ("chose B = 77, key A = 6"). Test deleted; its XP went with it.
