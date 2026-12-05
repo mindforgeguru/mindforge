@@ -130,7 +130,7 @@ class _AutoPresentationViewScreenState
       final body = e.response?.data;
       final msg = body is Map && body['detail'] is String
           ? body['detail'] as String
-          : 'Delete failed: ${e.response?.statusCode ?? '?'}';
+          : apiErrorMessage(e);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: AppColors.error),
@@ -1231,7 +1231,7 @@ Future<void> _adoptThisDeck(
     final body = e.response?.data;
     final msg = body is Map && body['detail'] is String
         ? body['detail'] as String
-        : 'Adopt failed: ${e.response?.statusCode ?? '?'}';
+        : apiErrorMessage(e);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: AppColors.error),
@@ -1290,7 +1290,7 @@ Future<void> _unadoptThisDeck(
     final body = e.response?.data;
     final msg = body is Map && body['detail'] is String
         ? body['detail'] as String
-        : 'Remove failed: ${e.response?.statusCode ?? '?'}';
+        : apiErrorMessage(e);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: AppColors.error),

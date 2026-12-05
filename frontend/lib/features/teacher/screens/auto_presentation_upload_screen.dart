@@ -190,7 +190,7 @@ class _PickFromDatabaseTabState extends ConsumerState<_PickFromDatabaseTab> {
       _showError(e.response?.data is Map &&
               e.response!.data['detail'] is String
           ? e.response!.data['detail'] as String
-          : 'Failed: ${e.response?.statusCode ?? '?'}');
+          : apiErrorMessage(e));
     } catch (e) {
       _showError('Failed: ${apiErrorMessage(e)}');
     } finally {
@@ -463,10 +463,10 @@ class _UploadNewTabState extends ConsumerState<_UploadNewTab> {
             .where((s) => (s as String).isNotEmpty)
             .join('\n');
         if (msg.isEmpty) {
-          msg = 'Upload failed (status ${e.response?.statusCode ?? '?'}).';
+          msg = apiErrorMessage(e);
         }
       } else {
-        msg = 'Upload failed (status ${e.response?.statusCode ?? '?'}).';
+        msg = apiErrorMessage(e);
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -687,10 +687,10 @@ class _UploadDeckTabState extends ConsumerState<_UploadDeckTab> {
             .where((s) => (s as String).isNotEmpty)
             .join('\n');
         if (msg.isEmpty) {
-          msg = 'Upload failed (status ${e.response?.statusCode ?? '?'}).';
+          msg = apiErrorMessage(e);
         }
       } else {
-        msg = 'Upload failed (status ${e.response?.statusCode ?? '?'}).';
+        msg = apiErrorMessage(e);
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

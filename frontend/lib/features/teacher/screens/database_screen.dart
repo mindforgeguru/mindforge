@@ -1247,7 +1247,7 @@ class _PresentationsTabState extends ConsumerState<_PresentationsTab> {
       final body = e.response?.data;
       final msg = body is Map && body['detail'] is String
           ? body['detail'] as String
-          : 'Delete failed: ${e.response?.statusCode ?? '?'}';
+          : apiErrorMessage(e);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: AppColors.error),
@@ -1287,7 +1287,7 @@ class _PresentationsTabState extends ConsumerState<_PresentationsTab> {
       final body = e.response?.data;
       final msg = body is Map && body['detail'] is String
           ? body['detail'] as String
-          : 'Failed: ${e.response?.statusCode ?? '?'}';
+          : apiErrorMessage(e);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: AppColors.error),

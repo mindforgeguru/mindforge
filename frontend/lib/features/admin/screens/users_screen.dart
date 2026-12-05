@@ -551,12 +551,12 @@ class _EditUserSheetState extends State<_EditUserSheet> {
             }
           }
           message = parts.isEmpty
-              ? 'Request failed (status ${e.response?.statusCode ?? '?'}).'
+              ? apiErrorMessage(e)
               : parts.join('\n');
         } else if (body is Map && body['detail'] != null) {
           message = body['detail'].toString();
         } else {
-          message = 'Request failed (status ${e.response?.statusCode ?? '?'}).';
+          message = apiErrorMessage(e);
         }
         _showError(message);
       }
