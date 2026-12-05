@@ -2122,12 +2122,18 @@ async def download_student_ledger(
         .join(StudentProfile, StudentProfile.user_id == User.id)
         .where(User.id == student_id,
                User.school_id == current_admin.school_id,
-               User.deleted_at.is_(None))
+               User.role == UserRole.student)
     )
     row = result.first()
     if not row:
         raise HTTPException(status_code=404, detail="Student not found.")
     user, profile = row
+    # A removed student is only listed under a past year (see
+    # _fee_year_students); their ledger is that year's record.
+    if user.deleted_at is not None and not any(
+            u.id == user.id for u, _ in await _fee_year_students(
+                db, current_admin.school_id, academic_year)):
+        raise HTTPException(status_code=404, detail="Student not found.")
 
     fs_result = await db.execute(
         select(FeeStructure).where(

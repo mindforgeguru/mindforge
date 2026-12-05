@@ -7,3 +7,10 @@ def test_fee_lists_use_the_years_own_students():
         assert "_fee_year_students(" in inspect.getsource(fn), fn.__name__
     src = inspect.getsource(admin._fee_year_students)
     assert "User.academic_year_id == year.id" in src and "year.is_current" in src
+
+
+def test_ledger_opens_last_years_students_for_their_year_only():
+    from app.routers import admin
+    src = inspect.getsource(admin.download_student_ledger)
+    assert "User.deleted_at.is_(None)" not in src
+    assert "_fee_year_students(" in src
