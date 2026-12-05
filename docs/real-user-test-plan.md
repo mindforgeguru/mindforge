@@ -1900,3 +1900,7 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 - **Bug fixed: `/Admin/users` (any capitals) opened the admin screens for a student.** The router matches paths whatever their case, and the role guard compared them exactly. The server refused the data ("Server error. Please try again" on screen), so nothing leaked, but the admin layout and menus showed. The guard now compares lower-cased paths; new case in `test/unit/route_guard_test.dart`. Checked in the web build: `/Admin/users`, `/ADMIN`, `/Teacher/tests` → `/student`.
 - Note: the local static server sends no cache headers, so the browser kept an old `main.dart.js` until forced. Netlify revalidates every file by default, so deployed builds aren't affected.
 - 326 Flutter tests pass.
+
+### 2026-12-05 — the full-screen error said "Server error" for every refusal
+- **Bug fixed:** `ErrorView` (48 screens) chose its message by searching the exception's text, and Dio's text for any bad response mentions the server, so every 4xx became "Server error. Please try again in a moment." That hid the server's own reason: "This school's access has been suspended", "Test not found", rate limits. Now 4xx shows the server's `detail`, 401 still says the session expired, 5xx and network failures keep their friendly text.
+- `test/widget/error_view_test.dart` (403, 404, 500, 401, offline). 328 Flutter tests pass; iOS build compiles. Not seen on a device.

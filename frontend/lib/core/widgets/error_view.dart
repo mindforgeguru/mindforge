@@ -1,4 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+
+import '../utils/api_error.dart';
 import '../theme/app_theme.dart';
 
 /// A friendly full-area error state with a retry button.
@@ -17,6 +20,21 @@ class ErrorView extends StatelessWidget {
 
   String get _friendlyMessage {
     if (message != null) return message!;
+    // A refusal carries the server's own reason ("This school's access has
+    // been suspended", "Test not found"). Guessing from the exception's text
+    // turned every 4xx into "Server error", because Dio's message for any
+    // bad response mentions the server.
+    final e = error;
+    if (e is DioException) {
+      final status = e.response?.statusCode;
+      if (status == 401) return 'Session expired. Please log in again.';
+      if (status != null && status >= 400 && status < 500) {
+        return apiErrorMessage(e);
+      }
+      if (status != null && status >= 500) {
+        return 'Server error. Please try again in a moment.';
+      }
+    }
     final s = error.toString().toLowerCase();
     if (s.contains('connection') || s.contains('socket') || s.contains('network')) {
       return "Can't reach MindForge right now.\nCheck your internet connection, or try again in a minute.";
