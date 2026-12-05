@@ -1889,3 +1889,8 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 - Sign-in is limited per (IP, username), and other traffic per signed-in user, so a shared school IP is fine there.
 - **Registration is not:** after 5 refused sign-ups from one IP in a minute (a taken username, a wrong parent MPIN, a missing phone), every sign-up from that IP is refused for the rest of the minute. Live: 5 × 409 "Username already taken", then three correct sign-ups → 429, 429, 429; a minute later → 201.
 - The cap (#38) was kept tight to slow probing for registered phone numbers. Since migration 043 phone numbers are not unique, so that probe no longer exists; a wrong parent MPIN already counts toward that parent's own lockout. **User's decision (2026-12-05): leave it as is.** If a class is blocked, waiting a minute clears it.
+
+### 2026-12-05 — cross-school sweep with real records
+- A throwaway "victim" school was given one of every record (test, homework, completion, announcement, fee structure and payment, presentation, slide, period log, chapter, old paper, syllabus, feedback, attendance, accounts). The test school's admin, teacher, student and parent then called all 58 ID-taking endpoints and child/student query parameters with the victim's real ids: 232 requests.
+- **PASS:** every write and read was refused (403/404) except three that returned an empty list (scoped to the caller's school). A checksum of all the victim's rows was identical before and after; the checksum does catch a change (the victim's own teacher deleting homework altered it).
+- A first run was discarded: its checksum query had an error, so "unchanged" compared two empty results. Victim schools removed.
