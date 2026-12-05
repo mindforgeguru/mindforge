@@ -1871,3 +1871,14 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 - Live: a draft created 1 Dec and published 4 Dec → 72 hours left, in the student's pending list, and a red dot on the SE (the student had last opened Tests on 3 Dec).
 - Tests: 899 backend (3 added), 325 Flutter (2 added). **Deploying now runs migrations 030–045.**
 - **Follow-up, fixed:** the teacher's Tests list showed "Draft" only for tests with an expiry date, so a new draft (no deadline until published) showed no status at all. It reads "Draft" again. The countdown also dropped hours: a fresh 3-day test said "expires 2d"; now "2d 23h". Seen in the web build. Every other use of the expiry (student pending list, close-year count, review) already handles a missing one.
+
+### 2026-12-05 — fees for a past academic year (admin)
+- **Bug fixed: choosing last year in the admin's Fees year menu (and the pending-fees PDF) mixed two years.** It listed this year's students against last year's fee structure and counted this year's payments, while last year's class, removed by Close Year, didn't appear. A past year now lists the students who joined in it (`users.academic_year_id`), removed or not, with their own payments; the current year is unchanged.
+- Live on #975, one payment each year:
+
+  | View | Before | After |
+  |---|---|---|
+  | 2027-28 | qay_stu, qay_xp, qay_stu_sib (this year's), qay_stu "paid ₹10,000" | qay_student1/2/3 (last year's), qay_student1 paid ₹30,000 |
+  | 2028-29 (current) | this year's three | the same |
+- Both pending-fees PDFs return 200 (contents not read). The student's and parent's Fees screens only ever ask for the current year. 900 backend tests pass (1 added). Test rows removed.
+- **Noted:** last year's unpaid balances aren't carried into the new year (students re-register as new accounts); that's a product decision (J-25).

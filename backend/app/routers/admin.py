@@ -1075,6 +1075,35 @@ async def get_audit_log(
     ]
 
 
+async def _fee_year_students(db: AsyncSession, school_id: int, academic_year: str):
+    """(User, StudentProfile) rows whose fees belong to `academic_year`.
+
+    The fee summary and pending-fees report always listed this year's students,
+    so choosing last year in the year menu set last year's fee against this
+    year's students and this year's payments, and left out last year's class
+    (whom Close Year removed). A past year now lists the students who joined in
+    it, removed or not; each account's payments are its own year's.
+    """
+    year = (await db.execute(
+        select(AcademicYear).where(
+            AcademicYear.school_id == school_id,
+            AcademicYear.year_label == academic_year,
+        )
+    )).scalars().first()
+    conditions = [User.role == UserRole.student, User.is_approved == True,  # noqa: E712
+                  User.school_id == school_id]
+    if year is None or year.is_current:
+        conditions.append(User.deleted_at.is_(None))
+    else:
+        conditions.append(User.academic_year_id == year.id)
+    return (await db.execute(
+        select(User, StudentProfile)
+        .join(StudentProfile, StudentProfile.user_id == User.id)
+        .where(*conditions)
+        .order_by(StudentProfile.grade, User.username)
+    )).all()
+
+
 # ─── Fee Summary (all students) ───────────────────────────────────────────────
 
 @router.get("/fees/summary")
@@ -1085,15 +1114,7 @@ async def get_all_fee_summaries(
 ):
     """Get fee summary for every student — total due, paid, and balance."""
     # Get all approved students with profiles
-    students_result = await db.execute(
-        select(User, StudentProfile)
-        .join(StudentProfile, StudentProfile.user_id == User.id)
-        .where(User.role == UserRole.student, User.deleted_at.is_(None),
-               User.is_approved == True,
-               User.school_id == current_admin.school_id)
-        .order_by(StudentProfile.grade, User.username)
-    )
-    rows = students_result.all()
+    rows = await _fee_year_students(db, current_admin.school_id, academic_year)
 
     student_ids = [user.id for user, _ in rows]
     grades = {profile.grade for _, profile in rows}
@@ -2026,15 +2047,7 @@ async def download_pending_fees_report(
     current_admin: User = Depends(get_current_admin),
 ):
     """Generate and stream a grade-wise pending fees PDF report."""
-    students_result = await db.execute(
-        select(User, StudentProfile)
-        .join(StudentProfile, StudentProfile.user_id == User.id)
-        .where(User.role == UserRole.student, User.deleted_at.is_(None),
-               User.is_approved == True,
-               User.school_id == current_admin.school_id)
-        .order_by(StudentProfile.grade, User.username)
-    )
-    rows = students_result.all()
+    rows = await _fee_year_students(db, current_admin.school_id, academic_year)
 
     student_ids = [user.id for user, _ in rows]
     grades = {profile.grade for _, profile in rows}
