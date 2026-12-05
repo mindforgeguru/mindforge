@@ -138,6 +138,16 @@ void main() {
       );
     });
   });
+  test('another section in different capitals is still another section', () {
+    for (final loc in ['/Admin/users', '/ADMIN', '/Teacher/tests', '/OWNER']) {
+      expect(
+        resolveRouteRedirect(isLoggedIn: true, role: 'student', location: loc),
+        '/student',
+        reason: loc,
+      );
+    }
+    expect(resolveRouteRedirect(isLoggedIn: true, role: 'admin', location: '/Admin/users'), isNull);
+  });
 }
 
 /// Mirror of the private _homeFor, kept here so the owner-console loop can

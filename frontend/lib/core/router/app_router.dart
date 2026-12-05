@@ -144,9 +144,12 @@ String? resolveRouteRedirect({
   // trailing-slash check avoids matching a hypothetical sibling route like
   // /studentportal against the /student prefix.
   if (isLoggedIn) {
+    // The router matches paths whatever their case, so "/Admin/users" opened
+    // the admin screens for a student; compare the same way.
+    final path = location.toLowerCase();
     for (final entry in _sectionPrefixes.entries) {
       final inThisSection =
-          location == entry.value || location.startsWith('${entry.value}/');
+          path == entry.value || path.startsWith('${entry.value}/');
       if (inThisSection && role != entry.key) {
         return _homeFor(role);
       }

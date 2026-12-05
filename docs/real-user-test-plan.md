@@ -1894,3 +1894,9 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 - A throwaway "victim" school was given one of every record (test, homework, completion, announcement, fee structure and payment, presentation, slide, period log, chapter, old paper, syllabus, feedback, attendance, accounts). The test school's admin, teacher, student and parent then called all 58 ID-taking endpoints and child/student query parameters with the victim's real ids: 232 requests.
 - **PASS:** every write and read was refused (403/404) except three that returned an empty list (scoped to the caller's school). A checksum of all the victim's rows was identical before and after; the checksum does catch a change (the victim's own teacher deleting homework altered it).
 - A first run was discarded: its checksum query had an error, so "unchanged" compared two empty results. Victim schools removed.
+
+### 2026-12-05 — typed addresses on the web (student signed in)
+- **Clean:** another role's section (`/admin/users`, `/teacher/tests`, `/owner`, `/student/../admin`) returns the student to `/student`; an unknown address shows "Page Not Found"; `/student/tests/999999/attempt` says "Test not found". Query strings can't slip past (the guard reads the matched path).
+- **Bug fixed: `/Admin/users` (any capitals) opened the admin screens for a student.** The router matches paths whatever their case, and the role guard compared them exactly. The server refused the data ("Server error. Please try again" on screen), so nothing leaked, but the admin layout and menus showed. The guard now compares lower-cased paths; new case in `test/unit/route_guard_test.dart`. Checked in the web build: `/Admin/users`, `/ADMIN`, `/Teacher/tests` → `/student`.
+- Note: the local static server sends no cache headers, so the browser kept an old `main.dart.js` until forced. Netlify revalidates every file by default, so deployed builds aren't affected.
+- 326 Flutter tests pass.
