@@ -3,7 +3,7 @@ Admin router — all endpoints require admin role.
 """
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 
 from pydantic import BaseModel
@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 
@@ -2223,16 +2223,41 @@ async def _report_window(db: AsyncSession, school_id: int,
     return start, end, label
 
 
-async def _grade_students(db: AsyncSession, school_id: int, grade: int):
-    """(id, username) of the grade's current students."""
+async def _year_start_moment(db: AsyncSession, school_id: int, from_date: Optional[str],
+                             start: date) -> datetime:
+    """When the report's students must still have been here. The current year's
+    default starts at the moment the year began: Close Year removes last year's
+    class at that moment, on the same calendar day."""
+    if not from_date:
+        started = (await db.execute(
+            select(AcademicYear.started_at).where(AcademicYear.school_id == school_id,
+                                                  AcademicYear.is_current == True)
+        )).scalar_one_or_none()
+        if started is not None:
+            return started
+    return school_day_start(start)
+
+
+async def _grade_students(db: AsyncSession, school_id: int, grade: int,
+                          start: date, end: date, here_from: datetime):
+    """(id, username) of the grade's students during [start, end].
+
+    It was the grade's current students only, so a report for a range in an
+    earlier year listed this year's class with no records and left out last
+    year's students, whose records they were (Close Year removes them). An
+    account counts if it existed at some point in the range.
+    """
     return [tuple(r) for r in (await db.execute(
         select(User.id, User.username)
         .join(StudentProfile, StudentProfile.user_id == User.id)
         .where(User.school_id == school_id,
                User.role == UserRole.student,
-               User.deleted_at.is_(None),
                User.is_approved == True,
-               StudentProfile.grade == grade)
+               StudentProfile.grade == grade,
+               User.created_at < school_day_start(end + timedelta(days=1)),
+               or_(User.deleted_at.is_(None),
+                   User.deleted_at > here_from))
+        .order_by(User.username)
     )).all()]
 
 
@@ -2254,7 +2279,8 @@ async def download_attendance_report(
 ):
     """Per-student attendance for a grade over a date range (#28)."""
     start, end, label = await _report_window(db, current_admin.school_id, from_date, to_date)
-    students = await _grade_students(db, current_admin.school_id, grade)
+    students = await _grade_students(db, current_admin.school_id, grade, start, end,
+                                     await _year_start_moment(db, current_admin.school_id, from_date, start))
     marks = (await db.execute(
         select(Attendance.student_id, Attendance.status)
         .where(Attendance.school_id == current_admin.school_id,
@@ -2280,7 +2306,8 @@ async def download_marks_report(
 ):
     """Marks per subject and overall for a grade over a date range (#28)."""
     start, end, label = await _report_window(db, current_admin.school_id, from_date, to_date)
-    students = await _grade_students(db, current_admin.school_id, grade)
+    students = await _grade_students(db, current_admin.school_id, grade, start, end,
+                                     await _year_start_moment(db, current_admin.school_id, from_date, start))
     ids = [sid for sid, _ in students]
     grades = (await db.execute(
         select(Grade.student_id, Grade.subject, Grade.marks_obtained, Grade.max_marks)
