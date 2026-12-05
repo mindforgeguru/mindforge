@@ -1075,6 +1075,19 @@ async def get_audit_log(
     ]
 
 
+def _was_a_student():
+    """Approved, or has records: Close Year un-approves the accounts it
+    removes, so last year's class can't be told from sign-ups never approved
+    except by what they left behind."""
+    from sqlalchemy import exists
+    return or_(
+        User.is_approved == True,  # noqa: E712
+        exists().where(Attendance.student_id == User.id),
+        exists().where(Grade.student_id == User.id),
+        exists().where(FeePayment.student_id == User.id),
+    )
+
+
 async def _fee_year_students(db: AsyncSession, school_id: int, academic_year: str):
     """(User, StudentProfile) rows whose fees belong to `academic_year`.
 
@@ -1090,12 +1103,11 @@ async def _fee_year_students(db: AsyncSession, school_id: int, academic_year: st
             AcademicYear.year_label == academic_year,
         )
     )).scalars().first()
-    conditions = [User.role == UserRole.student, User.is_approved == True,  # noqa: E712
-                  User.school_id == school_id]
+    conditions = [User.role == UserRole.student, User.school_id == school_id]
     if year is None or year.is_current:
-        conditions.append(User.deleted_at.is_(None))
+        conditions += [User.deleted_at.is_(None), User.is_approved == True]  # noqa: E712
     else:
-        conditions.append(User.academic_year_id == year.id)
+        conditions += [User.academic_year_id == year.id, _was_a_student()]
     return (await db.execute(
         select(User, StudentProfile)
         .join(StudentProfile, StudentProfile.user_id == User.id)
@@ -2258,7 +2270,7 @@ async def _grade_students(db: AsyncSession, school_id: int, grade: int,
         .join(StudentProfile, StudentProfile.user_id == User.id)
         .where(User.school_id == school_id,
                User.role == UserRole.student,
-               User.is_approved == True,
+               _was_a_student(),
                StudentProfile.grade == grade,
                User.created_at < school_day_start(end + timedelta(days=1)),
                or_(User.deleted_at.is_(None),
