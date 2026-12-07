@@ -60,3 +60,23 @@ def would_overpay(
         return False
     new_amount = float(Decimal(str(new_amount)))
     return (total_paid + new_amount) > (total_fee + tolerance)
+
+
+def overpaid_under(
+    fee: dict, students: Iterable[tuple[str, Optional[Iterable[str]], float]],
+    *, tolerance: float = 0.01,
+) -> list[tuple[str, float, float]]:
+    """Students who have already paid more than `fee` would charge them.
+
+    `fee` holds the four FeeStructure amounts; each student is (username,
+    additional_subjects, total paid). Returns (username, new total, paid).
+    Lowering a grade's fee used to be accepted below what a student had paid,
+    leaving "₹15,000 paid of ₹10,000" with the ₹5,000 surplus shown nowhere —
+    the slip the payment guard (J-11) exists to catch.
+    """
+    out = []
+    for name, subjects, paid in students:
+        total = total_fee_for(additional_subjects=subjects, **fee)
+        if paid > total + tolerance:
+            out.append((name, total, paid))
+    return out

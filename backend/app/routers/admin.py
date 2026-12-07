@@ -32,7 +32,7 @@ from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
 from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.mpin_guard import mpin_matches
 from app.core.money import inr
-from app.core.fee_math import total_fee_for, balance_due, would_overpay
+from app.core.fee_math import total_fee_for, balance_due, overpaid_under, would_overpay
 from app.models.academic_year import AcademicYear
 from app.models.attendance import Attendance
 from app.models.grade import Grade
@@ -1116,6 +1116,35 @@ async def _fee_year_students(db: AsyncSession, school_id: int, academic_year: st
     )).all()
 
 
+async def _refuse_fee_below_paid(db: AsyncSession, school_id: int, academic_year: str,
+                                 grade: int, fee: dict) -> None:
+    """400 when a grade's fee for a year would be less than a student of that
+    year and grade has already paid (see fee_math.overpaid_under)."""
+    rows = [(u, p) for u, p in await _fee_year_students(db, school_id, academic_year)
+            if p.grade == grade]
+    if not rows:
+        return
+    paid = dict((await db.execute(
+        select(FeePayment.student_id, sqlfunc.coalesce(sqlfunc.sum(FeePayment.amount), 0))
+        .where(FeePayment.school_id == school_id,
+               FeePayment.student_id.in_([u.id for u, _ in rows]))
+        .group_by(FeePayment.student_id)
+    )).all())
+    over = overpaid_under(
+        fee, [(u.username, p.additional_subjects, float(paid.get(u.id, 0))) for u, p in rows])
+    if over:
+        name, total, got = over[0]
+        others = f" and {len(over) - 1} more" if len(over) > 1 else ""
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"{name}{others} already paid ₹{inr(got)}, more than the new "
+                f"total of ₹{inr(total)}. Correct their payments first, or "
+                f"keep the fee at ₹{inr(got)} or more."
+            ),
+        )
+
+
 # ─── Fee Summary (all students) ───────────────────────────────────────────────
 
 @router.get("/fees/summary")
@@ -1192,6 +1221,9 @@ async def get_all_fee_summaries(
 
 # ─── Fee Structure ─────────────────────────────────────────────────────────────
 
+_FEE_PARTS = {"base_amount", "economics_fee", "computer_fee", "ai_fee"}
+
+
 @router.get("/fees/structure", response_model=List[FeeStructureResponse])
 async def get_fee_structures(
     academic_year: Optional[str] = Query(None),
@@ -1226,6 +1258,10 @@ async def create_fee_structure(
     )
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Fee structure for this grade/year already exists.")
+    # Payments recorded before the fee was set count too.
+    await _refuse_fee_below_paid(
+        db, current_admin.school_id, payload.academic_year, payload.grade,
+        payload.model_dump(include=_FEE_PARTS))
 
     structure = FeeStructure(**payload.model_dump(), school_id=current_admin.school_id)
     db.add(structure)
@@ -1253,6 +1289,11 @@ async def update_fee_structure(
     structure = result.scalar_one_or_none()
     if not structure:
         raise HTTPException(status_code=404, detail="Fee structure not found.")
+
+    await _refuse_fee_below_paid(
+        db, current_admin.school_id, structure.academic_year, structure.grade,
+        {k: getattr(structure, k) if v is None else v
+         for k, v in payload.model_dump(include=_FEE_PARTS).items()})
 
     changes = {}
     for field, value in payload.model_dump(exclude_none=True).items():
