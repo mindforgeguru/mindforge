@@ -80,3 +80,12 @@ def overpaid_under(
         if paid > total + tolerance:
             out.append((name, total, paid))
     return out
+
+
+def unset_fee_grades(summaries: list[dict]) -> list[tuple]:
+    """(grade, number of students) for grades whose fee isn't set."""
+    counts: dict[int, int] = {}
+    for s in summaries:
+        if s.get("fee_set") is False:
+            counts[s["grade"]] = counts.get(s["grade"], 0) + 1
+    return sorted(counts.items())

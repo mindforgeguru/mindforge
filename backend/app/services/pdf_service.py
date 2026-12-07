@@ -3,6 +3,7 @@ PDF Generation Service using ReportLab.
 Generates printable offline test papers with MIND FORGE branding.
 """
 
+from app.core.fee_math import unset_fee_grades
 from app.core.money import inr
 import io
 import logging
@@ -788,15 +789,6 @@ def _report_footer(story: list, school: Optional[Dict[str, Any]] = None) -> None
 
 
 # ─── Report: Pending Fees (grade-wise) ────────────────────────────────────────
-
-def unset_fee_grades(summaries: List[Dict[str, Any]]) -> List[tuple]:
-    """(grade, number of students) for grades whose fee isn't set."""
-    counts: Dict[int, int] = {}
-    for s in summaries:
-        if s.get("fee_set") is False:
-            counts[s["grade"]] = counts.get(s["grade"], 0) + 1
-    return sorted(counts.items())
-
 
 async def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic_year: str,
                                        school: Optional[Dict[str, Any]] = None) -> bytes:

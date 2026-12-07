@@ -1,8 +1,9 @@
 """The pending-fees report says which grades it left out for having no fee."""
 import asyncio
 
-from app.services import pdf_service
-from app.services.pdf_service import unset_fee_grades
+import pytest
+
+from app.core.fee_math import unset_fee_grades
 
 
 def _s(grade, fee_set, balance=0.0):
@@ -20,6 +21,19 @@ def test_rows_without_the_flag_are_not_counted():
 
 
 def test_report_builds_with_the_note():
+    # The unit env stubs reportlab (see test_pdf_injection.py); this one needs
+    # the real thing.
+    try:
+        from app.services import pdf_service
+    except Exception:
+        pytest.skip("reportlab stubbed in the unit env")
     pdf = asyncio.run(pdf_service.generate_pending_fees_report(
         [_s(9, False)], "2028-29"))
     assert pdf.startswith(b"%PDF")
+
+
+def test_router_passes_the_flag():
+    import inspect
+    from app.routers import admin
+    assert '"fee_set": fs is not None' in inspect.getsource(
+        admin.download_pending_fees_report)
