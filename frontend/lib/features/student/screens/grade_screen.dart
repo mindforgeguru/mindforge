@@ -542,8 +542,7 @@ class _ProgressChart extends StatelessWidget {
       return FlSpot(e.key.toDouble(), e.value.percentage);
     }).toList();
 
-    final avg =
-        grades.fold(0.0, (s, g) => s + g.percentage) / grades.length;
+    final avg = marksPercent(grades.map((g) => (obtained: g.marksObtained, max: g.maxMarks)));
     final lineColor = avg >= 75
         ? AppColors.success
         : avg >= 50
@@ -787,7 +786,7 @@ class _SummaryStats extends StatelessWidget {
   final double lowest;
 
   _SummaryStats({required this.grades})
-      : avg = grades.fold(0.0, (s, g) => s + g.percentage) / grades.length,
+      : avg = marksPercent(grades.map((g) => (obtained: g.marksObtained, max: g.maxMarks))),
         best = grades.fold(double.negativeInfinity, (m, g) => g.percentage > m ? g.percentage : m),
         lowest = grades.fold(double.infinity, (m, g) => g.percentage < m ? g.percentage : m);
 

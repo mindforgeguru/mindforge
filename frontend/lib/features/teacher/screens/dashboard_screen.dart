@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/marks.dart';
 import '../../../core/utils/school_time.dart';
 import '../../../core/models/grade.dart';
 
@@ -1319,14 +1320,15 @@ class _GradeAnalysisChartState extends State<_GradeAnalysisChart> {
   @override
   Widget build(BuildContext context) {
     // Compute average percentage per subject
-    final Map<String, List<double>> bySubject = {};
+    // Total marks over total possible, like the admin's marks report.
+    final Map<String, List<({double obtained, double max})>> bySubject = {};
     for (final g in widget.grades) {
-      bySubject.putIfAbsent(g.subject, () => []).add(g.percentage);
+      bySubject
+          .putIfAbsent(g.subject, () => [])
+          .add((obtained: g.marksObtained, max: g.maxMarks));
     }
     final subjects = bySubject.keys.toList()..sort();
-    final averages = subjects
-        .map((s) => bySubject[s]!.reduce((a, b) => a + b) / bySubject[s]!.length)
-        .toList();
+    final averages = subjects.map((s) => marksPercent(bySubject[s]!)).toList();
 
     if (subjects.isEmpty) return const SizedBox.shrink();
 

@@ -2056,3 +2056,15 @@ Faculty was the only screen with no way in on a phone. Checked by reading the na
 - **UI PASS (iPhone SE, qay_stu_par → qay_stu, December):** with temporary rows (4 Dec: 3 of 3 periods present; 7 Dec: 1 of 3) the card shows Present 1, Partial 1, Absent 0 and "Attendance: 66.7% of periods"; the calendar shows 4 Dec green and 7 Dec as Partial. The old card would have said Present 2, Absent 0, 100%. The temporary rows were deleted afterwards.
 
 Flutter 339 passed.
+
+### 2026-12-07 — mark averages: the app and the admin report disagreed (user's decision)
+
+A look at every figure the app works out itself, compared with the server's.
+
+- **Bug (fixed) — two rules for one average.** The admin's marks report totals marks (obtained ÷ possible, `core/report_math.py`), so a 50-mark test counts more than a 10-mark quiz. The student and parent Grades → Analysis (summary Average and the chart's average line) and the teacher dashboard's per-subject bars averaged each test's percentage equally. Local example: priya8 Physics (5/6 and 14.2/25) is **61.9% on the report but showed 70.1% in the app**.
+- **User's choice: total marks everywhere.** New `marksPercent` in `core/utils/marks.dart`, used by all five places. Missed tests are 0-mark rows, so they still count as 0, per the 28 Nov decision. 3 unit tests (`test/marks_percent_test.dart`).
+- **UI PASS (iPhone SE, qay_stu_par → qay_stu, Analysis → Offline → Physics):** with two temporary marks (9/10 and 20/50) the summary shows Average **48.3%**, Best 90.0%, Lowest 40.0%, 2 tests. It would have shown 65% before. The temporary marks were deleted afterwards.
+- **Checked, fine:** the dashboard attendance pie already counts part-days separately; the homework pie counts homework items; per-test percentages and the teacher's class high and low are single-test figures.
+- **Noted, not changed:** marks saved with no test (type "manual") appear on the dashboard chart but in neither the Online nor the Offline tab, so Analysis never counts them. The app never creates them: no screen calls `POST /teacher/grades` without a test. The 7 local ones come from earlier API tests.
+
+Flutter 342 passed.
