@@ -9,7 +9,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.subjects import normalize_subject
-from app.core.username_identity import clean_username
+from app.core.username_identity import clean_username, is_invisible
 from app.models.user import UserRole
 
 VALID_SUBJECTS = {"economics", "computer", "ai"}
@@ -447,9 +447,36 @@ class UsernameUpdate(BaseModel):
         return clean_username(v)
 
 
+# Indic spellings and emoji sequences need these (joiners; text/emoji style).
+_KEEP_IN_BIO = {"\u200c", "\u200d", "\ufe0e", "\ufe0f"}
+
+
+def clean_bio(text: Optional[str]) -> Optional[str]:
+    """Text students and parents read on the Faculty page. Drops characters
+    that draw nothing or flip the text direction (a bio of only zero-width
+    spaces showed as a blank card), keeps line breaks but at most one empty
+    line in a row, and turns a blank result into None (no bio)."""
+    if text is None:
+        return None
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    text = "".join(
+        ch for ch in text
+        if ch == "\n" or ch in _KEEP_IN_BIO or not is_invisible(ch)
+    )
+    lines = [line.rstrip() for line in text.split("\n")]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return text or None
+
+
 class BioUpdate(BaseModel):
-    # Blank clears it. The admin's editor caps it at 500 as well.
+    # Blank clears it. The admin's editor caps it at 500 as well; the cap is
+    # checked after cleaning, so padding doesn't count against it.
     bio: Optional[str] = Field(None, max_length=500)
+
+    @field_validator("bio", mode="before")
+    @classmethod
+    def _clean(cls, v):
+        return clean_bio(v) if isinstance(v, str) else v
 
 
 class FcmTokenUpdate(BaseModel):

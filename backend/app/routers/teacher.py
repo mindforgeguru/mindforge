@@ -152,7 +152,7 @@ async def update_teacher_bio(
     current_teacher: User = Depends(get_current_teacher),
 ):
     """Update the teacher's bio (max 500 chars)."""
-    bio = (payload.bio or "").strip()
+    bio = payload.bio or ""
     result = await db.execute(
         select(TeacherProfile).where(TeacherProfile.user_id == current_teacher.id)
     )

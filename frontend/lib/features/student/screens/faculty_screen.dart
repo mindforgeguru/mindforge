@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/expandable_text.dart';
 import '../providers/student_provider.dart';
 import '../widgets/student_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
@@ -234,7 +235,6 @@ class _FacultyCard extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 4,
                     children: subjects
-                        .take(3)
                         .map((s) => Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 3),
@@ -325,7 +325,6 @@ class _FacultyCardMobile extends StatelessWidget {
                     spacing: 5,
                     runSpacing: 4,
                     children: subjects
-                        .take(3)
                         .map((s) => Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 7, vertical: 2),
@@ -343,7 +342,7 @@ class _FacultyCardMobile extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 6),
-                Text(
+                ExpandableText(
                   bio?.isNotEmpty == true
                       ? bio!
                       : 'Dedicated educator committed to student excellence.',
@@ -351,8 +350,6 @@ class _FacultyCardMobile extends StatelessWidget {
                       fontSize: 12,
                       color: AppColors.textSecondary,
                       height: 1.4),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

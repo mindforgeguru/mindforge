@@ -978,7 +978,7 @@ async def admin_update_teacher_bio(
     if not teacher:
         raise HTTPException(status_code=404, detail="Teacher not found.")
 
-    bio = (payload.bio or "").strip()
+    bio = payload.bio or ""
     profile_result = await db.execute(
         select(TeacherProfile).where(TeacherProfile.user_id == teacher_id)
     )
