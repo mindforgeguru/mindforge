@@ -872,6 +872,9 @@ def ledger_status(student: Dict[str, Any], fee_set: bool):
     nothing to be "FULLY PAID" against."""
     if not fee_set:
         return "FEE NOT SET", colors.HexColor("#616161")
+    if student.get("refund_due", 0) > 0:
+        # Paid beyond the fee, e.g. after an optional subject was removed.
+        return f"REFUND DUE: Rs.{inr(student['refund_due'])}", colors.HexColor("#E65100")
     if student["balance_due"] <= 0:
         return "FULLY PAID", colors.HexColor("#2E7D32")
     return f"BALANCE DUE: Rs.{inr(student['balance_due'])}", colors.HexColor("#B71C1C")

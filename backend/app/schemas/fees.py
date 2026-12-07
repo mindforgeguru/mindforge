@@ -5,7 +5,7 @@ Pydantic schemas for Fee structures and payments.
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 from app.schemas.bounds import Money, PositiveMoney, Required, SchoolGrade, Text
 
@@ -166,3 +166,12 @@ class StudentFeeSummary(BaseModel):
     ai_fee: float = 0.0
     payments: list[FeePaymentResponse]
     payment_options: list[PaymentInfoResponse] = []
+    # Paid beyond the fee (see fee_math.refund_due); worked out here so every
+    # student and parent fee response carries it.
+    refund_due: float = 0.0
+
+    @model_validator(mode="after")
+    def _work_out_refund(self):
+        from app.core.fee_math import refund_due
+        self.refund_due = refund_due(self.total_fee, self.total_paid, fee_set=self.fee_set)
+        return self

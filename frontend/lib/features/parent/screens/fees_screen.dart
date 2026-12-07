@@ -464,6 +464,14 @@ class _BalanceSummaryCard extends StatelessWidget {
                 amount: fees.balanceDue,
                 color: isDue ? AppColors.error : AppColors.success,
                 isBold: true),
+            // Paid beyond the fee, e.g. after an optional subject was
+            // dropped: the school owes it back.
+            if (fees.refundDue > 0)
+              _FeeRow(
+                  label: 'Refund Due',
+                  amount: fees.refundDue,
+                  color: AppColors.warning,
+                  isBold: true),
           ],
         ],
       ),

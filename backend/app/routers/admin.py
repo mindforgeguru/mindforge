@@ -32,7 +32,7 @@ from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
 from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.mpin_guard import mpin_matches
 from app.core.money import inr
-from app.core.fee_math import total_fee_for, balance_due, overpaid_under, would_overpay
+from app.core.fee_math import total_fee_for, balance_due, overpaid_under, refund_due, would_overpay
 from app.models.academic_year import AcademicYear
 from app.models.attendance import Attendance
 from app.models.grade import Grade
@@ -1205,6 +1205,7 @@ async def get_all_fee_summaries(
             "total_fee": total_fee,
             "total_paid": total_paid,
             "balance_due": balance_due(total_fee, total_paid),
+            "refund_due": refund_due(total_fee, total_paid, fee_set=fs is not None),
             "payments": [
                 {
                     "id": p.id,
@@ -2242,6 +2243,7 @@ async def download_student_ledger(
         "total_fee": total_fee,
         "total_paid": total_paid,
         "balance_due": max(0.0, total_fee - total_paid),
+        "refund_due": refund_due(total_fee, total_paid, fee_set=fs is not None),
         "fee_set": fs is not None,
         "fee_breakdown": fee_breakdown,
         "payments": [

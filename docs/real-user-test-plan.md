@@ -2101,3 +2101,16 @@ A comparison of every place attendance percentages are worked out: the student's
 - **Noted, not changed:** the parent dashboard's `child_tests` list leaves out the optional-subject filter that `/parent/child/tests` applies, but the app never reads that field.
 
 Backend 957 passed.
+
+### 2026-12-07 — money paid beyond a student's fee was shown nowhere (user's decision)
+
+- **Gap.** The server already refuses the two other ways a student ends up overpaid: a payment over the balance ("Payment exceeds the outstanding balance") and lowering a grade's fee below what someone paid ("qay_stu already paid ₹25,000…"). But the admin can still remove a student's optional subject, or move them to a cheaper grade, after they paid in full. Reproduced: qay_stu with Economics (₹20,000 + ₹5,000) paid ₹25,000; with Economics removed, every screen showed **fee ₹20,000, paid ₹25,000, balance ₹0**, and the ₹5,000 surplus appeared nowhere. Old data has the same: Sunrise's bulk8_03 has paid ₹1,00,51,999.50.
+- **User's choice: allow the change and show "Refund due".** The server works out `refund_due` (paid minus fee, never below 0, and 0 when no fee is set) in `core/fee_math.py`. It is in every student and parent fee response (worked out in `StudentFeeSummary`), the admin fee summary and the student ledger PDF, whose closing line reads "REFUND DUE: Rs.5,000.00". The app shows it on the admin's Payments card ("₹5,000 · Refund due", in the warning colour, instead of "PAID · Fully paid") and as a **Refund Due** row on the student's and parent's fee summary. 5 backend tests (`tests/test_refund_due.py`) and 2 Flutter tests (`test/refund_due_test.dart`).
+- **UI PASS (iPhone SE):**
+  - **qayears_admin, Fees → Payments:** qay_stu's card reads **₹5,000 · Refund due** in the warning colour (it said "PAID · Fully paid").
+  - **qay_stu_par, Fees → Summary:** Balance Due ₹0, then **Refund Due ₹5,000**.
+  - **APIs:** `/student/fees`, `/parent/fees` and the admin summary all give `refund_due` 5000; the student ledger PDF ends "REFUND DUE: Rs.5,000.00".
+  - **Cleanup:** the temporary fee and payment were deleted, qay_stu's subjects reset and the school suspended again.
+- **Not changed:** the admin's Balance chip still adds up only what is owed; refunds aren't netted against it. The pending-fees PDF lists only students who owe.
+
+Backend 962 passed; Flutter 345 passed.

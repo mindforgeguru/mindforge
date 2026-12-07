@@ -46,6 +46,16 @@ def balance_due(total_fee: float, total_paid: float) -> float:
     return max(0.0, round(total_fee - total_paid, 2))
 
 
+def refund_due(total_fee: float, total_paid: float, *, fee_set: bool = True) -> float:
+    """What was paid beyond the fee, never negative. Removing an optional
+    subject or moving a student to a cheaper grade after they paid in full left
+    the surplus shown nowhere; by the user's choice it shows as "refund due".
+    With no fee set there is nothing to measure against, so no refund."""
+    if not fee_set:
+        return 0.0
+    return max(0.0, round(total_paid - total_fee, 2))
+
+
 def would_overpay(
     total_fee: float, total_paid: float, new_amount, *, tolerance: float = 0.01
 ) -> bool:
