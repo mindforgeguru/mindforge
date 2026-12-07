@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
+import '../utils/api_error.dart';
 import '../utils/constants.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import 'app_about_section.dart';
@@ -102,9 +103,12 @@ class PrivacyDataSection extends ConsumerWidget {
         SnackBar(content: Text(e.message)),
       );
       return;
-    } catch (_) {
+    } catch (e) {
+      // The server's reason (offline, session expired, a role that can't
+      // self-delete) instead of a blind "try again".
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not delete account. Try again.')),
+        SnackBar(
+            content: Text('Could not delete account: ${apiErrorMessage(e)}')),
       );
       return;
     }
