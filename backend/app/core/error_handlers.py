@@ -32,6 +32,13 @@ from app.core.config import settings
 logger = logging.getLogger("main")
 
 INVALID_VALUE_DETAIL = "A value is too long or out of range."
+# SQLSTATE 22021: Postgres can't store the text, nearly always a pasted NUL
+# character. It used to get the "too long" message, which sent people trimming
+# text that was short enough.
+BAD_CHARACTER_DETAIL = (
+    "The text contains a character that can't be saved. "
+    "Retype it rather than pasting it."
+)
 
 
 def sqlstate(exc: BaseException) -> Optional[str]:
@@ -90,9 +97,10 @@ async def db_value_error(request: Request, exc: DBAPIError) -> JSONResponse:
         "Refused an out-of-range value on %s %s (SQLSTATE %s)",
         request.method, request.url.path, sqlstate(exc),
     )
+    detail = BAD_CHARACTER_DETAIL if sqlstate(exc) == "22021" else INVALID_VALUE_DETAIL
     return JSONResponse(
         status_code=422,
-        content={"detail": INVALID_VALUE_DETAIL},
+        content={"detail": detail},
         headers=_cors_headers(request),
     )
 

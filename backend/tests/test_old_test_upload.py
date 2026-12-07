@@ -55,6 +55,9 @@ class FakeDb:
     async def commit(self):
         self.commits += 1
 
+    async def rollback(self):
+        self.rollbacks = getattr(self, "rollbacks", 0) + 1
+
 
 class Teacher:
     id = 7
@@ -119,6 +122,64 @@ class TestUploadReturnsBeforeClassifying:
         assert paper.file_key in stored
         assert paper.teacher_id == 7 and paper.school_id == 3
         assert paper.title == "a.pdf"
+
+
+class TestNothingIsLeftBehind:
+    """A failed batch used to leave earlier files in storage with no row."""
+
+    def _deletes(self, monkeypatch):
+        deleted = []
+
+        async def delete_file(bucket, key):
+            deleted.append(key)
+
+        monkeypatch.setattr(database_router.storage_service, "delete_file", delete_file)
+        return deleted
+
+    def test_a_bad_file_is_refused_before_anything_is_stored(self, monkeypatch):
+        import pytest
+        from fastapi import HTTPException
+
+        stored = _patch_io(monkeypatch, [])
+        bad = UploadFile(file=io.BytesIO(b"not a pdf"), filename="c.pdf", size=9,
+                         headers=Headers({"content-type": "application/pdf"}))
+        with pytest.raises(HTTPException):
+            asyncio.run(database_router.upload_old_test_paper(
+                background_tasks=BackgroundTasks(),
+                files=[_upload("a.pdf"), _upload("b.pdf"), bad],
+                db=FakeDb(), current_user=Teacher(),
+            ))
+        assert stored == {}
+
+    def test_a_failed_save_removes_the_stored_files(self, monkeypatch):
+        import pytest
+
+        stored = _patch_io(monkeypatch, [])
+        deleted = self._deletes(monkeypatch)
+
+        class FailingDb(FakeDb):
+            async def commit(self):
+                raise RuntimeError("database went away")
+
+        with pytest.raises(RuntimeError):
+            asyncio.run(database_router.upload_old_test_paper(
+                background_tasks=BackgroundTasks(),
+                files=[_upload("a.pdf"), _upload("b.pdf")],
+                db=FailingDb(), current_user=Teacher(),
+            ))
+        assert sorted(deleted) == sorted(stored)
+        assert len(deleted) == 2
+
+    def test_a_very_long_filename_is_cut_for_the_title_too(self, monkeypatch):
+        _patch_io(monkeypatch, [])
+        db = FakeDb()
+        asyncio.run(database_router.upload_old_test_paper(
+            background_tasks=BackgroundTasks(), files=[_upload("q" * 400 + ".pdf")],
+            db=db, current_user=Teacher(),
+        ))
+        (paper,) = db.added
+        assert len(paper.title) <= 255 and paper.title.endswith(".pdf")
+        assert paper.title == paper.original_filename
 
 
 # ── Background classification ────────────────────────────────────────────────
@@ -282,3 +343,14 @@ class TestClassifyKeepsDataUsable:
 
         factory, _ = _run_classify(monkeypatch, papers, scan)
         assert (paper.grade, paper.subject, paper.chapter) == (9, "Chemistry", "Acids")
+
+
+def test_long_ai_answers_are_cut_to_the_columns(monkeypatch):
+    papers = {1: Paper(1, "k1")}
+
+    async def scan(data, ext):
+        return {**META, "chapter": "c" * 500, "title": "t" * 900}
+
+    factory, _ = _run_classify(monkeypatch, papers, scan)
+    assert len(papers[1].chapter) == 200 and len(papers[1].title) == 300
+    assert factory.committed == [1]

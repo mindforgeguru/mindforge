@@ -55,6 +55,14 @@ def test_the_app_answers_a_value_error_with_422():
     assert r.json() == {"detail": INVALID_VALUE_DETAIL}
 
 
+def test_an_unstorable_character_says_so_not_too_long():
+    # A pasted NUL byte (SQLSTATE 22021) was answered "too long or out of range".
+    r = _app_raising(_err("22021")).get("/boom")
+    assert r.status_code == 422
+    assert "character" in r.json()["detail"]
+    assert "too long" not in r.json()["detail"]
+
+
 def test_a_duplicate_is_a_409():
     # Two requests creating the same row at once; the loser hits the unique
     # index. It already exists — a conflict, not a server fault.

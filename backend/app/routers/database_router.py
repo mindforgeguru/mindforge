@@ -82,6 +82,13 @@ async def _checked_scope(db: AsyncSession, school_id, grade: int, subject: str,
     return canonical, chapter_name
 
 
+def _cut(value, limit: int) -> Optional[str]:
+    """An AI-supplied text field, trimmed and cut to its column."""
+    if not isinstance(value, str):
+        return None
+    return value.strip()[:limit] or None
+
+
 def _stored_filename(name: Optional[str]) -> str:
     """The original filename, cut to the column's 255 characters (keeping the
     extension), so a long name can't fail the insert after the upload."""
@@ -116,8 +123,10 @@ async def upload_old_test_paper(
             detail=f"Too many files (max {_MAX_FILES_PER_UPLOAD} per upload).",
         )
 
-    records = []
-    to_classify = []
+    # Check every file before storing any. A bad third file used to fail the
+    # request after the first two were already in storage, leaving them there
+    # with no row pointing at them.
+    checked = []
     for file in files:
         reject_if_oversize(file, _MAX_DOC_BYTES)
         data = await file.read()
@@ -126,28 +135,46 @@ async def upload_old_test_paper(
         # off the filename and hand it to the AI scanner, so the caller
         # chose how their upload was parsed.
         ext = validate_document(data, file.filename or "", _ALLOWED_DOC_EXTS)
+        checked.append((file.filename, data, ext))
 
-        # Store in MinIO
-        key = f"old-tests/{current_user.id}/{uuid.uuid4()}.{ext}"
-        try:
-            await storage_service.upload_file(BUCKET, key, data)
-        except Exception as e:
-            logger.error(f"MinIO upload failed: {e}")
-            raise HTTPException(status_code=500, detail="File storage failed.")
+    records = []
+    to_classify = []
+    stored_keys = []
+    try:
+        for filename, data, ext in checked:
+            key = f"old-tests/{current_user.id}/{uuid.uuid4()}.{ext}"
+            try:
+                await storage_service.upload_file(BUCKET, key, data)
+            except Exception as e:
+                logger.error(f"MinIO upload failed: {e}")
+                raise HTTPException(status_code=500, detail="File storage failed.")
+            stored_keys.append(key)
 
-        record = OldTestPaper(
-            teacher_id=current_user.id,
-            file_key=key,
-            original_filename=_stored_filename(file.filename),
-            title=file.filename,
-            school_id=current_user.school_id,
-        )
-        db.add(record)
-        await db.flush()
-        records.append(record)
-        to_classify.append((record.id, key, ext))
+            # The title starts as the filename; it was saved uncut, so a name
+            # over 300 characters failed the insert after the upload.
+            name = _stored_filename(filename)
+            record = OldTestPaper(
+                teacher_id=current_user.id,
+                file_key=key,
+                original_filename=name,
+                title=name,
+                school_id=current_user.school_id,
+            )
+            db.add(record)
+            await db.flush()
+            records.append(record)
+            to_classify.append((record.id, key, ext))
 
-    await db.commit()
+        await db.commit()
+    except BaseException:
+        await db.rollback()
+        for key in stored_keys:
+            try:
+                await storage_service.delete_file(BUCKET, key)
+            except Exception as e:
+                logger.warning("Couldn't remove %s after a failed upload: %s", key, e)
+        raise
+
     background_tasks.add_task(
         classify_old_test_papers, teacher_id=current_user.id, items=to_classify,
     )
@@ -189,8 +216,10 @@ async def classify_old_test_papers(
                 # exact grade + subject filter test generation uses.
                 record.grade = normalize_grade(meta.get("grade"))
                 record.subject = normalize_subject(meta.get("subject"))
-                record.chapter = meta.get("chapter")
-                record.title = meta.get("title") or record.title
+                # Cut to the columns: an over-long AI answer failed the save,
+                # and the paper silently stayed unclassified.
+                record.chapter = _cut(meta.get("chapter"), 200)
+                record.title = _cut(meta.get("title"), 300) or record.title
                 record.ai_summary = meta.get("summary")
                 await db.commit()
             except Exception as e:

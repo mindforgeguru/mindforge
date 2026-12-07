@@ -2004,3 +2004,14 @@ QA Years 1201 (unsuspended for the round, suspended again after): the admin's bi
 - **Noted, not changed:** a teacher with no bio is shown with the stock line "Dedicated educator committed to student excellence.", which reads as if the teacher wrote it. Teachers can't edit their own bio in the app (only the admin can); the teacher API for it exists but no screen uses it, which matches the May design. A NUL byte in any other text field still gets the misleading "too long or out of range" message.
 
 Backend 949 passed, 4 skipped; Flutter 335 passed.
+
+### 2026-12-07 — old test paper uploads; text the database can't store
+
+A sweep of routes the plan never mentions turned up the teacher's old-test-paper upload (`/teacher/database/old-tests`). Tested as qay_teach2 on QA Years 1201 (unsuspended for the round, suspended again after), counting objects in MinIO before and after each upload.
+
+- **Bug (fixed) — a batch with one bad file stranded the good ones in storage.** Uploading two valid PDFs and then a text file renamed `.pdf` was refused with the right message, but the two valid PDFs had already been stored and no row pointed at them (2 new objects, 0 rows). Every file in a batch is now checked before any is stored, and if saving the rows fails afterwards, the files stored for that batch are removed. Live: the same batch → refused, 0 new objects.
+- **Bug (fixed) — a filename over 300 characters failed after the upload.** The original filename was cut to its 255-character column, but the paper's title was set to the uncut name (300-character column), so a 304-character name got "A value is too long or out of range." and left the file behind. The title now uses the cut name. Live: 304-character name → saved, title 255 characters. The AI's chapter and title are also cut to their columns now; an over-long answer failed the save and left the paper unclassified without a word.
+- **Bug (fixed) — a pasted NUL character got the wrong message everywhere.** Postgres refuses text containing NUL (SQLSTATE 22021), and every such refusal said "A value is too long or out of range.", which sends people trimming text that's short enough. It now says "The text contains a character that can't be saved. Retype it rather than pasting it." (`core/error_handlers.py`). Live on an old paper's chapter field.
+- **Leftover data, not removed:** local MinIO holds 323 old-paper files with no row, from 42 accounts that no longer exist (uploaded 10–18 Oct, 8 files each). They look like an earlier round's load-test accounts that were deleted directly in the database, not something the app does: deleting a pending user can't reach them (pending teachers can't upload), and the delete endpoint removes the file. Left as they are. My own test papers and the 3 objects stranded before the fix were removed.
+
+5 tests (`tests/test_old_test_upload.py`, `tests/test_error_handlers.py`). Backend 954 passed, 4 skipped.
