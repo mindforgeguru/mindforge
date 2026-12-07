@@ -2033,3 +2033,18 @@ A fresh iOS simulator build of today's changes, signed in as qay_stu_par (QA Yea
 - Not re-checked on the phone: the teacher's "Sunday is a day off" notice (checked on the web earlier today).
 
 Flutter 336 passed.
+
+### 2026-12-07 — can every screen be reached on a phone? (no further gaps)
+
+After the Faculty gap, I compared each role's wide-screen sidebar with its phone bottom bar and looked for another way in to every screen that only the sidebar lists:
+
+| Role | Sidebar-only screen | Way in on a phone |
+|---|---|---|
+| Student | Timetable, Homework, Broadcasts | Dashboard "See all" links |
+| Student | XP, Leaderboard | Dashboard XP card; Leaderboard from the XP screen |
+| Student, Parent | Faculty | **None before today** → "Our Faculty" card (fixed above) |
+| Parent | Homework | Dashboard "See all" (Homework Status / Recent Homework) |
+| Teacher | Homework, Broadcasts, Presentations | Dashboard links |
+| Admin | Teachers, Academic Year, Feedback, Broadcasts | Dashboard tiles |
+
+Faculty was the only screen with no way in on a phone. Checked by reading the navigation code, not by tapping each one.
