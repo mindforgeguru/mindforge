@@ -682,6 +682,21 @@ async def create_timetable_slot(
         raise HTTPException(status_code=422, detail=f"The school day has {per_day} periods.")
     if payload.start_time and payload.end_time and payload.end_time <= payload.start_time:
         raise HTTPException(status_code=422, detail="The period ends before it starts.")
+    from app.core.school_week import refuse_sunday, sunday_classes
+    if payload.slot_date.isoweekday() == 7:
+        already_there = (await db.execute(
+            select(TimetableSlot.id).where(
+                TimetableSlot.school_id == current_teacher.school_id,
+                TimetableSlot.grade == payload.grade,
+                TimetableSlot.slot_date == payload.slot_date,
+                TimetableSlot.period_number == payload.period_number,
+                TimetableSlot.is_holiday == False,  # noqa: E712
+            ).limit(1)
+        )).scalar_one_or_none() is not None
+        reason = refuse_sunday(payload.slot_date, sunday_on=sunday_classes(config),
+                               is_holiday=payload.is_holiday, already_there=already_there)
+        if reason:
+            raise HTTPException(status_code=422, detail=reason)
     if payload.teacher_id is not None and not payload.is_holiday:
         clash_grade = (await db.execute(
             select(TimetableSlot.grade).where(

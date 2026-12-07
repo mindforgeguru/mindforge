@@ -175,6 +175,10 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
         final isToday = _selectedDate.year == today.year &&
             _selectedDate.month == today.month &&
             _selectedDate.day == today.day;
+        // Sunday is a day off unless the admin turned on Sunday classes; the
+        // server refuses new Sunday periods then.
+        final dayOff = _selectedDate.weekday == DateTime.sunday &&
+            !(config?.enableWeekends ?? false);
 
 
         // ── Day header (mobile only) ───────────────────────────────────────
@@ -224,11 +228,23 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
                               color: AppColors.textMuted
                                   .withValues(alpha: 0.4)),
                           const SizedBox(height: 8),
-                          const Text('No classes on this day',
-                              style: TextStyle(
+                          Text(dayOff ? 'Sunday is a day off' : 'No classes on this day',
+                              style: const TextStyle(
                                   color: AppColors.textMuted,
                                   fontSize: 13)),
                           const SizedBox(height: 16),
+                          if (dayOff)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 32),
+                              child: Text(
+                                'Your school has Sunday classes turned off. '
+                                'The admin can turn them on in Timetable Configuration.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    color: AppColors.textMuted, fontSize: 12),
+                              ),
+                            )
+                          else
                           OutlinedButton.icon(
                             icon: const Icon(Icons.edit_calendar_outlined,
                                 size: 16),
@@ -482,6 +498,33 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
             .toList()
           ..sort((a, b) => a.periodNumber.compareTo(b.periodNumber));
         final isUpdate = existingSlots.isNotEmpty;
+        // A new Sunday timetable can't be saved while Sunday classes are off
+        // (the server refuses it). A Sunday saved before that can still be
+        // edited or deleted.
+        if (_selectedDate.weekday == DateTime.sunday &&
+            !(config?.enableWeekends ?? false) &&
+            !existingSlots.any((s) => !s.isHoliday)) {
+          // Scrollable, so pull-to-refresh still works here.
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(32, 60, 32, 24),
+            children: [
+              Icon(Icons.event_busy_outlined,
+                  size: 40, color: AppColors.textMuted.withValues(alpha: 0.4)),
+              const SizedBox(height: 8),
+              const Text('Sunday is a day off',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+              const SizedBox(height: 16),
+              const Text(
+                'Your school has Sunday classes turned off. '
+                'The admin can turn them on in Timetable Configuration.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
+            ],
+          );
+        }
 
         return teachersAsync.when(
           loading: () => const ShimmerList(itemCount: 4),

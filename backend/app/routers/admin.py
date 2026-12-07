@@ -1683,13 +1683,17 @@ async def update_timetable_config(
     # only `periods_per_day`, so a slot beyond it could not be seen, deleted or
     # have attendance taken, yet the attendance step still expected it. Past
     # days keep theirs: that is what was taught.
-    await db.execute(
+    cut = await db.execute(
         delete(TimetableSlot).where(
             TimetableSlot.school_id == current_admin.school_id,
             TimetableSlot.period_number > payload.periods_per_day,
             TimetableSlot.slot_date >= school_today(),
         )
     )
+    if cut.rowcount:
+        # Lessons were deleted school-wide; leave a record of it.
+        await _audit(db, current_admin.id, "cut_timetable_periods", "timetable", None,
+                     {"periods_per_day": payload.periods_per_day, "slots": cut.rowcount})
     await db.commit()
     await db.refresh(config)
     from app.core.cache import invalidate_timetable_config
@@ -1706,6 +1710,11 @@ async def update_timetable_config(
             "periods_per_day": payload.periods_per_day,
         },
     )
+    if cut.rowcount:
+        # Open timetable screens must drop the removed periods.
+        await publish_to_school(db, school_id=current_admin.school_id,
+                                payload={"event": "timetable_updated", "grade": None,
+                                         "deleted": True})
 
     return config
 

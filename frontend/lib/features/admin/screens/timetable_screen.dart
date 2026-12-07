@@ -44,6 +44,8 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
   bool _saving = false;
   // The form as loaded or last saved, to warn before edits are dropped.
   String? _savedSnapshot;
+  // Periods a day as loaded or last saved: lowering it deletes lessons.
+  int? _savedPeriods;
 
   String get _snapshot => '$_periodsPerDay|$_enableWeekends|'
       '${_periodTimes.map((p) => '${_formatTime(p.start)}-${_formatTime(p.end)}').join(',')}';
@@ -73,6 +75,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
     _syncPeriodTimes();
     _initialized = true;
     _savedSnapshot = _snapshot;
+    _savedPeriods = config?.periodsPerDay;
   }
 
   void _syncPeriodTimes() {
@@ -184,6 +187,32 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
       }
     }
 
+    final was = _savedPeriods;
+    if (was != null && _periodsPerDay < was) {
+      final dropped = _periodsPerDay + 1 == was
+          ? 'Period $was'
+          : 'Periods ${_periodsPerDay + 1}–$was';
+      final ok = await showDialog<bool>(
+        context: context,
+        useRootNavigator: false,
+        builder: (ctx) => AlertDialog(
+          title: Text('Cut the day to $_periodsPerDay periods?'),
+          content: Text(
+              '$dropped will be removed from today and every upcoming day, '
+              'for every grade, along with any lessons already planned in them. '
+              'Past days are kept.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Remove periods', style: TextStyle(color: AppColors.error)),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+
     setState(() => _saving = true);
     try {
       final api = ref.read(apiClientProvider);
@@ -202,6 +231,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
       });
       ref.invalidate(timetableConfigProvider);
       _savedSnapshot = _snapshot;
+      _savedPeriods = _periodsPerDay;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Timetable configuration saved!'),
@@ -322,9 +352,10 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
                         type: MaterialType.transparency,
                         child: SwitchListTile(
                           value: _enableWeekends,
-                          title: const Text('Enable Weekend Classes'),
-                          subtitle:
-                              const Text('Allow Saturday & Sunday scheduling'),
+                          title: const Text('Sunday Classes'),
+                          subtitle: const Text(
+                              'Let teachers plan periods on Sundays. '
+                              'Saturday is always a school day.'),
                           contentPadding: EdgeInsets.zero,
                           onChanged: (v) => setState(() => _enableWeekends = v),
                         ),
