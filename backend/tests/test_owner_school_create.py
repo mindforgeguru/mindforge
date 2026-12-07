@@ -60,13 +60,27 @@ async def test_explicit_slug_clash_still_names_the_slug():
     # thing to change.
     with pytest.raises(HTTPException) as exc:
         await create_school(
-            SchoolCreate(name="Greenwood Academy", slug="greenwood"),
+            SchoolCreate(name="Greenwood High", slug="greenwood"),
             db=_db_with_existing_school(),
             current_owner=MagicMock(),
         )
     assert exc.value.status_code == 409
     assert "'greenwood'" in exc.value.detail
     assert "slug" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_a_fresh_slug_does_not_let_a_duplicate_name_through():
+    # With a slug supplied the name check used to be skipped, so the login
+    # picker could list two "Greenwood Academy"s.
+    with pytest.raises(HTTPException) as exc:
+        await create_school(
+            SchoolCreate(name="greenwood  academy", slug="greenwood-2"),
+            db=_db_with_existing_school(),
+            current_owner=MagicMock(),
+        )
+    assert exc.value.status_code == 409
+    assert "Greenwood Academy" in exc.value.detail
 
 
 # ── names in Indian scripts ──────────────────────────────────────────────────

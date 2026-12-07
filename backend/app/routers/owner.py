@@ -133,6 +133,9 @@ async def create_school(
     """Onboard a new school. Slug is derived from the name when not supplied and
     must be unique across the platform."""
     rows = (await db.execute(select(School.name, School.slug))).all()
+    # Names must differ whether or not a slug is given: with a slug, a second
+    # "QA Years 1201" used to be accepted and the login picker showed two.
+    _refuse_duplicate_name(payload.name, [n for n, _ in rows])
     if payload.slug:
         slug = payload.slug
         if any(s == slug for _, s in rows):
@@ -145,7 +148,6 @@ async def create_school(
         # slug is then made unique. Slugs alone can't tell names apart: they
         # drop non-Latin letters, so every Hindi or Gujarati name was "school"
         # and the second one was refused as a duplicate.
-        _refuse_duplicate_name(payload.name, [n for n, _ in rows])
         slug = _unique_slug(_slugify(payload.name), {s for _, s in rows})
 
     school = School(

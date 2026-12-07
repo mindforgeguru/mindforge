@@ -1957,3 +1957,8 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 
 ### 2026-12-07 — the student fee ledger with no fee set
 - **Fixed:** with no fee set for the grade, a student's fee ledger PDF showed "Total Fee Rs.0.00 · Balance Due Rs.0.00" on a green box and ended with a green "FULLY PAID". Seen on qay_stu's 2028-29 ledger. It now says "No fee is set for Grade 8 in 2028-29.", shows "Not set" and "—" for the total and balance on a plain box, and ends with a grey "FEE NOT SET". With a fee set, the ledger is as before (same status function: "FULLY PAID" at ₹0 due, "BALANCE DUE: Rs.…" otherwise). Checked on the real ledger before and after. 916 backend tests pass (the PDF-building checks skip in the unit env, where reportlab is stubbed; I ran the status function in the backend container). School suspended again.
+
+### 2026-12-07 — the owner creating schools
+- **Fixed:** creating a school with a slug supplied skipped the duplicate-name check, so "qa years  1201" (slug `qa-dup-slug-test`) was accepted beside "QA Years 1201" and the login picker would list both. The owner console doesn't send a slug, but the API takes one. The name check now runs either way; re-run gives 409 "'qa years 1201' is too close to the existing school 'QA Years 1201'". The stray school was removed straight away. The existing slug-clash test now uses a different name; new case in `tests/test_owner_school_create.py`. 917 backend tests pass.
+- **Clean (code):** renaming checks the same look-alike rule; suspending clears the cached flag so it applies on the next request; a new admin's username and MPIN go through the same rules as registration.
+- **Noted:** a school's contact email and phone aren't checked for format (owner-only, not shown to families).
