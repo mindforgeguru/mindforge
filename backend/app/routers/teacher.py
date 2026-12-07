@@ -28,7 +28,7 @@ from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.subjects import normalize_subject
 from app.core.holiday_attendance import is_holiday, not_on_holiday, sync_attendance_xp
-from app.core.homework_review import locked_absent
+from app.core.homework_review import locked_absent, review_day, reviewable
 from app.core.chapter_match import chapter_contains, exact_chapter
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
@@ -1910,9 +1910,9 @@ async def _pending_hw_review_ids(
     review status is computed across all teachers in the grade.
 
     Holiday rule: a day is a working day iff a TimetableSlot exists, so HW
-    has no real "due date" — the next class day after creation is when it's
-    reviewed. We therefore drive review off the latest unreviewed HW for
-    the grade, regardless of due_date. Older unreviewed HW (rare in
+    without a due date is reviewed from the next class day after creation;
+    homework with one, from its due date (core/homework_review.py). We drive
+    review off the HW that came up for review most recently. Older unreviewed HW (rare in
     practice, only happens if review was skipped) are not gated; only the
     most recent one blocks new HW creation.
 
@@ -1921,7 +1921,6 @@ async def _pending_hw_review_ids(
 
     `today` is the school-local date (see core/school_time.py).
     """
-    today_start = school_day_start(today)
     year_start = await year_started_at(db, school_id)
 
     latest = (await db.execute(
@@ -1929,13 +1928,17 @@ async def _pending_hw_review_ids(
         .where(
             Homework.grade == grade,
             Homework.school_id == school_id,
-            Homework.created_at < today_start,
+            # Set before today and, if it has a due date, due by today
+            # (core/homework_review.py).
+            *reviewable(Homework, today),
             # Not last year's: this year's class never had it.
             since(Homework.created_at, year_start),
             # "No homework" markers carry no roster to review.
             Homework.is_no_homework == False,  # noqa: E712
         )
-        .order_by(Homework.created_at.desc())
+        # The one that came up for review most recently: a project due today
+        # comes before yesterday's no-due-date homework.
+        .order_by(review_day(Homework).desc(), Homework.created_at.desc())
         .limit(1)
     )).scalar_one_or_none()
     if latest is None:
@@ -2023,7 +2026,7 @@ async def create_homework(
             detail={
                 "code": "homework_review_pending",
                 "message": (
-                    "Record yesterday's homework completion before assigning "
+                    "Record the last homework's completion before assigning "
                     "new homework for this grade."
                 ),
                 "pending_homework_ids": pending,
@@ -2110,7 +2113,7 @@ async def mark_no_homework(
             detail={
                 "code": "homework_review_pending",
                 "message": (
-                    "Record yesterday's homework completion before marking "
+                    "Record the last homework's completion before marking "
                     "no homework for this grade."
                 ),
                 "pending_homework_ids": pending,
@@ -2687,7 +2690,7 @@ async def get_today_workflow(
             select(func.count()).select_from(Homework).where(
                 Homework.grade == grade,
                 Homework.school_id == current_teacher.school_id,
-                Homework.created_at < today_start,
+                *reviewable(Homework, today),
                 since(Homework.created_at, year_start),
                 Homework.is_no_homework == False,  # noqa: E712
             )

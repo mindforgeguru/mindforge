@@ -318,7 +318,7 @@ class _HomeworkTabState extends ConsumerState<_HomeworkTab> {
           const SnackBar(
             backgroundColor: AppColors.warning,
             content: Text(
-              "Mark yesterday's homework completion before marking no homework.",
+              "Mark the last homework's completion before marking no homework.",
             ),
           ),
         );
@@ -615,7 +615,7 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
         setState(() {
           _errorIsWarning = pending;
           _error = pending
-              ? "Mark yesterday's homework completion before assigning new homework."
+              ? "Mark the last homework's completion before assigning new homework."
               : 'Failed: ${apiErrorMessage(e)}';
         });
       }
