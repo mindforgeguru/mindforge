@@ -867,6 +867,16 @@ async def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic
 
 # ─── Report: Student Ledger ────────────────────────────────────────────────────
 
+def ledger_status(student: Dict[str, Any], fee_set: bool):
+    """The ledger's closing line and its colour. With no fee set there is
+    nothing to be "FULLY PAID" against."""
+    if not fee_set:
+        return "FEE NOT SET", colors.HexColor("#616161")
+    if student["balance_due"] <= 0:
+        return "FULLY PAID", colors.HexColor("#2E7D32")
+    return f"BALANCE DUE: Rs.{inr(student['balance_due'])}", colors.HexColor("#B71C1C")
+
+
 async def generate_student_ledger_report(student: Dict[str, Any], academic_year: str,
                                          school: Optional[Dict[str, Any]] = None) -> bytes:
     buffer = io.BytesIO()
@@ -907,9 +917,18 @@ async def generate_student_ledger_report(student: Dict[str, Any], academic_year:
         story.append(Spacer(1, 6*mm))
 
     # ── Summary ───────────────────────────────────────────────────────────────
+    # No fee set for the grade: a "Rs.0.00 due" on green read as settled.
+    fee_set = student.get("fee_set", True)
+    if not fee_set:
+        story.append(Paragraph(
+            f"No fee is set for Grade {student['grade']} in {academic_year}.",
+            styles["meta"]))
+        story.append(Spacer(1, 3*mm))
     summary_data = [
         ["Total Fee", "Total Paid", "Balance Due"],
-        [f"Rs.{inr(student['total_fee'])}", f"Rs.{inr(student['total_paid'])}", f"Rs.{inr(student['balance_due'])}"],
+        [f"Rs.{inr(student['total_fee'])}" if fee_set else "Not set",
+         f"Rs.{inr(student['total_paid'])}",
+         f"Rs.{inr(student['balance_due'])}" if fee_set else "—"],
     ]
     st = Table(summary_data, colWidths=[5.5*cm, 5.5*cm, 5.5*cm])
     st.setStyle(TableStyle([
@@ -919,7 +938,9 @@ async def generate_student_ledger_report(student: Dict[str, Any], academic_year:
         ("FONTSIZE", (0, 0), (-1, -1), 10),
         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
         ("BACKGROUND", (2, 1), (2, 1),
-         colors.HexColor("#FFEBEE") if student["balance_due"] > 0 else colors.HexColor("#E8F5E9")),
+         colors.white if not fee_set
+         else colors.HexColor("#FFEBEE") if student["balance_due"] > 0
+         else colors.HexColor("#E8F5E9")),
         ("FONTNAME", (0, 1), (-1, 1), _BOLD),
         ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#DDDDDD")),
         ("TOPPADDING", (0, 0), (-1, -1), 8),
@@ -956,8 +977,7 @@ async def generate_student_ledger_report(student: Dict[str, Any], academic_year:
         story.append(pt)
 
     story.append(Spacer(1, 6*mm))
-    status_text = "FULLY PAID" if student["balance_due"] <= 0 else f"BALANCE DUE: Rs.{inr(student['balance_due'])}"
-    status_color = colors.HexColor("#2E7D32") if student["balance_due"] <= 0 else colors.HexColor("#B71C1C")
+    status_text, status_color = ledger_status(student, fee_set)
     story.append(Paragraph(status_text, ParagraphStyle("status", parent=getSampleStyleSheet()["Normal"],
                                                         fontSize=13, fontName=_BOLD,
                                                         textColor=status_color, alignment=1, spaceAfter=4)))

@@ -37,3 +37,20 @@ def test_router_passes_the_flag():
     from app.routers import admin
     assert '"fee_set": fs is not None' in inspect.getsource(
         admin.download_pending_fees_report)
+
+
+def test_ledger_passes_the_flag():
+    import inspect
+    from app.routers import admin
+    assert '"fee_set": fs is not None' in inspect.getsource(
+        admin.download_student_ledger)
+
+
+def test_ledger_status_without_a_fee_is_not_fully_paid():
+    try:
+        from app.services.pdf_service import ledger_status
+    except Exception:
+        pytest.skip("reportlab stubbed in the unit env")
+    assert ledger_status({"balance_due": 0}, False)[0] == "FEE NOT SET"
+    assert ledger_status({"balance_due": 0}, True)[0] == "FULLY PAID"
+    assert ledger_status({"balance_due": 500}, True)[0].startswith("BALANCE DUE")

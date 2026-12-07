@@ -2233,6 +2233,7 @@ async def download_student_ledger(
         "total_fee": total_fee,
         "total_paid": total_paid,
         "balance_due": max(0.0, total_fee - total_paid),
+        "fee_set": fs is not None,
         "fee_breakdown": fee_breakdown,
         "payments": [
             {"id": p.id, "amount": float(p.amount), "paid_at": p.paid_at.isoformat(), "notes": p.notes}
