@@ -2076,3 +2076,15 @@ Flutter 342 passed.
 - **UI PASS (iPhone SE, qayears_admin, 2028-29):** temporary data was a ₹20,000 Grade 8 fee plus a ₹3,000 payment by qay_stu_sib, whose Grade 9 has no fee. The chips read Total Due ₹40,000, Collected ₹3,000, Balance **₹40,000**; the old chip would have read ₹37,000. The temporary fee and payment were deleted afterwards, and the school was suspended again.
 
 Flutter 343 passed.
+
+### 2026-12-07 — a repeated optional subject was charged twice on the admin's fee list
+
+A look for figures the app or server works out in more than one place.
+
+- **Bug (fixed).** The admin's user editor and sign-up checked that optional subjects were known but kept repeats. The admin's fee summary adds each listed subject's fee (`+=`); the student's and parent's Fees screens set it once. Reproduced on the local stack: qay_stu saved with `["economics", "economics"]` against a ₹20,000 + ₹5,000 Economics Grade 8 fee showed **₹30,000 owed on the admin's list and ₹25,000 on the student's own Fees screen**. The app's tick boxes can't send a repeat; a direct API call can. No local profile has one.
+- **Fix:** `_check_additional_subjects` now keeps each subject once, in order. 2 tests (`tests/test_additional_subjects_dedupe.py`), which fail without the fix.
+- **UI PASS (iPhone SE, qayears_admin, Fees → Payments, after the same duplicate save):** qay_stu shows Total ₹25,000, the same as `/student/fees`. qay_stu's subjects were reset to empty, and the temporary fee was deleted afterwards. The school was suspended again.
+- **Checked, fine:** the student's test review marks each answer on the phone. Run over all 210 local submissions, its Correct/Incorrect calls add up to the server's score every time, MCQ option shuffling included.
+- **Noted, not changed:** the admin fee lists (structures, payments) are cached for the whole session. A change made elsewhere, such as on another device or the web, appears only after pull-to-refresh. Seen live: after changes made through the API, the Payments tab still showed a deleted ₹3,000 payment until refreshed. Most of the app's lists work this way.
+
+Backend 956 passed.

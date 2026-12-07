@@ -23,6 +23,8 @@ def _check_additional_subjects(v: Optional[List[str]]) -> Optional[List[str]]:
         invalid = set(v) - VALID_SUBJECTS
         if invalid:
             raise ValueError(f"Invalid subjects: {invalid}. Allowed: {VALID_SUBJECTS}")
+        # Once each: the admin's fee summary charged a repeated subject twice.
+        v = list(dict.fromkeys(v))
     return v
 
 
