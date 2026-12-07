@@ -1004,9 +1004,14 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
       ref.invalidate(paymentInfoProvider);
       ref.invalidate(adminSetupStatusProvider);
       if (mounted) {
+        // Families only see an option they can pay to (the server's rule).
+        final payable = acct.isNotEmpty || upi.isNotEmpty || _qrUrl != null;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Option ${widget.slot} saved!'),
-            backgroundColor: AppColors.success));
+            content: Text(payable
+                ? 'Option ${widget.slot} saved!'
+                : "Option ${widget.slot} saved, but families won't see it until "
+                    'it has an account number, UPI ID or QR code.'),
+            backgroundColor: payable ? AppColors.success : AppColors.warning));
       }
     } catch (e) {
       if (mounted) {

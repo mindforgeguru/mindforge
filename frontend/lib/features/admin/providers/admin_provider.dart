@@ -162,7 +162,10 @@ final adminSetupStatusProvider = FutureProvider<AdminSetupStatus>((ref) async {
     academicYearDone: year != null,
     timetableDone: config != null,
     feesDone: fees.isNotEmpty,
-    paymentDone: payments.isNotEmpty,
+    // Done once families have something to pay to (the same rule their Pay
+    // tab uses); an option saved with every box empty doesn't count.
+    paymentDone: payments.any((p) =>
+        p.accountNumber != null || p.upiId != null || p.qrCodeUrl != null),
     logoDone: logoUrl != null,
   );
 });

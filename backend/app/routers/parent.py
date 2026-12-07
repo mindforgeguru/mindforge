@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 
+from app.core.payment_details import payable
 from app.core.optional_subjects import hide_untaken
 from app.core.database import get_db
 from app.core.security import get_current_parent
@@ -391,7 +392,10 @@ async def get_child_fees(
     payment_options = []
     for pi in payment_options_raw:
         # The schema gives qr_code_url as a media-proxy URL.
-        payment_options.append(PaymentInfoResponse.model_validate(pi))
+        option = PaymentInfoResponse.model_validate(pi)
+        # An option with no account, UPI ID or QR has nothing to pay to.
+        if payable(option):
+            payment_options.append(option)
 
     return StudentFeeSummary(
         student_id=profile.user_id,

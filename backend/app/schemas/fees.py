@@ -82,7 +82,33 @@ class PaymentInfoCreate(BaseModel):
     account_number: Optional[Text(50)] = None
     ifsc: Optional[Text(20)] = None
     upi_id: Optional[Text(100)] = None
-    qr_code_url: Optional[Text(500)] = None
+    # No qr_code_url: the QR is set only by uploading an image
+    # (POST /fees/payment-info/{slot}/qr). Taking a URL here let any address
+    # be shown to parents as the school's payment QR.
+
+    @field_validator("label", "bank_name", "branch", "account_holder", mode="after")
+    @classmethod
+    def _blank_is_unset(cls, v):
+        from app.core.payment_details import blank_to_none
+        return blank_to_none(v)
+
+    @field_validator("ifsc", mode="after")
+    @classmethod
+    def _ifsc(cls, v):
+        from app.core.payment_details import clean_ifsc
+        return clean_ifsc(v)
+
+    @field_validator("upi_id", mode="after")
+    @classmethod
+    def _upi(cls, v):
+        from app.core.payment_details import clean_upi
+        return clean_upi(v)
+
+    @field_validator("account_number", mode="after")
+    @classmethod
+    def _account(cls, v):
+        from app.core.payment_details import clean_account_number
+        return clean_account_number(v)
 
 
 class PaymentInfoResponse(BaseModel):
@@ -99,6 +125,14 @@ class PaymentInfoResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+    @field_validator("label", "bank_name", "branch", "account_holder",
+                     "account_number", "ifsc", "upi_id")
+    @classmethod
+    def _blank_is_unset(cls, v):
+        # Rows saved before 2026-12-07 hold "" for every box left empty.
+        from app.core.payment_details import blank_to_none
+        return blank_to_none(v)
 
     @field_validator("qr_code_url")
     @classmethod

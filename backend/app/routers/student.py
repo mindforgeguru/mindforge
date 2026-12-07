@@ -13,6 +13,7 @@ from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
+from app.core.payment_details import payable
 from app.core.ranking import competition_rank
 from app.core.optional_subjects import OPTIONAL_SUBJECTS, hide_untaken, takes_subject, takes_subject_clause
 from app.core.database import get_db
@@ -1679,7 +1680,9 @@ async def get_my_fees(
     payment_options_raw = pi_result.scalars().all()
 
     # The schema gives qr_code_url as a media-proxy URL.
-    payment_options = [PaymentInfoResponse.model_validate(pi) for pi in payment_options_raw]
+    # An option with no account, UPI ID or QR has nothing to pay to.
+    payment_options = [o for o in (PaymentInfoResponse.model_validate(pi)
+                                   for pi in payment_options_raw) if payable(o)]
 
     return StudentFeeSummary(
         student_id=current_student.id,
