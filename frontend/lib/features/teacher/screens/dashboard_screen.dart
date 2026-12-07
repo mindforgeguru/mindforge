@@ -1597,11 +1597,15 @@ class _TodayWorkflowCard extends StatelessWidget {
               const SizedBox(height: 6),
               const Divider(height: 1, color: AppColors.divider),
               const SizedBox(height: 10),
-              const Row(
+              // Grey steps (attendance on a day without lessons, a review
+              // with nothing due) had no entry, so they read as unexplained.
+              const Wrap(
+                spacing: 16,
+                runSpacing: 6,
                 children: [
                   _LegendDot(color: _doneColor, label: 'Done'),
-                  SizedBox(width: 16),
                   _LegendDot(color: _pendingColor, label: 'Pending'),
+                  _LegendDot(color: AppColors.textMuted, label: 'Not needed today'),
                 ],
               ),
             ],
