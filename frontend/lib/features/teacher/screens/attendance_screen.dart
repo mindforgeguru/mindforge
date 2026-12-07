@@ -196,9 +196,9 @@ class _AttendanceCalendarDialogState
 
               SizedBox(height: _s(context, 8, min: 6, max: 10)),
 
-              // Weekday labels (Sun-first)
+              // Weekday labels (Monday-first, like every other calendar)
               Row(
-                children: ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+                children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
                     .map((d) => Expanded(
                           child: Center(
                             child: FittedBox(
@@ -274,7 +274,7 @@ class _AttendanceCalendarDialogState
 
   Widget _buildGrid(Set<String> markedDates, DateTime today) {
     final firstDay = DateTime(_displayMonth.year, _displayMonth.month, 1);
-    final startOffset = firstDay.weekday % 7; // Sun=0, Mon=1…Sat=6
+    final startOffset = firstDay.weekday - 1; // Mon=0 … Sun=6
     final daysInMonth =
         DateTime(_displayMonth.year, _displayMonth.month + 1, 0).day;
     final totalCells = ((startOffset + daysInMonth + 6) ~/ 7) * 7;

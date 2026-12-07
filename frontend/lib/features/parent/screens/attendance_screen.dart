@@ -363,7 +363,9 @@ class _MonthNavigator extends StatelessWidget {
 // ─── Weekday label row ────────────────────────────────────────────────────────
 
 class _WeekdayRow extends StatelessWidget {
-  static const _labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  // Monday-first, like the timetable and the student's calendar: this one
+  // alone started on Sunday, so the same date sat in a different column.
+  static const _labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   @override
   Widget build(BuildContext context) {
@@ -410,7 +412,7 @@ class _CalendarGrid extends StatelessWidget {
           ((constraints.maxWidth / 7) - 2).clamp(0.0, 40.0);
 
       final firstDay = DateTime(month.year, month.month, 1);
-      final startOffset = firstDay.weekday % 7;
+      final startOffset = firstDay.weekday - 1; // Mon=0 … Sun=6
       final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
       final today = schoolNow();
       final totalCells = (startOffset + daysInMonth + 6) ~/ 7 * 7;
