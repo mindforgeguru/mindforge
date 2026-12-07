@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/attendance_month.dart';
 import '../../../core/utils/school_time.dart';
 import '../../../core/models/attendance.dart';
 import '../../../core/theme/app_theme.dart';
@@ -90,20 +91,10 @@ class _StudentAttendanceScreenState
         ),
         data: (records) {
           final statusMap = _buildStatusMap(records);
-          final monthRecords = records.where((r) =>
-              r.date.year == _displayMonth.year &&
-              r.date.month == _displayMonth.month).toList();
-          final Set<String> presentDays = {};
-          final Set<String> recordedDays = {};
-          for (final r in monthRecords) {
-            final key = _dateKey(r.date);
-            recordedDays.add(key);
-            if (r.isPresent) presentDays.add(key);
-          }
-          final totalDays = recordedDays.length;
-          final presentCount = presentDays.length;
-          final absentCount = totalDays - presentCount;
-          final pct = totalDays > 0 ? (presentCount / totalDays * 100) : 0.0;
+          // Days for the pills, periods for the percentage (see AttendanceMonth).
+          final month = AttendanceMonth.of(records, _displayMonth);
+          final totalDays = month.totalDays;
+          final pct = month.percentage;
           final pctColor = pct >= 75 ? AppColors.success : pct >= 50 ? AppColors.warning : AppColors.error;
 
           return SingleChildScrollView(
@@ -135,9 +126,9 @@ class _StudentAttendanceScreenState
                       ),
                       const SizedBox(height: 10),
                       Row(children: [
-                        Expanded(child: _StatPill(label: 'Present', value: '$presentCount', color: AppColors.success)),
-                        Expanded(child: _StatPill(label: 'Absent', value: '$absentCount', color: AppColors.error)),
-                        Expanded(child: _StatPill(label: 'Total', value: '$totalDays', color: AppColors.primary)),
+                        Expanded(child: _StatPill(label: 'Present', value: '${month.presentDays}', color: AppColors.success)),
+                        Expanded(child: _StatPill(label: 'Partial', value: '${month.partialDays}', color: AppColors.warning)),
+                        Expanded(child: _StatPill(label: 'Absent', value: '${month.absentDays}', color: AppColors.error)),
                       ]),
                       const SizedBox(height: 12),
                       ClipRRect(
@@ -151,7 +142,7 @@ class _StudentAttendanceScreenState
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        totalDays == 0 ? 'No records this month' : 'Attendance: ${pct.toStringAsFixed(1)}%',
+                        totalDays == 0 ? 'No records this month' : 'Attendance: ${pct.toStringAsFixed(1)}% of periods',
                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13,
                             color: totalDays == 0 ? AppColors.textMuted : pctColor),
                       ),
@@ -224,20 +215,10 @@ class _StudentAttendanceScreenState
                     ),
                     data: (records) {
                       final statusMap = _buildStatusMap(records);
-                      final monthRecords = records.where((r) =>
-                          r.date.year == _displayMonth.year &&
-                          r.date.month == _displayMonth.month).toList();
-                      final Set<String> presentDays = {};
-                      final Set<String> recordedDays = {};
-                      for (final r in monthRecords) {
-                        final key = _dateKey(r.date);
-                        recordedDays.add(key);
-                        if (r.isPresent) presentDays.add(key);
-                      }
-                      final totalDays = recordedDays.length;
-                      final presentCount = presentDays.length;
-                      final absentCount = totalDays - presentCount;
-                      final pct = totalDays > 0 ? (presentCount / totalDays * 100) : 0.0;
+                      // Days for the pills, periods for the percentage (see AttendanceMonth).
+                      final month = AttendanceMonth.of(records, _displayMonth);
+                      final totalDays = month.totalDays;
+                      final pct = month.percentage;
                       final pctColor = pct >= 75 ? AppColors.success : pct >= 50 ? AppColors.warning : AppColors.error;
 
                       return SingleChildScrollView(
@@ -274,9 +255,9 @@ class _StudentAttendanceScreenState
                                 style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.primary)),
                             const SizedBox(height: 12),
                             Row(children: [
-                              Expanded(child: _StatPill(label: 'Present', value: '$presentCount', color: AppColors.success)),
-                              Expanded(child: _StatPill(label: 'Absent', value: '$absentCount', color: AppColors.error)),
-                              Expanded(child: _StatPill(label: 'Total', value: '$totalDays', color: AppColors.primary)),
+                              Expanded(child: _StatPill(label: 'Present', value: '${month.presentDays}', color: AppColors.success)),
+                              Expanded(child: _StatPill(label: 'Partial', value: '${month.partialDays}', color: AppColors.warning)),
+                              Expanded(child: _StatPill(label: 'Absent', value: '${month.absentDays}', color: AppColors.error)),
                             ]),
                             const SizedBox(height: 14),
                             ClipRRect(
@@ -290,7 +271,7 @@ class _StudentAttendanceScreenState
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              totalDays == 0 ? 'No records this month' : 'Attendance: ${pct.toStringAsFixed(1)}%',
+                              totalDays == 0 ? 'No records this month' : 'Attendance: ${pct.toStringAsFixed(1)}% of periods',
                               textAlign: TextAlign.center,
                               style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 13,
                                   color: totalDays == 0 ? AppColors.textMuted : pctColor),
@@ -345,20 +326,10 @@ class _StudentAttendanceScreenState
         ),
         data: (records) {
           final statusMap = _buildStatusMap(records);
-          final monthRecords = records.where((r) =>
-              r.date.year == _displayMonth.year &&
-              r.date.month == _displayMonth.month).toList();
-          final Set<String> presentDays = {};
-          final Set<String> recordedDays = {};
-          for (final r in monthRecords) {
-            final key = _dateKey(r.date);
-            recordedDays.add(key);
-            if (r.isPresent) presentDays.add(key);
-          }
-          final totalDays = recordedDays.length;
-          final presentCount = presentDays.length;
-          final absentCount = totalDays - presentCount;
-          final pct = totalDays > 0 ? (presentCount / totalDays * 100) : 0.0;
+          // Days for the pills, periods for the percentage (see AttendanceMonth).
+          final month = AttendanceMonth.of(records, _displayMonth);
+          final totalDays = month.totalDays;
+          final pct = month.percentage;
           final pctColor = pct >= 75 ? AppColors.success : pct >= 50 ? AppColors.warning : AppColors.error;
           final sw = MediaQuery.of(context).size.width;
           final hPad = (sw * 0.04).clamp(12.0, 20.0);
@@ -405,9 +376,9 @@ class _StudentAttendanceScreenState
                         ),
                         SizedBox(height: _s(context, 16, min: 10, max: 20)),
                         Row(children: [
-                          Expanded(child: _StatPill(label: 'Present', value: '$presentCount', color: AppColors.success)),
-                          Expanded(child: _StatPill(label: 'Absent', value: '$absentCount', color: AppColors.error)),
-                          Expanded(child: _StatPill(label: 'Total Days', value: '$totalDays', color: AppColors.primary)),
+                          Expanded(child: _StatPill(label: 'Present', value: '${month.presentDays}', color: AppColors.success)),
+                          Expanded(child: _StatPill(label: 'Partial', value: '${month.partialDays}', color: AppColors.warning)),
+                          Expanded(child: _StatPill(label: 'Absent', value: '${month.absentDays}', color: AppColors.error)),
                         ]),
                         SizedBox(height: _s(context, 20, min: 14, max: 26)),
                         ClipRRect(
@@ -423,7 +394,7 @@ class _StudentAttendanceScreenState
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            totalDays == 0 ? 'No records this month' : 'Attendance: ${pct.toStringAsFixed(1)}%',
+                            totalDays == 0 ? 'No records this month' : 'Attendance: ${pct.toStringAsFixed(1)}% of periods',
                             style: GoogleFonts.poppins(fontWeight: FontWeight.w700,
                                 fontSize: _fs(context, 15, min: 12, max: 17),
                                 color: totalDays == 0 ? AppColors.textMuted : pctColor),

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/attendance_month.dart';
 import '../../../core/utils/school_time.dart';
 import '../../../core/models/attendance.dart';
 import '../../../core/theme/app_theme.dart';
@@ -106,22 +107,10 @@ class _ParentAttendanceScreenState
         data: (records) {
           final statusMap = _buildStatusMap(records);
 
-          final monthRecords = records.where((r) =>
-              r.date.year == _displayMonth.year &&
-              r.date.month == _displayMonth.month).toList();
-
-          final Set<String> presentDays = {};
-          final Set<String> recordedDays = {};
-          for (final r in monthRecords) {
-            final key = _dateKey(r.date);
-            recordedDays.add(key);
-            if (r.isPresent) presentDays.add(key);
-          }
-
-          final totalDays = recordedDays.length;
-          final presentCount = presentDays.length;
-          final absentCount = totalDays - presentCount;
-          final pct = totalDays > 0 ? (presentCount / totalDays * 100) : 0.0;
+          // Days for the pills, periods for the percentage (see AttendanceMonth).
+          final month = AttendanceMonth.of(records, _displayMonth);
+          final totalDays = month.totalDays;
+          final pct = month.percentage;
           final pctColor = pct >= 75
               ? AppColors.success
               : pct >= 50
@@ -201,25 +190,43 @@ class _ParentAttendanceScreenState
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
                               Expanded(
+
                                 child: _StatPill(
+
                                   label: 'Present',
-                                  value: '$presentCount',
+
+                                  value: '${month.presentDays}',
+
                                   color: AppColors.success,
+
                                 ),
+
                               ),
                               Expanded(
+
                                 child: _StatPill(
+
+                                  label: 'Partial',
+
+                                  value: '${month.partialDays}',
+
+                                  color: AppColors.warning,
+
+                                ),
+
+                              ),
+                              Expanded(
+
+                                child: _StatPill(
+
                                   label: 'Absent',
-                                  value: '$absentCount',
+
+                                  value: '${month.absentDays}',
+
                                   color: AppColors.error,
+
                                 ),
-                              ),
-                              Expanded(
-                                child: _StatPill(
-                                  label: 'Total Days',
-                                  value: '$totalDays',
-                                  color: AppColors.primary,
-                                ),
+
                               ),
                             ],
                           ),
@@ -240,7 +247,7 @@ class _ParentAttendanceScreenState
                             child: Text(
                               totalDays == 0
                                   ? 'No records this month'
-                                  : 'Attendance: ${pct.toStringAsFixed(1)}%',
+                                  : 'Attendance: ${pct.toStringAsFixed(1)}% of periods',
                               style: GoogleFonts.poppins(
                                 fontWeight: FontWeight.w700,
                                 fontSize: _fs(context, 13, min: 11, max: 16),

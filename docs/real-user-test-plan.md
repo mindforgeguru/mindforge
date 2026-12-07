@@ -2048,3 +2048,11 @@ After the Faculty gap, I compared each role's wide-screen sidebar with its phone
 | Admin | Teachers, Academic Year, Feedback, Broadcasts | Dashboard tiles |
 
 Faculty was the only screen with no way in on a phone. Checked by reading the navigation code, not by tapping each one.
+
+### 2026-12-07 — the month attendance card counted part-days as present (user's decision)
+
+- **Bug (fixed).** Attendance is taken per period, but the month card on the student and parent Attendance screens counted days: any present period made the day "Present". A student at 1 of 6 periods showed **Present 1, Absent 0, 100%** for the month, while the dashboard and summary (which count periods) said about 17%, and the calendar coloured the same day as Partial. Local data has 20 such part-days. The 30 Nov check missed it because its month had no part-day.
+- **User's choice: periods for the percentage, plus a Partial count.** New `core/utils/attendance_month.dart` (`AttendanceMonth.of`), used by all four copies of the card (student phone, student wide, student embedded in Timetable, parent). The pills are now Present / Partial / Absent days, in the calendar's colours, and the line reads "Attendance: N% of periods". 3 unit tests (`test/attendance_month_test.dart`).
+- **UI PASS (iPhone SE, qay_stu_par → qay_stu, December):** with temporary rows (4 Dec: 3 of 3 periods present; 7 Dec: 1 of 3) the card shows Present 1, Partial 1, Absent 0 and "Attendance: 66.7% of periods"; the calendar shows 4 Dec green and 7 Dec as Partial. The old card would have said Present 2, Absent 0, 100%. The temporary rows were deleted afterwards.
+
+Flutter 339 passed.
