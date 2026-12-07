@@ -789,6 +789,15 @@ def _report_footer(story: list, school: Optional[Dict[str, Any]] = None) -> None
 
 # ─── Report: Pending Fees (grade-wise) ────────────────────────────────────────
 
+def unset_fee_grades(summaries: List[Dict[str, Any]]) -> List[tuple]:
+    """(grade, number of students) for grades whose fee isn't set."""
+    counts: Dict[int, int] = {}
+    for s in summaries:
+        if s.get("fee_set") is False:
+            counts[s["grade"]] = counts.get(s["grade"], 0) + 1
+    return sorted(counts.items())
+
+
 async def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic_year: str,
                                        school: Optional[Dict[str, Any]] = None) -> bytes:
     from collections import defaultdict
@@ -808,6 +817,10 @@ async def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic
     for s in summaries:
         if s["balance_due"] > 0:
             by_grade[s["grade"]].append(s)
+    # A grade with no fee set has a ₹0 balance, so its students were left out
+    # without a word, and a school that hadn't entered any fee got "No pending
+    # fees found" — read as everyone having paid.
+    unset = unset_fee_grades(summaries)
 
     if not by_grade:
         story.append(Paragraph("No pending fees found for this academic year.", styles["meta"]))
@@ -848,6 +861,11 @@ async def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic
                            fontSize=12, fontName=_BOLD,
                            textColor=BRAND_PURPLE, alignment=2, spaceAfter=4)))
 
+    if unset:
+        story.append(Paragraph(
+            "Not included: no fee is set for " + ", ".join(
+                f"Grade {g} ({n} student{'' if n == 1 else 's'})" for g, n in unset)
+            + f" in {academic_year}.", styles["meta"]))
     _report_footer(story, school)
     doc.build(story)
     pdf_bytes = buffer.getvalue()

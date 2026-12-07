@@ -2150,6 +2150,7 @@ async def download_pending_fees_report(
             "total_fee": total_fee,
             "total_paid": total_paid,
             "balance_due": max(0.0, total_fee - total_paid),
+            "fee_set": fs is not None,
         })
 
     pdf_bytes = await pdf_service.generate_pending_fees_report(
