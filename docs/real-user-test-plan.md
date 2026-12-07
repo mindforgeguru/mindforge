@@ -2088,3 +2088,16 @@ A look for figures the app or server works out in more than one place.
 - **Noted, not changed:** the admin fee lists (structures, payments) are cached for the whole session. A change made elsewhere, such as on another device or the web, appears only after pull-to-refresh. Seen live: after changes made through the API, the Payments tab still showed a deleted ₹3,000 payment until refreshed. Most of the app's lists work this way.
 
 Backend 956 passed.
+
+### 2026-12-07 — a student moved to another grade dropped out of the attendance report
+
+A comparison of every place attendance percentages are worked out: the student's and parent's summaries, the student dashboard, the class leaderboard and the admin's attendance report.
+
+- **Checked, fine:** on all 740 local attendance rows (89 students), each student's own summary and the admin report's default (this-year) range give the same present/total figures.
+- **Bug (fixed) — moving a student between grades.** The report counted only rows tagged with the report's grade, and lists only the grade's current students. A student the admin moved from Grade 8 to 9, for example to correct a wrong placement, then had their Grade 8 periods in **neither** report, while their own and their parent's percentage still counted them. Reproduced: qay_xp with 3 present Grade 8 periods on 2 Dec, then moved to Grade 9, showed **0 present, 0 absent, "—"** on the Grade 9 report and wasn't on the Grade 8 one.
+- **Fix:** the report now counts the listed students' periods in the range, whatever grade they were taken in. The marks report already worked this way. Source test in `tests/test_report_students.py`.
+- **UI PASS (iPhone SE, qayears_admin, Reports → Class Reports → Grade 9 → Download Attendance PDF, opened in Preview):** qay_xp shows **3 present, 0 absent, 100.0%**. The temporary rows were deleted, qay_xp was moved back to Grade 8, and the school was suspended again.
+- **Checked, fine:** the missed-test sweep only fills in zeros for tests not yet fully marked, so a student moved later doesn't get zeros backdated for the new grade's earlier tests. Homework lists for student, parent and dashboard use the same rules.
+- **Noted, not changed:** the parent dashboard's `child_tests` list leaves out the optional-subject filter that `/parent/child/tests` applies, but the app never reads that field.
+
+Backend 957 passed.

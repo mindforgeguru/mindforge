@@ -2351,13 +2351,17 @@ async def download_attendance_report(
     start, end, label = await _report_window(db, current_admin.school_id, from_date, to_date)
     students = await _grade_students(db, current_admin.school_id, grade, start, end,
                                      await _year_start_moment(db, current_admin.school_id, from_date, start))
+    # The listed students' periods, whatever grade they were taken in: by
+    # grade, a student moved from 8 to 9 had their Grade 8 periods in neither
+    # report, though their own percentage counts them. Marks work the same way.
+    ids = [sid for sid, _ in students]
     marks = (await db.execute(
         select(Attendance.student_id, Attendance.status)
         .where(Attendance.school_id == current_admin.school_id,
-               Attendance.grade == grade,
+               Attendance.student_id.in_(ids),
                Attendance.date >= start, Attendance.date <= end,
                not_on_holiday(current_admin.school_id))
-    )).all()
+    )).all() if ids else []
     rows = attendance_rows(students, [(sid, st.value if hasattr(st, "value") else st)
                                       for sid, st in marks])
     pdf = await pdf_service.generate_attendance_report(
