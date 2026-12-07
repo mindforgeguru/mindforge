@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/school_time.dart' as school_time;
 import '../../../core/models/homework.dart'
     show HomeworkModel, StudentHomeworkCompletion;
 import '../../../core/theme/app_theme.dart';
@@ -179,10 +180,7 @@ class _HomeworkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isOnline = hw.isOnlineTest;
-    final isDueSoon = hw.dueDate != null &&
-        hw.dueDate!.isAfter(DateTime.now()) &&
-        hw.dueDate!.isBefore(
-            DateTime.now().add(const Duration(days: 2)));
+    final isDueSoon = school_time.isDueSoon(hw.dueDate);
     final pad = _s(context, 14, min: 10, max: 20);
 
     return LayoutBuilder(builder: (context, constraints) {
@@ -225,7 +223,9 @@ class _HomeworkCard extends StatelessWidget {
                 if (hw.dueDate != null) ...[
                   const Spacer(),
                   Text(
-                    'Due ${DateFormat('dd MMM').format(hw.dueDate!)}',
+                    school_time.schoolDaysUntil(hw.dueDate!) == 0
+                        ? 'Due today'
+                        : 'Due ${DateFormat('dd MMM').format(hw.dueDate!)}',
                     style: GoogleFonts.poppins(
                       fontSize: _fs(context, 10, min: 9, max: 12),
                       fontWeight: FontWeight.w600,

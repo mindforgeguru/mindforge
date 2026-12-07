@@ -29,3 +29,24 @@ Duration untilNextSchoolDay() {
       DateTime.utc(s.year, s.month, s.day + 1, 0, 1).subtract(_schoolOffset);
   return nextUtc.difference(nowUtc);
 }
+
+/// Whole school days from today to [date]'s calendar day: 0 = today,
+/// 1 = tomorrow, negative = past. Dates are compared as calendar days in UTC
+/// so a DST change on the phone can't make a day 23 hours long.
+int schoolDaysUntil(DateTime date) {
+  final n = schoolNow();
+  final today = DateTime.utc(n.year, n.month, n.day);
+  final day = DateTime.utc(date.year, date.month, date.day);
+  return day.difference(today).inDays;
+}
+
+/// Homework due today, tomorrow or the day after (school calendar).
+///
+/// Due dates are date-only, so they parse as midnight. The old check
+/// `due.isAfter(DateTime.now())` was false all day for homework due today,
+/// so the most urgent homework was the one that lost its highlight.
+bool isDueSoon(DateTime? due) {
+  if (due == null) return false;
+  final d = schoolDaysUntil(due);
+  return d >= 0 && d <= 2;
+}

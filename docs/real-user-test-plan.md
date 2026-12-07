@@ -1921,3 +1921,8 @@ Test school renamed to 115 characters, a student to 52, plus a long announcement
 
 ### 2026-12-05 — sweeps re-run after this week's changes
 - GET sweep 1,684 requests and malformed-body sweep 3,856: no 500s, nothing in the server log. Row counts of 13 tables identical before and after the write sweep (checked non-empty; a first attempt's count command failed under zsh and was re-run).
+
+### 2026-12-07 — homework due dates from the student's and parent's side
+- **Bug fixed: homework due today lost its "due soon" highlight.** Due dates are date-only, so they arrive as midnight, and the student and parent cards checked `due.isAfter(now)`, which is false all day on the due date. The most urgent homework looked like any other, while homework due in two days was highlighted. The check also used the phone's clock, not school time. New `isDueSoon` / `schoolDaysUntil` in `core/utils/school_time.dart` compare calendar days in school time: today, tomorrow and the day after are highlighted, and today's card reads "Due today". `test/unit/homework_due_soon_test.dart`.
+- Checked in the web build as qay_stu with three homework rows (due today, tomorrow, in five days): today and tomorrow highlighted, today reads "Due today", the later one plain. Rows deleted, school 975 suspended again. The parent card uses the same code; not looked at separately. 331 Flutter tests pass.
+- **Noted:** past-due homework has no "overdue" styling; it just shows its date.
