@@ -1439,6 +1439,17 @@ async def update_test_questions(
             status_code=409,
             detail="Students have already started this test, so its questions can no longer be changed.",
         )
+    # Offline marks are grades, not submissions, so the lock above never
+    # applied: a marked 50-mark paper could be cut to 20, leaving 45/50 marks
+    # under a 20-mark test and the sheet refusing to save them again.
+    marked = (await db.execute(
+        select(func.count()).select_from(Grade).where(Grade.test_id == test.id)
+    )).scalar_one()
+    if marked:
+        raise HTTPException(
+            status_code=409,
+            detail="Marks have already been entered for this test, so its questions can no longer be changed.",
+        )
 
     questions = payload.questions
     refusal = empty_paper_error(published=test.is_published, questions=questions)

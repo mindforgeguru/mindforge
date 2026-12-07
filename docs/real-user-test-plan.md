@@ -2114,3 +2114,17 @@ Backend 957 passed.
 - **Not changed:** the admin's Balance chip still adds up only what is owed; refunds aren't netted against it. The pending-fees PDF lists only students who owe.
 
 Backend 962 passed; Flutter 345 passed.
+
+### 2026-12-07 — a marked offline test could have its paper cut
+
+- **Checked, fine (some notes from earlier rounds were out of date):**
+  - **Period numbers:** timetable slots and attendance are refused beyond the school's periods per day.
+  - **Period times:** an admin can't save periods out of order, overlapping, or ending before they start.
+  - **Presentation progress:** it is capped at the deck's length.
+  - **Parents with two children:** every screen reloads for the selected child, and the selection is cleared on logout.
+- **Bug (fixed).** Online tests lock their questions once a student starts, but offline marks are saved as grades rather than attempts, so that lock never applied to offline tests. Reproduced: a 50-mark offline paper with qay_stu marked 45 was cut to 4 questions (20 marks). The test then said 20 marks while the mark stayed 45/50, and saving the sheet again was refused with **"marks_obtained must be between 0 and 20.0"** until the earlier mark was lowered.
+- **Fix:** editing the questions of a test that has any saved mark is refused: "Marks have already been entered for this test, so its questions can no longer be changed." Source test `tests/test_offline_paper_lock.py`.
+- **UI PASS (iPhone SE, qay_teach2, Tests → Offline Tests → the test → delete question 1 → Save):** the red bar reads "Save failed: Marks have already been entered for this test, so its questions can no longer be changed." The stored paper stays at 50 marks. The temporary test (inserted directly, since creating one needs the AI service) and its mark were deleted, and the school was suspended again.
+- **Noted, not changed:** the editor still offers edit and delete on a marked test's questions and only refuses at Save. Offline marks are checked against the test's grade but not against an optional subject's opt-in.
+
+Backend 963 passed.
