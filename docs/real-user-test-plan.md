@@ -2024,3 +2024,12 @@ Read-through plus live calls on local data; nothing changed.
 - **Recording a fee payment:** future dates, overpayment, other schools' students and double taps (idempotency key) are already refused. Payment totals aren't scoped to a year, which is correct here because Close Year retires the student accounts and next year's class registers new ones. **PASS.**
 - **Presentation period logs:** double taps, going backwards and repeat quizzes are guarded. The period number is capped at 12, not at the school's periods per day, so the API accepts "period 9" in a 6-period school. The app's picker doesn't offer it. Not changed.
 - **`/teacher/tests/{id}/pdf-urls`:** no screen uses it (the app downloads through `download-pdf`). It's owner-checked and offline-only. Left in place.
+
+### 2026-12-07 — Faculty page on phones (iPhone SE)
+
+A fresh iOS simulator build of today's changes, signed in as qay_stu_par (QA Years 1201, unsuspended for the check), to see this morning's bio "Read more" on a real phone layout.
+
+- **Bug (fixed) — students and parents couldn't reach the Faculty page on a phone.** It was linked only from the wide-screen sidebar. The phone bottom bar has five tabs (parent: Home, Attendance, Timetable, Grades, Fees; student: Home, Grades, Tests, Attendance, Fees) and no dashboard or profile link led to it, so on iPhone and Android it couldn't be opened at all. The earlier 375 pt web check only got there by typing the address. New shared `core/widgets/faculty_link_card.dart`: an "Our Faculty · Meet your teachers" card on the student and parent dashboards, just above "Report a problem". **UI PASS (iPhone SE, parent):** the card shows at the bottom of the dashboard; tapping it opens Our Faculty; a 270-character bio shows three lines and Read more, which opens the whole bio with Show less; Back returns to the dashboard. Widget test `test/faculty_link_card_test.dart`. The student dashboard has the same card from the same code; not tapped through on the phone.
+- Not re-checked on the phone: the teacher's "Sunday is a day off" notice (checked on the web earlier today).
+
+Flutter 336 passed.

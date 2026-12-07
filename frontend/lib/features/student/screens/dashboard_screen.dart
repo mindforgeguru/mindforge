@@ -27,6 +27,7 @@ import '../../../core/widgets/badge_dot.dart';
 import '../../../core/widgets/chapter_rings_box.dart';
 import '../../../core/widgets/holiday_banner.dart';
 import '../../../core/widgets/report_problem_dialog.dart';
+import '../../../core/widgets/faculty_link_card.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/student_provider.dart';
@@ -744,6 +745,15 @@ class _StudentDashboardScreenState
                         )).toList(),
                       );
               },
+            ),
+          ),
+          // ── Our Faculty — phones have no other way to the Faculty page ──
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(_s(context, 16, min: 12, max: 20), 4,
+                  _s(context, 16, min: 12, max: 20), 8),
+              child: const FacultyLinkCard(
+                  route: '${RouteNames.studentDashboard}/faculty'),
             ),
           ),
           // ── Report a problem — small button at the bottom of the page ──
