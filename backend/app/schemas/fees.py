@@ -121,6 +121,10 @@ class StudentFeeSummary(BaseModel):
     total_fee: float
     total_paid: float
     balance_due: float
+    # False when the school hasn't set this year's fee for the grade. Without
+    # it the app showed "Total ₹0, Balance due ₹0" in green — read as nothing
+    # owed — when the fee simply wasn't entered yet.
+    fee_set: bool = True
     # Fee breakdown
     base_amount: float = 0.0
     economics_fee: float = 0.0

@@ -1688,6 +1688,7 @@ async def get_my_fees(
         total_fee=total_fee,
         total_paid=total_paid,
         balance_due=max(0.0, total_fee - total_paid),
+        fee_set=structure is not None,
         base_amount=base_amount,
         economics_fee=economics_fee,
         computer_fee=computer_fee,
@@ -1871,6 +1872,7 @@ async def get_student_dashboard_summary(
     fees = StudentFeeSummary(
         student_id=current_student.id, academic_year=academic_year, grade=profile.grade,
         total_fee=total_fee, total_paid=total_paid, balance_due=max(0.0, total_fee - total_paid),
+        fee_set=structure is not None,
         base_amount=base_amount, economics_fee=economics_fee,
         computer_fee=computer_fee, ai_fee=ai_fee,
         payments=[FeePaymentResponse.model_validate(p) for p in payments],

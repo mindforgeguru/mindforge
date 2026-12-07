@@ -110,6 +110,10 @@ class StudentFeeSummaryModel {
   final double totalFee;
   final double totalPaid;
   final double balanceDue;
+
+  /// False when the school hasn't set this year's fee for the grade yet, so
+  /// the ₹0 total means "not entered", not "nothing owed".
+  final bool feeSet;
   final double baseAmount;
   final double economicsFee;
   final double computerFee;
@@ -124,6 +128,7 @@ class StudentFeeSummaryModel {
     required this.totalFee,
     required this.totalPaid,
     required this.balanceDue,
+    this.feeSet = true,
     this.baseAmount = 0.0,
     this.economicsFee = 0.0,
     this.computerFee = 0.0,
@@ -140,6 +145,7 @@ class StudentFeeSummaryModel {
         totalFee: (json['total_fee'] as num).toDouble(),
         totalPaid: (json['total_paid'] as num).toDouble(),
         balanceDue: (json['balance_due'] as num).toDouble(),
+        feeSet: json['fee_set'] as bool? ?? true,
         baseAmount: (json['base_amount'] as num? ?? 0).toDouble(),
         economicsFee: (json['economics_fee'] as num? ?? 0).toDouble(),
         computerFee: (json['computer_fee'] as num? ?? 0).toDouble(),

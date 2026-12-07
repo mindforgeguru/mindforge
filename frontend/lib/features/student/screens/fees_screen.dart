@@ -430,9 +430,11 @@ class _BalanceSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: mindForgeCardDecoration(
-          color: isDue
-              ? AppColors.error.withValues(alpha: 0.04)
-              : AppColors.success.withValues(alpha: 0.04)),
+          color: !fees.feeSet
+              ? null
+              : isDue
+                  ? AppColors.error.withValues(alpha: 0.04)
+                  : AppColors.success.withValues(alpha: 0.04)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -475,21 +477,34 @@ class _BalanceSummaryCard extends StatelessWidget {
                 )),
             const Divider(height: 16),
           ],
-          _FeeRow(
-              label: 'Total Fee',
-              amount: fees.totalFee,
-              color: AppColors.textPrimary,
-              isBold: true),
-          _FeeRow(
-              label: 'Amount Paid',
-              amount: fees.totalPaid,
-              color: AppColors.success),
-          const Divider(height: 16),
-          _FeeRow(
-              label: 'Balance Due',
-              amount: fees.balanceDue,
-              color: isDue ? AppColors.error : AppColors.success,
-              isBold: true),
+          if (!fees.feeSet) ...[
+            Text(
+              "The school hasn't set the fee for ${fees.academicYear} yet.",
+              style: const TextStyle(
+                  color: AppColors.textSecondary, fontSize: 14),
+            ),
+            if (fees.totalPaid > 0)
+              _FeeRow(
+                  label: 'Amount Paid',
+                  amount: fees.totalPaid,
+                  color: AppColors.success),
+          ] else ...[
+            _FeeRow(
+                label: 'Total Fee',
+                amount: fees.totalFee,
+                color: AppColors.textPrimary,
+                isBold: true),
+            _FeeRow(
+                label: 'Amount Paid',
+                amount: fees.totalPaid,
+                color: AppColors.success),
+            const Divider(height: 16),
+            _FeeRow(
+                label: 'Balance Due',
+                amount: fees.balanceDue,
+                color: isDue ? AppColors.error : AppColors.success,
+                isBold: true),
+          ],
         ],
       ),
     );

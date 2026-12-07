@@ -400,6 +400,7 @@ async def get_child_fees(
         total_fee=total_fee,
         total_paid=total_paid,
         balance_due=max(0.0, total_fee - total_paid),
+        fee_set=structure is not None,
         base_amount=base_amount,
         economics_fee=economics_fee,
         computer_fee=computer_fee,
@@ -688,6 +689,7 @@ async def get_parent_dashboard_summary(
     child_fees = StudentFeeSummary(
         student_id=profile.user_id, academic_year=academic_year, grade=profile.grade,
         total_fee=total_fee, total_paid=total_paid, balance_due=max(0.0, total_fee - total_paid),
+        fee_set=structure is not None,
         base_amount=base_amount, economics_fee=economics_fee,
         computer_fee=computer_fee, ai_fee=ai_fee,
         payments=[FeePaymentResponse.model_validate(p) for p in payments],
