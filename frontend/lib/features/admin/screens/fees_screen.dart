@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/fee_totals.dart';
 import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/fees.dart';
@@ -367,13 +368,16 @@ class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
                 .where((s) => (s['student_id'] as int) == studentId)
                 .toList();
 
-        // Totals across displayed students
-        double totalFeeAll = 0, totalPaidAll = 0;
-        for (final s in displayed) {
-          totalFeeAll += (s['total_fee'] as num).toDouble();
-          totalPaidAll += (s['total_paid'] as num).toDouble();
-        }
-        final balanceAll = totalFeeAll - totalPaidAll;
+        // Totals across displayed students. Balance adds up each student's
+        // own balance due (never below ₹0), as the pending-fees report does.
+        // It was total fee minus total paid, so one overpaid student, or a
+        // payment recorded before the grade had a fee, cancelled out what
+        // everyone else owed: Sunrise showed a balance of −₹75,11,999.50
+        // with ₹25,00,000 outstanding.
+        final totals = feeTotals(displayed.cast<Map<String, dynamic>>());
+        final totalFeeAll = totals.fee;
+        final totalPaidAll = totals.paid;
+        final balanceAll = totals.due;
 
         return RefreshIndicator(
           onRefresh: () async =>

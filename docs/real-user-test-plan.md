@@ -2068,3 +2068,11 @@ A look at every figure the app works out itself, compared with the server's.
 - **Noted, not changed:** marks saved with no test (type "manual") appear on the dashboard chart but in neither the Online nor the Offline tab, so Analysis never counts them. The app never creates them: no screen calls `POST /teacher/grades` without a test. The 7 local ones come from earlier API tests.
 
 Flutter 342 passed.
+
+### 2026-12-07 — the admin fee Balance chip subtracted overpayments
+
+- **Bug (fixed).** On admin Fees → Payments, the summary's Balance chip was worked out as total fee minus total paid. So money paid by a student with no fee, or paid beyond a student's fee, was subtracted from what other students still owe. The server's per-student `balance_due` never goes below 0. Local example: Sunrise Public School shows **−₹75,11,999.50** while ₹25,00,000 is actually due, because of bulk8_03's old ₹1,00,51,999.50 overpayment.
+- **Fix:** new `core/utils/fee_totals.dart` (`feeTotals`) adds up the server's own `total_fee`, `total_paid` and `balance_due`, so the chip shows the sum of what each student owes. 1 unit test (`test/fee_totals_test.dart`).
+- **UI PASS (iPhone SE, qayears_admin, 2028-29):** temporary data was a ₹20,000 Grade 8 fee plus a ₹3,000 payment by qay_stu_sib, whose Grade 9 has no fee. The chips read Total Due ₹40,000, Collected ₹3,000, Balance **₹40,000**; the old chip would have read ₹37,000. The temporary fee and payment were deleted afterwards, and the school was suspended again.
+
+Flutter 343 passed.
