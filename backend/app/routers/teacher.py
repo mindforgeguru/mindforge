@@ -999,6 +999,21 @@ async def create_grade(
 
 # ─── Tests ─────────────────────────────────────────────────────────────────────
 
+async def _tests_with_locked_questions(db: AsyncSession, test_ids: list[int]) -> set[int]:
+    """Tests whose questions can no longer change: a student has started one
+    (online) or a mark is saved (offline). The same rule update_test_questions
+    enforces."""
+    if not test_ids:
+        return set()
+    started = (await db.execute(
+        select(TestSubmission.test_id).where(TestSubmission.test_id.in_(test_ids)).distinct()
+    )).scalars().all()
+    marked = (await db.execute(
+        select(Grade.test_id).where(Grade.test_id.in_(test_ids)).distinct()
+    )).scalars().all()
+    return set(started) | set(marked)
+
+
 @router.get("/tests", response_model=List[TestResponse])
 async def get_tests(
     grade: Optional[int] = Query(None),
@@ -1027,8 +1042,10 @@ async def get_tests(
                 User.is_active == True,  # noqa: E712
             )
         )).scalars().all())
+    locked = await _tests_with_locked_questions(db, [t.id for t in tests])
     return [
         TestResponse.model_validate(t).model_copy(update={
+            "questions_locked": t.id in locked,
             "can_manage": decide_test_change(
                 is_creator=t.teacher_id == current_teacher.id,
                 same_school=True,  # the listing is school-scoped
@@ -1409,7 +1426,9 @@ async def get_test(
     if not test:
         raise HTTPException(status_code=404, detail="Test not found")
     await _require_test_owner(test, current_teacher, db)
-    return test
+    return TestResponse.model_validate(test).model_copy(update={
+        "questions_locked": test.id in await _tests_with_locked_questions(db, [test.id]),
+    })
 
 
 @router.put("/tests/{test_id}/questions", response_model=TestResponse)

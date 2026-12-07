@@ -52,6 +52,10 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
     super.dispose();
   }
 
+  /// Marks saved on the Grades tab during this visit lock the paper too.
+  bool _marksSaved = false;
+  bool get _locked => widget.test.questionsLocked || _marksSaved;
+
   void _recalcMarks() {
     setState(() {
       _totalMarks = _questions.fold(0.0, (s, q) => s + (q['marks'] as num? ?? 1).toDouble());
@@ -262,14 +266,19 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
               downloadingKey: _downloadingKey,
               onDownloadPdf: () => _downloadPdf(testPaper: true),
               onDownloadKey: () => _downloadPdf(testPaper: false),
-              onEdit: t.canManage ? _editQuestion : null,
-              onDelete: t.canManage ? _deleteQuestion : null,
+              // Locked papers are read-only here, not refused only at Save.
+              locked: _locked,
+              onEdit: t.canManage && !_locked ? _editQuestion : null,
+              onDelete: t.canManage && !_locked ? _deleteQuestion : null,
               onSave: hasEdits ? _saveQuestions : null,
               saving: _savingQuestions,
             ),
             t.testType == 'online'
                 ? _OnlineGradesTab(test: t)
-                : _OfflineGradeEntryTab(test: t),
+                : _OfflineGradeEntryTab(
+                    test: t,
+                    onMarksSaved: () => setState(() => _marksSaved = true),
+                  ),
           ],
         ),
       ),
@@ -346,9 +355,11 @@ class _PreviewEditTab extends StatelessWidget {
   final Future<void> Function(int)? onEdit;
   final void Function(int)? onDelete;
   final VoidCallback? onSave;
+  final bool locked;
 
   const _PreviewEditTab({
     required this.test,
+    this.locked = false,
     required this.questions,
     required this.totalMarks,
     required this.hasEdits,
@@ -477,6 +488,36 @@ class _PreviewEditTab extends StatelessWidget {
                             style: TextStyle(
                                 fontSize: 13, color: Colors.white)),
                       ),
+              ],
+            ),
+          ),
+        ],
+
+        // ── Locked paper: students started it, or marks are entered ─────────
+        if (test.canManage && locked) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.textSecondary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.lock_outline,
+                    size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    test.testType == 'offline'
+                        ? 'Marks have been entered, so the questions can no '
+                            'longer be changed.'
+                        : 'Students have started this test, so the questions '
+                            'can no longer be changed.',
+                    style: const TextStyle(
+                        color: AppColors.textSecondary, fontSize: 13),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1257,7 +1298,8 @@ class _SubmissionTile extends StatelessWidget {
 
 class _OfflineGradeEntryTab extends ConsumerStatefulWidget {
   final TestModel test;
-  const _OfflineGradeEntryTab({required this.test});
+  final VoidCallback? onMarksSaved;
+  const _OfflineGradeEntryTab({required this.test, this.onMarksSaved});
 
   @override
   ConsumerState<_OfflineGradeEntryTab> createState() =>
@@ -1414,6 +1456,7 @@ class _OfflineGradeEntryTabState
           .read(apiClientProvider)
           .saveOfflineGrades(widget.test.id, entries);
       ref.invalidate(testGradesProvider(widget.test.id));
+      if ((result['saved'] as num? ?? 0) > 0) widget.onMarksSaved?.call();
       for (final c in _marksCtrls.values) {
         c.clear();
       }

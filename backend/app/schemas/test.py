@@ -82,6 +82,10 @@ class TestResponse(BaseModel):
     # Only the school-wide /tests listing computes it; responses about a test
     # the teacher just created or changed are always theirs, hence the default.
     can_manage: bool = True
+    # True once a student has started (online) or a mark is saved (offline):
+    # the questions can't change, so the editor shows them read-only instead
+    # of refusing only at Save, after the edits were made.
+    questions_locked: bool = False
 
     model_config = {"from_attributes": True}
 

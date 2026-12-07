@@ -28,6 +28,10 @@ class TestModel {
   /// listing; other teachers' tests are view-only (#40).
   final bool canManage;
 
+  /// A student has started it (online) or a mark is saved (offline), so its
+  /// questions can no longer change. Sent by the server.
+  final bool questionsLocked;
+
   const TestModel({
     required this.id,
     required this.title,
@@ -49,6 +53,7 @@ class TestModel {
     this.expiresAt,
     this.publishedAt,
     this.canManage = true,
+    this.questionsLocked = false,
   });
 
   /// When students could first see it: what the "new" dot goes by. A test
@@ -93,6 +98,7 @@ class TestModel {
             ? DateTime.parse(json['published_at'] as String).toLocal()
             : null,
         canManage: json['can_manage'] as bool? ?? true,
+        questionsLocked: json['questions_locked'] as bool? ?? false,
       );
 }
 

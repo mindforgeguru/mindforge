@@ -2128,3 +2128,20 @@ Backend 962 passed; Flutter 345 passed.
 - **Noted, not changed:** the editor still offers edit and delete on a marked test's questions and only refuses at Save. Offline marks are checked against the test's grade but not against an optional subject's opt-in.
 
 Backend 963 passed.
+
+### 2026-12-07 — the test editor now shows a locked paper as read-only
+
+Follow-up to the round above. Both locks (online once a student starts, offline once a mark is saved) were enforced only when the teacher tapped Save, so a teacher could make many edits on the Preview & Edit tab and then lose them all.
+
+- **Change:** the teachers' test list and test detail responses carry `questions_locked`, worked out by `_tests_with_locked_questions` in the teacher router by the same rule the save enforces. When it's set, the editor hides each question's edit and delete buttons and shows a lock note:
+  - **offline:** "Marks have been entered, so the questions can no longer be changed."
+  - **online:** "Students have started this test, so the questions can no longer be changed."
+
+  Saving marks on the Grades tab locks the paper straight away in the same visit. 1 more backend source test (`tests/test_offline_paper_lock.py`) and 2 Flutter tests (`test/questions_locked_test.dart`).
+- **UI PASS (iPhone SE, qay_teach2, Tests → Offline Tests), with two temporary 20-mark papers:**
+  - **Marked paper:** shows the lock note and no edit or delete buttons.
+  - **Unmarked paper:** has edit and delete. After saving qay_stu 12/20 on its Grades tab ("Saved 1 grade(s)!"), Preview & Edit at once shows the lock note.
+  - **Cleanup:** both papers and their marks were deleted, and the school was suspended again.
+- **Noted, not changed:** the number keyboard stays open after Save Grades, even after switching tabs.
+
+Backend 964 passed; Flutter 347 passed.
