@@ -2015,3 +2015,12 @@ A sweep of routes the plan never mentions turned up the teacher's old-test-paper
 - **Leftover data, not removed:** local MinIO holds 323 old-paper files with no row, from 42 accounts that no longer exist (uploaded 10–18 Oct, 8 files each). They look like an earlier round's load-test accounts that were deleted directly in the database, not something the app does: deleting a pending user can't reach them (pending teachers can't upload), and the delete endpoint removes the file. Left as they are. My own test papers and the 3 objects stranded before the fix were removed.
 
 5 tests (`tests/test_old_test_upload.py`, `tests/test_error_handlers.py`). Backend 954 passed, 4 skipped.
+
+### 2026-12-07 — sweep of the remaining unmentioned routes (no bugs)
+
+Read-through plus live calls on local data; nothing changed.
+
+- **Class attendance leaderboard** (`/student/attendance/class-leaderboard`): run as a student of Hansel & Gretel grade 9 and Sunrise grade 8. It matches the raw `attendance` rows (rudransh 4/4 and shivam 5/5 share #1, mantavya 1/4 = 25% is #3). Removed and deactivated students are left out, and the 64 tied students at Sunrise share rank 1, listed by name. **PASS.** Note: a student with one day recorded (1/1 = 100%) ranks with the best. That's how a percentage board works; a minimum number of days would be a product decision.
+- **Recording a fee payment:** future dates, overpayment, other schools' students and double taps (idempotency key) are already refused. Payment totals aren't scoped to a year, which is correct here because Close Year retires the student accounts and next year's class registers new ones. **PASS.**
+- **Presentation period logs:** double taps, going backwards and repeat quizzes are guarded. The period number is capped at 12, not at the school's periods per day, so the API accepts "period 9" in a 6-period school. The app's picker doesn't offer it. Not changed.
+- **`/teacher/tests/{id}/pdf-urls`:** no screen uses it (the app downloads through `download-pdf`). It's owner-checked and offline-only. Left in place.
