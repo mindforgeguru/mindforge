@@ -29,7 +29,8 @@ final parentChildAttendanceProvider =
     FutureProvider<List<AttendanceModel>>((ref) async {
   final api = ref.watch(apiClientProvider);
   final childId = ref.watch(selectedChildIdProvider);
-  final raw = await api.getChildAttendance(limit: 200, childId: childId);
+  final raw = await fetchAllPages((skip, limit) =>
+      api.getChildAttendance(skip: skip, limit: limit, childId: childId));
   return raw
       .map((e) => AttendanceModel.fromJson(e as Map<String, dynamic>))
       .toList();
@@ -74,7 +75,7 @@ final parentChildGradesProvider =
         (ref, subject) async {
   final api = ref.watch(apiClientProvider);
   final childId = ref.watch(selectedChildIdProvider);
-  final raw = await api.getChildGrades(subject: subject, childId: childId);
+  final raw = await fetchAllPages((skip, limit) => api.getChildGrades(subject: subject, childId: childId, skip: skip, limit: limit));
   return raw
       .map((e) => GradeModel.fromJson(e as Map<String, dynamic>))
       .toList();
@@ -85,7 +86,7 @@ final parentChildOnlineGradesProvider =
         (ref, subject) async {
   final api = ref.watch(apiClientProvider);
   final childId = ref.watch(selectedChildIdProvider);
-  final raw = await api.getChildGrades(subject: subject, gradeType: 'online', childId: childId);
+  final raw = await fetchAllPages((skip, limit) => api.getChildGrades(subject: subject, gradeType: 'online', childId: childId, skip: skip, limit: limit));
   return raw
       .map((e) => GradeModel.fromJson(e as Map<String, dynamic>))
       .toList();
@@ -96,7 +97,7 @@ final parentChildOfflineGradesProvider =
         (ref, subject) async {
   final api = ref.watch(apiClientProvider);
   final childId = ref.watch(selectedChildIdProvider);
-  final raw = await api.getChildGrades(subject: subject, gradeType: 'offline', childId: childId);
+  final raw = await fetchAllPages((skip, limit) => api.getChildGrades(subject: subject, gradeType: 'offline', childId: childId, skip: skip, limit: limit));
   return raw
       .map((e) => GradeModel.fromJson(e as Map<String, dynamic>))
       .toList();

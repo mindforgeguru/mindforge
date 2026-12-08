@@ -2358,3 +2358,25 @@ Backend unchanged (977); Flutter 356 passed.
 - **Cleanup:** all my payments and the throwaway fee (270) were deleted. Fee structure 252 was not touched, and the school was suspended again.
 
 Backend 980 passed; Flutter unchanged (356).
+
+### 2026-12-08 — racing the uniquely-keyed saves (no bugs); attendance and marks history cut short
+
+- **Checked fine:** six identical homework-status saves at once. Five returned 200, one got a clean 409 ("That already exists — it may have just been saved") from the global database-error handler, and each student kept exactly one row. Deck adopt and other unique-keyed saves go through the same handler.
+- **Bug (fixed): the app loaded only the newest 200 attendance periods.** Attendance is stored per period, so 200 rows is about 25 school days.
+  - **Repro (local, qay_stu):** 384 periods from 1 Oct to 7 Dec, 8 a day on weekdays. The list stopped at 3 Nov.
+    - The attendance calendar showed October empty and early November cut short.
+    - The home "Attendance Breakdown" pie counted only the newest 200 periods, while the summary said 88.8% of all 384.
+    - The parent's screens had the same limit.
+- **Bug (fixed): Analysis used only the newest 50 tests per subject.**
+  - **Repro:** 60 Physics offline marks. The Analysis chart drew 50 points, and its average left out the 10 oldest.
+- **Bug (fixed): the student's "Load more" on Online and Offline Tests lost what it loaded.** Each rebuild copied the first 50 back over the list.
+- **Fix:**
+  - The student and parent attendance and grade providers now load every page, 200 at a time, using `fetchAllPages` in `api_client.dart` (it stops at 50 pages).
+  - The student and parent grade tabs no longer offer "Load more", since everything is loaded.
+  - On the server, the student and parent grade lists and the parent attendance list break ties on id (and period), so walking the pages can't repeat or skip rows. Marks saved together share `created_at`, and a day's periods share a date.
+  - The teacher's grade list is unchanged: it pages correctly, and a whole class's marks are too many to load at once.
+- **Tests:** `test/unit/full_history_test.dart` (5 tests). On the old code the provider tests got 200, 200 and 50 rows instead of 450, 450 and 120. `tests/test_paged_order_stable.py` covers the server ordering.
+- **Live (iPhone SE, qay_stu):** Analysis → Offline → Physics drew all 60 points. Attendance → October showed all 22 school days (2 present, 20 partial). The parent routes paged to 384 periods and 60 marks with no repeats.
+- **Cleanup:** the 384 attendance rows and 60 marks I added were deleted, as was homework 1046. The school was suspended again.
+
+Backend 982 passed; Flutter 361 passed.

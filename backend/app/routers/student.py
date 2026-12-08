@@ -435,7 +435,7 @@ async def get_my_grades(
         query = query.where(Grade.subject == subject)
     if grade_type:
         query = query.where(Grade.grade_type == grade_type)
-    result = await db.execute(query.order_by(Grade.created_at.desc()).offset(skip).limit(limit))
+    result = await db.execute(query.order_by(Grade.created_at.desc(), Grade.id.desc()).offset(skip).limit(limit))
     grades = result.scalars().all()
     return await _attach_class_stats(db, grades, current_student.school_id)
 

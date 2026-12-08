@@ -221,7 +221,7 @@ class _OnlineGradesTabState extends ConsumerState<_OnlineGradesTab> {
     if (!_isLoadingMore) {
       gradesAsync.whenData((grades) {
         _allGrades = grades;
-        _hasMore = grades.length >= _pageSize;
+        _hasMore = false; // the provider loads every page
       });
     }
 
@@ -330,7 +330,7 @@ class _OfflineGradesTabState extends ConsumerState<_OfflineGradesTab> {
     if (!_isLoadingMore) {
       gradesAsync.whenData((grades) {
         _allGrades = grades;
-        _hasMore = grades.length >= _pageSize;
+        _hasMore = false; // the provider loads every page
       });
     }
 

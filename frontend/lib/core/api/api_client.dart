@@ -51,6 +51,25 @@ bool shouldRetryRequest(DioException error) {
   return _neverConnected.any(cause.contains);
 }
 
+/// Every page of a paged list, fetched [pageSize] at a time until a short
+/// page comes back. Attendance is one row per period, so the 200-row cap the
+/// screens used covered about 25 school days: earlier months showed as empty
+/// and the breakdown chart counted only the newest rows. [maxPages] stops a
+/// misbehaving server from looping forever.
+Future<List<dynamic>> fetchAllPages(
+  Future<List<dynamic>> Function(int skip, int limit) page, {
+  int pageSize = 200,
+  int maxPages = 50,
+}) async {
+  final all = <dynamic>[];
+  for (var i = 0; i < maxPages; i++) {
+    final rows = await page(all.length, pageSize);
+    all.addAll(rows);
+    if (rows.length < pageSize) break;
+  }
+  return all;
+}
+
 const _neverConnected = [
   'Failed host lookup',
   'Connection refused',

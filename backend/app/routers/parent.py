@@ -148,7 +148,7 @@ async def get_child_attendance(
     )
     if period:
         query = query.where(Attendance.period == period)
-    result = await db.execute(query.order_by(Attendance.date.desc()).offset(skip).limit(limit))
+    result = await db.execute(query.order_by(Attendance.date.desc(), Attendance.period, Attendance.id).offset(skip).limit(limit))
     return result.scalars().all()
 
 
@@ -262,7 +262,7 @@ async def get_child_grades(
         query = query.where(Grade.subject == subject)
     if grade_type:
         query = query.where(Grade.grade_type == grade_type)
-    result = await db.execute(query.order_by(Grade.created_at.desc()).offset(skip).limit(limit))
+    result = await db.execute(query.order_by(Grade.created_at.desc(), Grade.id.desc()).offset(skip).limit(limit))
     grades = result.scalars().all()
     # Class high/low is computed across the child's grade cohort in the school,
     # so a parent sees the real class figures, not the child's own min/max (#19).

@@ -10,7 +10,8 @@ import '../../../core/models/timetable.dart';
 final studentAttendanceProvider =
     FutureProvider<List<AttendanceModel>>((ref) async {
   final api = ref.watch(apiClientProvider);
-  final raw = await api.getStudentAttendance(limit: 200);
+  final raw = await fetchAllPages(
+      (skip, limit) => api.getStudentAttendance(skip: skip, limit: limit));
   return raw
       .map((e) => AttendanceModel.fromJson(e as Map<String, dynamic>))
       .toList();
@@ -72,7 +73,7 @@ final studentGradesProvider =
     FutureProvider.family<List<GradeModel>, String?>(
         (ref, subject) async {
   final api = ref.watch(apiClientProvider);
-  final raw = await api.getStudentGrades(subject: subject);
+  final raw = await fetchAllPages((skip, limit) => api.getStudentGrades(subject: subject, skip: skip, limit: limit));
   return raw
       .map((e) => GradeModel.fromJson(e as Map<String, dynamic>))
       .toList();
@@ -82,7 +83,7 @@ final studentOnlineGradesProvider =
     FutureProvider.family<List<GradeModel>, String?>(
         (ref, subject) async {
   final api = ref.watch(apiClientProvider);
-  final raw = await api.getStudentGrades(subject: subject, gradeType: 'online');
+  final raw = await fetchAllPages((skip, limit) => api.getStudentGrades(subject: subject, gradeType: 'online', skip: skip, limit: limit));
   return raw
       .map((e) => GradeModel.fromJson(e as Map<String, dynamic>))
       .toList();
@@ -93,7 +94,7 @@ final studentOfflineGradesProvider =
         (ref, subject) async {
   final api = ref.watch(apiClientProvider);
   final raw =
-      await api.getStudentGrades(subject: subject, gradeType: 'offline');
+      await fetchAllPages((skip, limit) => api.getStudentGrades(subject: subject, gradeType: 'offline', skip: skip, limit: limit));
   return raw
       .map((e) => GradeModel.fromJson(e as Map<String, dynamic>))
       .toList();
