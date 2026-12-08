@@ -9,7 +9,10 @@ import '../widgets/admin_scaffold.dart';
 final _feedbackListProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, bool>((ref, onlyOpen) async {
   final api = ref.watch(apiClientProvider);
-  return api.listFeedback(onlyOpen: onlyOpen);
+  // Every report, not the newest 50: older open ones had no way to be seen.
+  final rows = await fetchAllPages((skip, limit) =>
+      api.listFeedback(onlyOpen: onlyOpen, skip: skip, limit: limit));
+  return rows.cast<Map<String, dynamic>>();
 });
 
 class AdminFeedbackScreen extends ConsumerStatefulWidget {

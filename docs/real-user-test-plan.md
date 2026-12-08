@@ -2397,3 +2397,16 @@ Backend 982 passed; Flutter 361 passed.
 - **Cleanup:** the 111 tests I added were deleted (none had submissions). The school was suspended again.
 
 Backend 983 passed; Flutter 365 passed.
+
+### 2026-12-08 — admin lists: problem reports past the first page
+
+- **Swept:** every admin list the app loads. Users, teachers, fees, years and broadcasts aren't capped. The only paged ones are the problem-report lists.
+- **Bug (fixed): problem reports past the first page could never be seen.** The admin's Feedback screen asked once for 50, and the owner's for the route's default of 100. Neither had "Load more", so older reports were invisible.
+  - **Repro (local, school 975):** 60 open reports. The admin list returned 50.
+- **Fix:** both lists load every page through `fetchAllPages`, and both routes break ties on id.
+- **Tests:** `test/unit/feedback_paging_test.dart` (the owner gets all 250 of 250, no repeats) and `tests/test_feedback_order_stable.py`.
+- **Live:** through the API, the admin's pages returned all 60 reports with no repeats.
+  - Not checked on the phone: there, admins reach Feedback from a dashboard card, and the cards stay hidden until school setup is finished. The QA school is stopped at Timetable, and I didn't change its setup to get past that.
+- **Cleanup:** the 60 reports were deleted and the school suspended again.
+
+Backend 984 passed; Flutter 366 passed.

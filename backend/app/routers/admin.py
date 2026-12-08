@@ -2424,7 +2424,7 @@ async def list_feedback(
     stmt = (
         select(FeedbackReport)
         .where(FeedbackReport.school_id == current_admin.school_id)
-        .order_by(FeedbackReport.created_at.desc())
+        .order_by(FeedbackReport.created_at.desc(), FeedbackReport.id.desc())
     )
     if only_open:
         stmt = stmt.where(FeedbackReport.resolved == False)

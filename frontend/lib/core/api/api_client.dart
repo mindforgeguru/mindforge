@@ -379,10 +379,17 @@ class ApiClient {
   }
 
   /// Problem reports from every school, open first (owner only).
+  /// Every page: the route returns 100 at a time, so older reports were cut.
   Future<List<Map<String, dynamic>>> getOwnerFeedback({bool onlyOpen = false}) async {
-    final res = await _dio.get('/owner/feedback',
-        queryParameters: {'only_open': onlyOpen});
-    return (res.data as List).cast<Map<String, dynamic>>();
+    final rows = await fetchAllPages((skip, limit) async {
+      final res = await _dio.get('/owner/feedback', queryParameters: {
+        'only_open': onlyOpen,
+        'skip': skip,
+        'limit': limit,
+      });
+      return res.data as List;
+    });
+    return rows.cast<Map<String, dynamic>>();
   }
 
   Future<void> resolveOwnerFeedback(int id) async {

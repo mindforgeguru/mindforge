@@ -279,7 +279,7 @@ async def owner_list_feedback(
     stmt = (
         select(FeedbackReport, School.name)
         .outerjoin(School, School.id == FeedbackReport.school_id)
-        .order_by(FeedbackReport.resolved, FeedbackReport.created_at.desc())
+        .order_by(FeedbackReport.resolved, FeedbackReport.created_at.desc(), FeedbackReport.id.desc())
     )
     if only_open:
         stmt = stmt.where(FeedbackReport.resolved == False)  # noqa: E712
