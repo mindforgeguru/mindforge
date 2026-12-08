@@ -2452,3 +2452,21 @@ Backend 985 passed; Flutter 368 passed.
 - **Cleanup:** my fee (2028-29) and payment are deleted; fee structure 252 (2027-28) was not touched. The school is suspended again.
 
 Backend 986 passed; Flutter unchanged (368).
+
+### 2026-12-08 — Close Year promised to keep the fees but dropped them; MPIN change (no bugs)
+
+- **Checked fine:**
+  - Changing a student's MPIN signed out a second device and the old token (401), refused the old MPIN, and the app adopts the new session. The MPIN was restored afterwards.
+  - Fee payments aren't split by year, but students re-register each year as new accounts, so totals never span years.
+  - Homework status rules match between the list and the save.
+- **Bug (fixed): a new academic year opened with no fees.**
+  - The Close Year dialog says "Your fee structure, payment details and school logo are kept." Fees are stored per year, though, and Close Year copied none.
+  - The new year therefore had an empty Fees list and every student saw "fee not set", while the setup road still showed Fee Details as done, because it counts a fee from any year.
+  - QA school 975 is in exactly this state: grade 8's fee is set for 2027-28 only, and the current year is 2028-29.
+- **Fix (`start_new_academic_year`):** each grade's most recently set fee is copied into the new year, unless that grade already has one. The audit entry records `fees_carried`. The rule is `fee_math.fees_to_carry`.
+- **Tests:** `tests/test_close_year_keeps_fees.py` (4).
+- **Live:** throwaway school 999 "QA Carry Fees 1208": started 2026-27 and set grade 8 to ₹1,000 + ₹250 computer. After Close Year, 2027-28 listed grade 8 at ₹1,250. School 975 was not closed, because that would remove its QA accounts.
+- **Not changed:** schools that already closed a year without fees keep their empty year until the admin adds the fees.
+- **Cleanup:** schools 999 and 975 are suspended.
+
+Backend 990 passed; Flutter unchanged (368).

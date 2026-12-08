@@ -32,7 +32,7 @@ from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
 from app.core.school_time import parse_iso_date, school_day_start, school_today
 from app.core.mpin_guard import mpin_matches
 from app.core.money import inr
-from app.core.fee_math import total_fee_for, balance_due, overpaid_under, refund_due, would_overpay
+from app.core.fee_math import total_fee_for, balance_due, fees_to_carry, overpaid_under, refund_due, would_overpay
 from app.models.academic_year import AcademicYear
 from app.models.attendance import Attendance
 from app.models.grade import Grade
@@ -2057,11 +2057,25 @@ async def start_new_academic_year(
         school_id=current_admin.school_id,
     )
     db.add(new_year)
+
+    # 5. Carry each grade's fee into the new year — the dialog promises the
+    # fee structure is kept, and fees are stored per year.
+    carried = 0
+    for fs in fees_to_carry((await db.execute(
+        select(FeeStructure).where(FeeStructure.school_id == current_admin.school_id)
+    )).scalars().all(), new_label):
+        db.add(FeeStructure(
+            academic_year=new_label, grade=fs.grade, base_amount=fs.base_amount,
+            economics_fee=fs.economics_fee, computer_fee=fs.computer_fee,
+            ai_fee=fs.ai_fee, school_id=current_admin.school_id,
+        ))
+        carried += 1
     await _audit(db, current_admin.id, "close_academic_year", "academic_year",
                  current_year.id if current_year else None, {
                      "closed": current_year.year_label if current_year else None,
                      "started": new_label,
                      "accounts_removed": removed,
+                     "fees_carried": carried,
                  })
     await db.commit()
     await db.refresh(new_year)

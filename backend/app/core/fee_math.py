@@ -99,3 +99,24 @@ def unset_fee_grades(summaries: list[dict]) -> list[tuple]:
         if s.get("fee_set") is False:
             counts[s["grade"]] = counts.get(s["grade"], 0) + 1
     return sorted(counts.items())
+
+
+def fees_to_carry(structures: Iterable, new_label: str) -> list:
+    """The fee structures a new academic year starts with.
+
+    Close Year promises the fee structure is kept, but fees are stored per
+    year, so the new year began with none: students saw "fee not set" and the
+    admin's Fees list was empty while setup still showed fees as done. Each
+    grade carries its most recently set fee (year labels sort by start year);
+    a grade the new year already has is left alone.
+    """
+    latest: dict = {}
+    taken = set()
+    for fs in structures:
+        if fs.academic_year == new_label:
+            taken.add(fs.grade)
+            continue
+        have = latest.get(fs.grade)
+        if have is None or fs.academic_year > have.academic_year:
+            latest[fs.grade] = fs
+    return [fs for g, fs in sorted(latest.items()) if g not in taken]
