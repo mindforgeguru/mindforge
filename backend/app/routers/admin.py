@@ -1286,7 +1286,9 @@ async def update_fee_structure(
     current_admin: User = Depends(get_current_admin),
 ):
     """Update a fee structure."""
-    result = await db.execute(select(FeeStructure).where(FeeStructure.id == structure_id, FeeStructure.school_id == current_admin.school_id))
+    # Locked like a payment's overpayment check, so a fee cut and a payment
+    # can't each pass against the other's old figure.
+    result = await db.execute(select(FeeStructure).where(FeeStructure.id == structure_id, FeeStructure.school_id == current_admin.school_id).with_for_update())
     structure = result.scalar_one_or_none()
     if not structure:
         raise HTTPException(status_code=404, detail="Fee structure not found.")
@@ -1437,7 +1439,11 @@ async def _refuse_overpayment(db: AsyncSession, school_id: int, profile,
             FeeStructure.academic_year == year_label,
             FeeStructure.school_id == school_id,
             FeeStructure.grade == profile.grade,
-        )
+        # Locked until the caller commits: two payments recorded at the same
+        # moment each passed this check against the same total and together
+        # overpaid (2 x 30,000 on a 42,000 fee). The second now waits, and
+        # its sum below sees the first. A fee edit takes the same lock.
+        ).with_for_update()
     )).scalar_one_or_none()
     if fs is None:
         return

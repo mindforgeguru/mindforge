@@ -2344,3 +2344,17 @@ Backend 977 passed; Flutter 350 passed.
 - **Cleanup:** the school was suspended again. No test rows were created.
 
 Backend unchanged (977); Flutter 356 passed.
+
+### 2026-12-08 — two payments at once could pay past the fee
+
+- **Checked fine:** starting a new academic year twice at once (already locked and guarded); approving the same account twice (the second gets "already approved").
+- **Bug (fixed).** The "payment exceeds the outstanding balance" check (J-11) added up what was paid without a lock. Two payments recorded at the same moment, say by two office staff or from two devices, each checked against the same total, and both were stored.
+  - **Repro (local, school 975):** qay_stu, a throwaway grade-8 fee of ₹42,000 for 2028-29. Six ₹30,000 payments were held at the last byte and released together. Two were stored (₹60,000), four refused.
+    - A first attempt looked like a repro but wasn't: the school's current year is 2028-29 and its only fee is for 2027-28, so no cap applied. That is by design when no fee is set.
+  - **Fix:** the check now locks the grade's fee row before adding up payments, so the second payment waits and sees the first. Editing a payment runs the same check. Editing the fee takes the same lock, so cutting the fee and recording a payment can't each pass against the other's old figure.
+  - **Tests:** `tests/test_fee_payment_race.py` (3 source checks; two fail without the fix). It imports the router inside each test: importing it at collection loaded real reportlab before `test_logout_handler.py` stubs it, and two PDF tests failed.
+  - **Live:** the same six-at-once race, run 3 times with the fix, stored exactly one payment each time; the rest got "Enter ₹12,000.00 or less".
+  - **Not run live:** the fee-cut-vs-payment race. It would have meant editing fee structure 252 from another round; the lock is covered by the source test.
+- **Cleanup:** all my payments and the throwaway fee (270) were deleted. Fee structure 252 was not touched, and the school was suspended again.
+
+Backend 980 passed; Flutter unchanged (356).
