@@ -2249,3 +2249,22 @@ Backend 971 passed; Flutter 347 passed.
 - **Cleanup:** the test chapter document and deck were deleted and the school suspended again.
 
 Backend 974 passed; Flutter 347 passed.
+
+### 2026-12-08 — the rest of presentations; damaged uploads
+
+- **Checked fine:**
+  - **Deleting an adopted deck** (READY, two slides, adopted by a teacher and the admin), as its uploader: 204. Slides and both progress rows went with it (FK cascade), and it left the admin's list. Tests that pointed at it are set to null, so a failed auto-quiz for it gets the clean 409 "missing its source slides".
+  - **Un-adopting:** removes only the caller's progress and period logs.
+  - **Editing a period log:** the author's position is recomputed from their furthest log, and `periods_used` is unchanged.
+  - **Slide edits:** any teacher can edit any slide, last write wins (as documented).
+  - **Already in place:** number bounds on marks and money, XP taken back when a test or homework is deleted, and the app storing the new session after any role changes its MPIN.
+- **Bug (fixed).** "Upload Slides" returned a 500 for one kind of damaged deck: a .pptx whose slide list points at a slide that isn't in the file.
+  - **Cause:** python-pptx opens such a deck fine and only fails (`KeyError: no relationship with key 'rId7'`) while the slides are read. That read was outside the parser's error handling.
+  - **Fix:** `pptx_service.parse_pptx` now reads the slides inside the same try. Any failure there gives the usual 422 "Could not open the PowerPoint file…".
+  - **Test:** `tests/test_pptx_damaged_deck.py`. It fails without the fix.
+  - **Fuzzed** in the backend container: an empty zip, a garbage slide, a missing slide, garbage notes, missing slide rels, a `&#0;` character reference and a raw control character. Each is now a 422 or a clean parse, and titles are cut to the 300-character column.
+  - **Live:** uploading the broken deck as qay_teach2 went from 500 to 422 with that message. Nothing was stored.
+- **Image uploads, checked fine:** 27 images in unusual modes (1, L, LA, P with transparency, I, I;16, F, CMYK, RGBA, as PNG, JPEG and WebP) all passed the EXIF strip and re-encode.
+- **Cleanup:** the test deck was deleted through the API and the school suspended again.
+
+Backend 976 passed; Flutter unchanged (347).

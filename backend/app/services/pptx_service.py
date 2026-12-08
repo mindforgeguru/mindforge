@@ -38,13 +38,28 @@ def parse_pptx(file_bytes: bytes) -> List[dict]:
     """
     try:
         prs = Presentation(io.BytesIO(file_bytes))
-    except Exception as exc:  # noqa: BLE001 — any open failure is a bad upload
-        logger.warning("python-pptx failed to open uploaded deck: %s", exc)
-        raise ValueError(
-            "Could not open the PowerPoint file. Make sure it's a valid "
-            ".pptx (in Google Slides: File → Download → Microsoft PowerPoint)."
-        ) from exc
+        # Slides load lazily: a deck listing a slide that isn't in the file
+        # opens fine, then fails here (KeyError) and was a 500.
+        slides_out = _read_slides(prs)
+    except Exception as exc:  # noqa: BLE001 — any read failure is a bad upload
+        logger.warning("python-pptx failed to read uploaded deck: %s", exc)
+        raise ValueError(_UNREADABLE) from exc
 
+    if not slides_out:
+        raise ValueError(
+            "The presentation has no slides with readable text. If it's all "
+            "images, the AI-generated option may suit it better."
+        )
+    return slides_out
+
+
+_UNREADABLE = (
+    "Could not open the PowerPoint file. Make sure it's a valid "
+    ".pptx (in Google Slides: File → Download → Microsoft PowerPoint)."
+)
+
+
+def _read_slides(prs) -> List[dict]:
     slides_out: List[dict] = []
     for idx, slide in enumerate(prs.slides):
         if idx >= _MAX_SLIDES:
@@ -92,12 +107,6 @@ def parse_pptx(file_bytes: bytes) -> List[dict]:
             "body_md": body_md,
             "speaker_notes": speaker_notes,
         })
-
-    if not slides_out:
-        raise ValueError(
-            "The presentation has no slides with readable text. If it's all "
-            "images, the AI-generated option may suit it better."
-        )
     return slides_out
 
 
