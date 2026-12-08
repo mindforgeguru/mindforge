@@ -2305,3 +2305,19 @@ Backend unchanged (976); Flutter 348 passed.
   - Backend started again (about 6 s): Try Again loaded the list, and the live-update socket reconnected by itself.
 - **Small fix:** the deck header chip said "1 periods". It now says "1 period". Fractions such as "0 / 1 periods used" were left alone.
 - **Cleanup:** the throwaway deck was deleted and the school suspended again.
+
+### 2026-12-08 — a submit whose reply was lost: the student was told "Time Up!" and 0%
+
+- **Checked fine:** a submit that fails (no connection) keeps the answers. Autosave restarts and Submit can be tried again (J-07).
+- **Bug (fixed).** On a flaky connection a submit can reach the server and be scored while its reply never arrives. The student taps Submit again and gets 409 "already submitted". The app then showed "Time Up! Your test was auto-submitted when the timer ran out", 0% (0 / 2) and "Keep practising!", whatever the real score.
+  - **Repro (iPhone SE, qay_stu, test 545, 2 questions):** both questions answered with 9:36 left. The same submit was sent first through the API with the student's login (score 2/2, not auto), standing in for the lost reply. Then I tapped Submit in the app.
+  - **Fix:**
+    - On a 409 the app loads the attempt's review and shows the stored score.
+    - The review response now also includes `auto_submitted`, so a student's own submit says "Test Submitted!".
+    - If the review can't be loaded either, the app says "This test was already submitted. Your result is under Completed." instead of inventing a 0.
+    - A 410 (the window closed before the student started) still shows the timeout notice.
+  - **Tests:** `test/widget/test_attempt_lost_reply_test.dart` (2 tests; both fail without the fix) and `tests/test_review_auto_submitted.py`.
+  - **Live:** the same steps on test 546 showed "Test Submitted!", 100% (2 / 2), "Excellent work!".
+- **Cleanup:** both tests were deleted through the teacher route, which took back their 240 XP (qay_stu back to 0). The school was suspended again.
+
+Backend 977 passed; Flutter 350 passed.

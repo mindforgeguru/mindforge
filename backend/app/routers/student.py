@@ -1436,6 +1436,9 @@ async def get_test_review(
         "subject": test.subject,
         "total_marks": test.total_marks,
         "score": submission.score,
+        # The app's result dialog after a 409 (a submit whose reply was lost)
+        # reads this, so a student who submitted isn't told "Time Up!".
+        "auto_submitted": bool(submission.auto_submitted),
         "questions": questions,
         "student_answers": submission.answers or {},
         "answers_available_at": test.expires_at.isoformat() if still_open else None,

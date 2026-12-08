@@ -450,6 +450,26 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
     );
   }
 
+  /// The attempt was already finalized (409). Show its stored score; if that
+  /// can't be loaded either, say where to find it rather than invent a 0.
+  Future<void> _showStoredResult(ApiClient api) async {
+    try {
+      final review = await api.getTestReview(widget.testId);
+      final score = (review['score'] as num?)?.toDouble();
+      if (score != null) {
+        await _showResultDialog(
+            score: score,
+            autoSubmitted: review['auto_submitted'] == true);
+        return;
+      }
+    } catch (_) {}
+    leave_guard.disableLeaveConfirmation();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+            'This test was already submitted. Your result is under Completed.')));
+  }
+
   /// Leave the test screen once the attempt is over. Pops back to the tests
   /// list when there's a route to return to; otherwise navigates there
   /// explicitly so the screen never lingers behind a remaining timer.
@@ -506,8 +526,14 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
         ref.invalidate(pendingTestsProvider);
         ref.invalidate(completedTestsProvider);
         ref.invalidate(studentGradesProvider);
-        await _showResultDialog(
-            score: 0, autoSubmitted: true, fromTimeout: code == 410);
+        if (code == 409) {
+          // Usually our own earlier submit, whose reply never arrived: show
+          // the result the server kept, not "Time Up!" and 0%.
+          await _showStoredResult(api);
+        } else {
+          await _showResultDialog(
+              score: 0, autoSubmitted: true, fromTimeout: true);
+        }
         _leaveTest();
         return;
       }
