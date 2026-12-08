@@ -2321,3 +2321,26 @@ Backend unchanged (976); Flutter 348 passed.
 - **Cleanup:** both tests were deleted through the teacher route, which took back their 240 XP (qay_stu back to 0). The school was suspended again.
 
 Backend 977 passed; Flutter 350 passed.
+
+### 2026-12-08 — the app re-sent writes after a lost reply
+
+- **Bug (fixed).** When a request failed at the connection level, the app's retry layer sent it again up to 3 times. It did this for every method, writes included.
+  - A write whose reply was lost (the server applied it, then the connection dropped) was sent a second time. Depending on the route:
+
+    | Route | What the second send did |
+    |---|---|
+    | Generate test | Ran another paid AI call and made a duplicate test |
+    | Deck upload | Made a duplicate deck |
+    | MPIN change | Failed with "Current MPIN is incorrect" |
+    | Delete | Got a 404 |
+    | Routes that reject repeats | Turned a success into a 409 error |
+
+  - **Fix** (`shouldRetryRequest` in `api_client.dart`):
+    - GET, HEAD and OPTIONS are retried as before.
+    - Any other request is retried only if it carries `X-Idempotency-Key` (fee payments, whose 409 the fee screen already treats as "already recorded"), or if the error shows the connection was never made: host lookup failed, connection refused, network unreachable, or no route.
+    - Timeouts and HTTP errors are never retried, as before.
+  - **Tests:** `test/unit/api_client_retry_policy_test.dart` (6 tests). The POST and DELETE lost-reply tests fail on the old interceptor (the write was sent twice).
+  - **Live (iPhone SE, qay_stu):** I stopped the backend and opened Grades, then started the backend again (about 6 s). The grades reads were retried and loaded without a Try Again.
+- **Cleanup:** the school was suspended again. No test rows were created.
+
+Backend unchanged (977); Flutter 356 passed.

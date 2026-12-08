@@ -24,6 +24,40 @@ class DioMultiChildException implements Exception {
   String toString() => 'DioMultiChildException: $message';
 }
 
+/// Whether a failed request may be sent again.
+///
+/// Reads (GET, HEAD, OPTIONS) are safe to repeat. A write is only re-sent
+/// when repeating it cannot apply it twice: it carries an idempotency key
+/// the server dedupes on, or the failure shows the connection was never
+/// made (DNS failure, refused, no route), so the server never saw it.
+/// A write that failed after it was sent (a reply lost mid-flight) is not
+/// retried: the server may have applied it, and a second send made a
+/// duplicate test or deck, or turned a success into a 409/404 error.
+@visibleForTesting
+bool shouldRetryRequest(DioException error) {
+  final type = error.type;
+  if (type != DioExceptionType.connectionError &&
+      type != DioExceptionType.unknown) {
+    return false;
+  }
+  final options = error.requestOptions;
+  final method = options.method.toUpperCase();
+  if (method == 'GET' || method == 'HEAD' || method == 'OPTIONS') return true;
+  final hasKey = options.headers.keys
+      .any((k) => k.toLowerCase() == 'x-idempotency-key');
+  if (hasKey) return true;
+  if (type != DioExceptionType.connectionError) return false;
+  final cause = '${error.error ?? ''} ${error.message ?? ''}';
+  return _neverConnected.any(cause.contains);
+}
+
+const _neverConnected = [
+  'Failed host lookup',
+  'Connection refused',
+  'Network is unreachable',
+  'No route to host',
+];
+
 class ApiClient {
   late final Dio _dio;
   final _storage = const FlutterSecureStorage(
@@ -104,11 +138,9 @@ class ApiClient {
       InterceptorsWrapper(
         onError: (DioException error, handler) async {
           // Only retry connection-level failures, not timeouts (retrying a
-          // timed-out request just multiplies the wait time for the user).
-          final retryable = error.type == DioExceptionType.connectionError ||
-              error.type == DioExceptionType.unknown;
-
-          if (retryable) {
+          // timed-out request just multiplies the wait time for the user),
+          // and never re-send a write the server may already have applied.
+          if (shouldRetryRequest(error)) {
             final attempt =
                 error.requestOptions.extra['_retryCount'] as int? ?? 0;
             if (attempt < 3) {
