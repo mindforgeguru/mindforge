@@ -2268,3 +2268,27 @@ Backend 974 passed; Flutter 347 passed.
 - **Cleanup:** the test deck was deleted through the API and the school suspended again.
 
 Backend 976 passed; Flutter unchanged (347).
+
+### 2026-12-08 — a parent whose child was removed; error screens with no way out
+
+- **Setup:** a throwaway student and parent in school 975, registered and approved, then the admin revoked the student.
+- **Server, checked fine:** the student's token gets 401 at once and their login is refused. The parent stays active with no children: `/parent/children` returns `[]` and every child route returns 404.
+  - Keeping the parent is useful: the family can sign up again, and with the parent's MPIN the new child links to the same parent account.
+  - Deactivating a student, by contrast, switches the parent off too.
+- **Bug (fixed).** The parent's home screen said "Could not load dashboard. The server may be starting up." That full-page error has no header, so it has no logout button either. The parent could not sign out short of reinstalling the app, and the student and teacher dashboards' error pages had the same trap.
+  - **Fix:**
+    - The parent dashboard shows "No child account linked" with a link-off icon on a 404.
+    - All three dashboards' error pages now have a "Log out" button under Try Again.
+- **Small fix:** the shared `ErrorView` (32 screens) always drew a no-Wi-Fi icon. A deck that had been deleted showed "Presentation not found." under it, as if the phone were offline. The icon now matches the cause:
+
+  | Cause | Icon |
+  |---|---|
+  | Connection problem | no Wi-Fi |
+  | Server error | cloud-off |
+  | Server refusal (4xx) | info |
+
+  - **Test:** `test/widget/error_view_test.dart`.
+- **UI (iPhone SE, the orphaned parent):** Home showed the no-child page with Try Again and Log out. The Attendance tab already showed its own "No Child Account Linked". Log out → confirm → back at the login screen, after about a second.
+- **Cleanup:** both throwaway accounts were deleted and the school suspended again. The audit rows for my actions were left.
+
+Backend unchanged (976); Flutter 348 passed.

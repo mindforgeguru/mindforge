@@ -51,6 +51,24 @@ class ErrorView extends StatelessWidget {
     return 'Something went wrong.\nPlease try again.';
   }
 
+  /// The no-Wi-Fi icon only when the phone couldn't reach the server: under
+  /// a refusal ("Presentation not found.") it read as "you're offline".
+  IconData get _icon {
+    final e = error;
+    if (e is DioException) {
+      final status = e.response?.statusCode;
+      if (status != null && status >= 500) return Icons.cloud_off_outlined;
+      if (status != null && status >= 400) return Icons.info_outline_rounded;
+    }
+    if (message != null) return Icons.info_outline_rounded;
+    final s = error.toString().toLowerCase();
+    if (s.contains('connection') || s.contains('socket') ||
+        s.contains('network') || s.contains('timeout')) {
+      return Icons.wifi_off_rounded;
+    }
+    return Icons.error_outline_rounded;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -59,7 +77,7 @@ class ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.wifi_off_rounded, size: 52, color: AppColors.textMuted),
+            Icon(_icon, size: 52, color: AppColors.textMuted),
             const SizedBox(height: 16),
             Text(
               _friendlyMessage,

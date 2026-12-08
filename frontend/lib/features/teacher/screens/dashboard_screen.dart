@@ -236,6 +236,15 @@ class _TeacherDashboardScreenState
                   style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primary),
                 ),
+                // This page replaces the header, and with it the logout
+                // button: without this an account that can't load its
+                // dashboard had no way out but reinstalling.
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => confirmLogout(context, ref),
+                  icon: const Icon(Icons.logout, size: 18),
+                  label: const Text('Log out'),
+                ),
               ],
             ),
           ),

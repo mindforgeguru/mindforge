@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -174,6 +175,10 @@ class _ParentDashboardScreenState
 
     // Full-screen error state with retry button.
     if (summaryAsync.hasError && !summaryAsync.hasValue) {
+      // 404 = no active child (never linked, or the child was removed).
+      final err = summaryAsync.error;
+      final noChild =
+          err is DioException && err.response?.statusCode == 404;
       // Light page with no navy header: the app-wide light status bar
       // would draw the clock white on near-white.
       return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -189,11 +194,11 @@ class _ParentDashboardScreenState
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.cloud_off_outlined, size: 52,
-                    color: AppColors.textMuted),
+                Icon(noChild ? Icons.link_off : Icons.cloud_off_outlined,
+                    size: 52, color: AppColors.textMuted),
                 const SizedBox(height: 16),
                 Text(
-                  'Could not load dashboard',
+                  noChild ? 'No child account linked' : 'Could not load dashboard',
                   style: GoogleFonts.poppins(
                       fontSize: 17, fontWeight: FontWeight.w600,
                       color: AppColors.primary),
@@ -201,7 +206,10 @@ class _ParentDashboardScreenState
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'The server may be starting up.\nPlease wait a moment and try again.',
+                  noChild
+                      ? "This account isn't linked to an active student.\n"
+                          'If that is a mistake, ask the school office.'
+                      : 'The server may be starting up.\nPlease wait a moment and try again.',
                   style: GoogleFonts.poppins(
                       fontSize: 13, color: AppColors.textMuted),
                   textAlign: TextAlign.center,
@@ -213,6 +221,15 @@ class _ParentDashboardScreenState
                   label: const Text('Try Again'),
                   style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primary),
+                ),
+                // This page replaces the header, and with it the logout
+                // button: without this an account that can't load its
+                // dashboard had no way out but reinstalling.
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => confirmLogout(context, ref),
+                  icon: const Icon(Icons.logout, size: 18),
+                  label: const Text('Log out'),
                 ),
               ],
             ),

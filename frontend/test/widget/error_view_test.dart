@@ -29,4 +29,14 @@ void main() {
     final offline = DioException(requestOptions: RequestOptions(path: '/x'), type: DioExceptionType.connectionError);
     expect(await _shown(t, offline), startsWith("Can't reach MindForge"));
   });
+  testWidgets('the no-Wi-Fi icon only for connection problems', (t) async {
+    Future<IconData?> icon(Object e) async {
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: ErrorView(error: e, onRetry: () {}))));
+      return t.widget<Icon>(find.byType(Icon).first).icon;
+    }
+    expect(await icon(_bad(404, {'detail': 'Presentation not found.'})), Icons.info_outline_rounded);
+    expect(await icon(_bad(500, 'boom')), Icons.cloud_off_outlined);
+    final offline = DioException(requestOptions: RequestOptions(path: '/x'), type: DioExceptionType.connectionError);
+    expect(await icon(offline), Icons.wifi_off_rounded);
+  });
 }
