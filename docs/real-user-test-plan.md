@@ -2187,3 +2187,27 @@ Backend 966 passed; Flutter 347 passed.
 - **Noted, not changed:** two admins recording different payments for one student at the same moment could together pass the overpayment check. The excess would show as "Refund due".
 
 Backend 969 passed; Flutter 347 passed.
+
+### 2026-12-08 — the same save four times at once: attendance gave 500s (XP rollback)
+
+Four identical requests sent together to each write route that a double tap or a retry could repeat, with the stored rows and XP checked after each round:
+
+| Route | Result |
+|---|---|
+| timetable slot | 4 × 200, one slot |
+| fee structure | 201 + 3 × 409, one structure |
+| homework completions | first save 200 + 3 × 409 "That already exists — it may have just been saved."; corrections 4 × 200; two rows; XP right |
+| test start | 2 × 200 + 2 × 409, one attempt |
+| test submit | 201 + 3 × 409 "You have already submitted this test.", one mark, one 120 XP award |
+| attendance | **201, 409, 500, 500** |
+
+- **Bug (fixed).** The attendance rows and XP were right, but two of four requests failed with 500 `MissingGreenlet`.
+  - **Cause:** `xp_service.award_xp` handled a racing duplicate award by rolling back the session on the unique key. That rollback expires every loaded row, so the route's next read (`current_teacher.school_id`) failed. Any XP caller could hit this; the previous round's mark routes hit the same thing.
+  - **Fix:** awards for one student already wait on that student's locked XP row. `award_xp` now checks again for the award after taking the lock, and if the winner's award is there it stops with no rollback.
+  - **Same fix for take-backs:** `revoke_xp` read the awards before locking, so two take-backs at once could both subtract. It now reads them again under the lock.
+  - **Test:** `tests/test_xp_race_recheck.py`.
+- **Live:** attendance for two periods, saved four at once each time as present, then absent, then present. Every request returned 201, with one row per student. XP went +5, −5, +5 with one award each time, and no 500s. A first save racing on a new period still returns a clean 409 for the losers (the global duplicate-insert handler); nothing is lost.
+- **UI (iPhone SE, qay_stu):** a double tap on Start Test sent one start (Flutter ignores taps on the page underneath once the new screen opens). A double tap on Submit sent one submit; the app showed 1/1 and the server holds one mark.
+- **Cleanup:** the temporary tests, homework, attendance, timetable slot, grade 9 fee structure and this round's XP awards were deleted. qay_stu's XP is back to 0. qay_xp's total is back to 1010, which matches its ledger, level 4. The school was suspended again.
+
+Backend 971 passed; Flutter 347 passed.

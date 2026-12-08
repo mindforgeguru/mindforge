@@ -201,17 +201,23 @@ async def revoke_xp(
     once more, never twice) and lowers the total under the row lock. Returns
     the amount removed; 0 when there was nothing to take back.
     """
+    query = select(XPTransaction).where(
+        XPTransaction.student_id == student_id,
+        XPTransaction.reason.in_(reasons),
+        XPTransaction.reference_id == reference_id,
+    )
+    if not (await db.execute(query.limit(1))).scalars().first():
+        return 0
+    xp_row = await _get_or_create_student_xp(db, student_id, for_update=True)
+    # Read again under the lock: two take-backs at once both read the award
+    # first, then both subtracted it (or one failed deleting a deleted row).
     txns = (await db.execute(
-        select(XPTransaction).where(
-            XPTransaction.student_id == student_id,
-            XPTransaction.reason.in_(reasons),
-            XPTransaction.reference_id == reference_id,
-        )
+        query.execution_options(populate_existing=True)
     )).scalars().all()
     if not txns:
+        await db.commit()  # the other take-back got there first
         return 0
     amount = sum(t.amount for t in txns)
-    xp_row = await _get_or_create_student_xp(db, student_id, for_update=True)
     for t in txns:
         await db.delete(t)
     await _set_total(db, xp_row, xp_row.total_xp - amount)
@@ -263,6 +269,19 @@ async def award_xp(
     )).scalar_one_or_none()
 
     xp_row = await _get_or_create_student_xp(db, student_id, school_id, for_update=True)
+    # Check again now that this student's awards are serialised on the lock: a
+    # racing award that won has committed by now. Without this the loser hit
+    # the unique key below and rolled back the caller's whole session, which
+    # expired the route's loaded rows (a MissingGreenlet 500 on the next read).
+    if reference_id is not None and (await db.execute(
+        select(XPTransaction.id).where(
+            XPTransaction.student_id == student_id,
+            XPTransaction.reason == reason,
+            XPTransaction.reference_id == reference_id,
+        ).limit(1)
+    )).scalar_one_or_none() is not None:
+        await db.commit()  # release the row lock
+        return None
     old_level = xp_row.current_level
     # The total stops at 0, so record what was actually taken: a 5,000
     # deduction from 100 used to be logged as -5,000, and the student's
