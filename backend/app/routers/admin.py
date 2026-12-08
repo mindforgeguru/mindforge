@@ -822,6 +822,26 @@ async def delete_pending_user(
     # the student left a childless pending parent holding the username, and
     # the family's next try with a different parent MPIN was refused. Take the
     # parent as well while it is still pending and has no other child.
+    # A pending parent may belong to a child already approved (approving a
+    # student leaves the parent pending) or still waiting. Rejecting it alone
+    # unlinked the child — the link is SET NULL — leaving a student with no
+    # parent, which registration never allows. The bulk reject skips these.
+    if user.role == UserRole.parent:
+        children = (await db.execute(
+            select(User.username, User.is_approved)
+            .join(StudentProfile, StudentProfile.user_id == User.id)
+            .where(StudentProfile.parent_user_id == user.id, User.deleted_at.is_(None))
+            .order_by(User.username)
+        )).all()
+        if children:
+            names = ", ".join(n for n, _ in children)
+            hint = ("Approve this parent instead." if any(ok for _, ok in children)
+                    else "Reject the student's request instead.")
+            raise HTTPException(
+                status_code=400,
+                detail=f"This parent is linked to {names}, so it can't be rejected on its own. {hint}",
+            )
+
     orphan_parent = None
     if user.role == UserRole.student:
         parent_id = (await db.execute(

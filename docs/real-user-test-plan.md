@@ -2470,3 +2470,17 @@ Backend 986 passed; Flutter unchanged (368).
 - **Cleanup:** schools 999 and 975 are suspended.
 
 Backend 990 passed; Flutter unchanged (368).
+
+### 2026-12-08 — rejecting a parent whose child was approved
+
+- **Bug (fixed): rejecting a pending parent unlinked their child.**
+  - Approving a student leaves the parent account that their sign-up created still pending, so it sits in Users → Pending Approval with a delete button.
+  - Deleting it there removed the parent, and the child's link went with it. The result was an approved student with no parent, which registration never allows.
+  - The "reject all" button already skips these parents; the single delete didn't.
+  - **Repro (local, school 975):** registered qarej_kid with the new parent qarej_par, approved the kid, then deleted the parent's request (204). The kid's `parent_user_id` became NULL.
+- **Fix (`delete_pending_user`):** a pending parent with any live linked child is refused: "This parent is linked to qarej_kid2, so it can't be rejected on its own." The message ends with "Approve this parent instead." when a child is approved, or "Reject the student's request instead." when none is. That student-side reject already takes a childless pending parent along.
+- **Tests:** `tests/test_reject_parent_keeps_child.py`.
+- **Live (iPhone SE, qayears_admin):** Users → Pending → delete qarej_par2 → Delete showed the refusal as a red bar, and the parent and its link stayed.
+- **Cleanup:** the test students qarej_kid and qarej_kid2 were revoked; qarej_par2 was then rejected, and that delete went through. qarej_par was the one deleted in the repro. The school is suspended again.
+
+Backend 991 passed; Flutter unchanged (368).
