@@ -2211,3 +2211,18 @@ Four identical requests sent together to each write route that a double tap or a
 - **Cleanup:** the temporary tests, homework, attendance, timetable slot, grade 9 fee structure and this round's XP awards were deleted. qay_stu's XP is back to 0. qay_xp's total is back to 1010, which matches its ledger, level 4. The school was suspended again.
 
 Backend 971 passed; Flutter 347 passed.
+
+### 2026-12-08 — timezones; deactivating a student (no bugs)
+
+- **Timezones, checked fine:**
+  - **Backend:** every "today" goes through `school_today()` (Asia/Kolkata). The one SQL date cast converts to school time first.
+  - **Database:** every timestamp column stores a timezone, so the server always sends UTC with "Z".
+  - **App:** every model converts timestamps with `.toLocal()`. The two other parses (the broadcast badge and presentation uploads) are fine: one only compares instants, and the other converts.
+- **Indic PDFs:** already covered by earlier rounds. Devanagari and Gujarati fonts with shaping are bundled; other scripts are not.
+- **Deactivating a student** (a throwaway student and parent registered and approved for this check):
+  - **While deactivated:** the student's existing token gets 401 at once, and a fresh login gets 403 "Your account has been deactivated." They drop off the teacher's grade roster, and the expected-takers list for the missed-test sweep leaves them out too. The admin still sees them.
+  - **Parent:** the linked parent is switched off with the child (401 / 403), unless another child of theirs is still active (sibling check in `set_user_active`).
+  - **Reactivating:** student and parent can both log in again.
+  - **Parent switched off on purpose:** if the admin deactivated the parent directly, turning the child off and on again leaves the parent off, because the audit log tells a cascade from a deliberate deactivation.
+- **Noted, not changed:** the app takes "today" from the phone's clock. A parent abroad would see their own date on Today's Timetable, not the school's, around midnight.
+- **Cleanup:** both throwaway accounts were deleted and the school suspended again. The audit-log rows for my actions on them were left in place.
