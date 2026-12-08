@@ -634,8 +634,31 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_loadFailed || _questions.isEmpty) {
-      return const Scaffold(
-          body: Center(child: Text('Test not found or has no questions.')));
+      // A test deleted after the list loaded lands here. There was no app bar
+      // or button, so on iPhone the way out was a swipe nobody knows about.
+      return Scaffold(
+        appBar: AppBar(title: const Text('Test')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Test not found or has no questions.',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () {
+                    ref.invalidate(pendingTestsProvider);
+                    _leaveTest();
+                  },
+                  child: const Text('Back to tests'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     }
 
     final q = _questions[_currentIndex];

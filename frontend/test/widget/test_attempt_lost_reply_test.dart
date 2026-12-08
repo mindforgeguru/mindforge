@@ -11,15 +11,32 @@ import 'package:mindforge/features/student/screens/test_attempt_screen.dart';
 /// retry gets 409. The app said "Time Up! … auto-submitted when the timer ran
 /// out", 0%, "Keep practising!" with minutes left on a 2/2 attempt.
 class _FakeApi extends Fake implements ApiClient {
-  _FakeApi({this.reviewFails = false, this.submitStatus = 409});
+  _FakeApi(
+      {this.reviewFails = false, this.submitStatus = 409, this.startGone = false});
   final bool reviewFails;
   final int submitStatus;
+  final bool startGone;
 
   @override
   void Function([String? reason])? onUnauthorized;
 
   @override
-  Future<Map<String, dynamic>> startTestAttempt(int testId) async => {
+  Future<Map<String, dynamic>> startTestAttempt(int testId) async {
+    if (startGone) {
+      final req = RequestOptions(path: '/student/tests/$testId/start');
+      throw DioException(
+        requestOptions: req,
+        type: DioExceptionType.badResponse,
+        response: Response(
+            requestOptions: req,
+            statusCode: 404,
+            data: {'detail': 'Test not found.'}),
+      );
+    }
+    return _attempt;
+  }
+
+  static final Map<String, dynamic> _attempt = {
         'title': 'QA test',
         'total_marks': 2,
         'remaining_seconds': 600,
@@ -128,6 +145,38 @@ void main() {
     expect(find.text('Test removed'), findsOneWidget);
     expect(find.textContaining('Submission failed'), findsNothing);
     await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tests list'), findsOneWidget);
+  });
+
+  // Deleted after the list loaded: Start opened "Test not found" with no app
+  // bar or button.
+  testWidgets('a test gone before it starts has a way back', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/tests',
+      routes: [
+        GoRoute(
+          path: '/tests',
+          builder: (_, __) => const Scaffold(body: Text('Tests list')),
+          routes: [
+            GoRoute(
+                path: 'attempt',
+                builder: (_, __) => const TestAttemptScreen(testId: 7)),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        apiClientProvider.overrideWithValue(_FakeApi(startGone: true))
+      ],
+      child:
+          MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+    ));
+    router.push('/tests/attempt');
+    await tester.pumpAndSettle();
+    expect(find.text('Test not found or has no questions.'), findsOneWidget);
+    await tester.tap(find.text('Back to tests'));
     await tester.pumpAndSettle();
     expect(find.text('Tests list'), findsOneWidget);
   });

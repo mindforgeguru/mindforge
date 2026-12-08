@@ -2426,3 +2426,17 @@ Backend 984 passed; Flutter 366 passed.
 - **Cleanup:** both throwaway tests were deleted through the teacher route. The school was suspended again.
 
 Backend unchanged (984); Flutter 367 passed.
+
+### 2026-12-08 — a deleted test stayed in other students' Tests lists
+
+- **Bug (fixed): a deleted test stayed on other students' phones.** Deleting a test sent no live event, so a student with Tests open still saw it.
+  - Tapping Start then got 404. That opened a bare "Test not found or has no questions." screen with no back button and no way out except swiping back.
+  - **Repro (iPhone SE, qay_stu):** test 660 was published for grade 8 and showed on the Tests tab. The teacher deleted it through the API (204). The card stayed until a manual refresh.
+- **Fix:**
+  - `teacher.py` `delete_test` now sends `test_status_changed` (`deleted: true`) to the school once the delete commits. The student app already reloads its pending list on that event.
+  - The not-found screen in `test_attempt_screen.dart` now has an app bar and a "Back to tests" button, which reloads the list.
+- **Tests:** `tests/test_delete_test_notifies.py`, plus "a test gone before it starts has a way back" in `test/widget/test_attempt_lost_reply_test.dart`.
+- **Live:** with Tests open on the phone, deleting test 660 changed the list to "No pending online tests" within a second, with no manual refresh.
+- **Cleanup:** test 660 is deleted and the school suspended again.
+
+Backend 985 passed; Flutter 368 passed.

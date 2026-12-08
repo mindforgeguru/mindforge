@@ -1536,11 +1536,22 @@ async def delete_test(
     # Explicitly delete all grades linked to this test
     await db.execute(delete(Grade).where(Grade.test_id == test_id))
 
+    school_id = test.school_id
     # Delete the test (submissions cascade via FK)
     await db.delete(test)
     await db.commit()
     # Its XP goes with it (see xp_service.revoke_reference).
     await xp_service.revoke_reference(db, f"test:{test_id}")
+
+    # Tell the whole school, as publishing does: only students who already had
+    # a mark were notified, so everyone else's Tests list kept offering it and
+    # Start opened "Test not found".
+    await publish_to_school(
+        db,
+        school_id=school_id,
+        payload={"event": "test_status_changed", "test_id": test_id,
+                 "deleted": True},
+    )
 
     # Notify affected students and their parents
     # Batch-fetch all profiles in one query instead of one per student
