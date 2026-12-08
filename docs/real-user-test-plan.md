@@ -2226,3 +2226,26 @@ Backend 971 passed; Flutter 347 passed.
   - **Parent switched off on purpose:** if the admin deactivated the parent directly, turning the child off and on again leaves the parent off, because the audit log tells a cascade from a deliberate deactivation.
 - **Noted, not changed:** the app takes "today" from the phone's clock. A parent abroad would see their own date on Today's Timetable, not the school's, around midnight.
 - **Cleanup:** both throwaway accounts were deleted and the school suspended again. The audit-log rows for my actions on them were left in place.
+
+### 2026-12-08 — a failed chapter deck could never be made again
+
+- **Looked for:** other places where a mid-request failure leaves things broken. Route rollbacks all raise at once, and the old-paper classifier opens a session per paper, so both are fine. Background deck generation is where the bug was.
+- **Bug (fixed).** Once a chapter's deck failed, that chapter was stuck with it.
+  - `POST /presentations/from-chapter` returned any existing deck for the chapter, including a FAILED one. A deck cut off by a restart ends up FAILED too, because `app/core/stuck_jobs.py` sweeps it 15 minutes later. That sweep was meant to let the chapter get another deck, but this route blocked it.
+  - The "Pick from Database" row only offered "Open existing" for a failed deck, and that screen says to upload again.
+  - **Repro:** a grade 8 chapter document with a FAILED deck. Two calls both returned `{presentation_id: 147, status: FAILED}`, and no job ran.
+- **Fix:**
+  - The route now regenerates a FAILED deck in place. Anyone who already adopted it gets the finished deck, and there is still one deck per chapter.
+  - The retry counts toward the per-teacher AI quota. Only a request that flips the deck from FAILED to PROCESSING starts a job, and it clears any old slides first.
+  - READY and PROCESSING decks are returned unchanged, as before.
+  - The chapter row shows "Try again" next to "Open existing" when the deck failed.
+  - **Test:** `tests/test_deck_retry_from_chapter.py`.
+- **Live:**
+  - Each retry flipped deck 147 to PROCESSING and ran the job. The job failed again with the real reason, "The chapter file couldn't be found", because the test file was missing on purpose. No paid AI call was made, and there was still one deck for the chapter.
+  - A deck already PROCESSING was returned without starting a job.
+  - Four retries at once were queued one after another on the chapter lock. Because the job failed within milliseconds, each later request saw FAILED again and retried. That is correct: a real job takes minutes, so requests that arrive meanwhile see PROCESSING.
+- **UI (iPhone SE, qay_teach2):** New Presentation → Pick from Database showed the chapter as "Failed" with "Open existing" and "Try again". Tapping Try again sent one request, started one job, and opened the deck, which showed the new failure reason.
+- **Noted, not changed:** a retried deck keeps its old `created_at`. If a retry starts during the first 15 minutes after a worker restarts, that worker's sweep can mark it FAILED while it runs. The job still writes READY when it finishes, and quiz retries have the same window.
+- **Cleanup:** the test chapter document and deck were deleted and the school suspended again.
+
+Backend 974 passed; Flutter 347 passed.

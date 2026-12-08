@@ -735,6 +735,29 @@ async def create_from_chapter(
         ).order_by(ChapterPresentation.id.desc())
     )).scalars().first()
 
+    if existing is not None and existing.status == PresentationStatus.FAILED:
+        # A failed (or interrupted, see app/core/stuck_jobs.py) deck would
+        # otherwise block this chapter for good: generate it again in place,
+        # so anyone who already adopted it gets the finished deck.
+        await _enforce_ai_generation_quota(current_user)
+        deck_id = existing.id
+        claimed = await db.execute(
+            update(ChapterPresentation).where(
+                ChapterPresentation.id == deck_id,
+                ChapterPresentation.status == PresentationStatus.FAILED,
+            ).values(status=PresentationStatus.PROCESSING, failure_reason=None)
+        )
+        if claimed.rowcount:
+            # Start clean: no half-saved slides from the failed run.
+            await db.execute(delete(PresentationSlide).where(
+                PresentationSlide.presentation_id == deck_id))
+        await db.commit()
+        if claimed.rowcount:
+            background_tasks.add_task(_run_generation_job, deck_id)
+        return PresentationCreateResponse(
+            presentation_id=deck_id, status=PresentationStatus.PROCESSING.value
+        )
+
     if existing is not None:
         # Idempotent — return the deck someone already generated for this
         # chapter doc. No auto-adopt: caller still has to POST /adopt to

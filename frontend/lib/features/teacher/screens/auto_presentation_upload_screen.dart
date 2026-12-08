@@ -228,6 +228,7 @@ class _ChapterRow extends StatelessWidget {
     final hasExisting = existingPresentationId != null;
     final isReady = existingPresentationStatus == 'READY';
     final isProcessing = existingPresentationStatus == 'PROCESSING';
+    final isFailed = existingPresentationStatus == 'FAILED';
     final created = DateTime.tryParse(data['created_at']?.toString() ?? '')?.toLocal();
 
     return Container(
@@ -316,6 +317,26 @@ class _ChapterRow extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (isFailed) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: submitting ? null : onGenerate,
+                      icon: submitting
+                          ? const SizedBox(
+                              height: 14, width: 14,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.refresh, size: 16),
+                      label: Text(
+                        submitting ? 'Starting…' : 'Try again',
+                        style: GoogleFonts.poppins(
+                            fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ],
               ] else ...[
                 Expanded(
                   child: FilledButton.icon(
