@@ -11,8 +11,9 @@ import 'package:mindforge/features/student/screens/test_attempt_screen.dart';
 /// retry gets 409. The app said "Time Up! … auto-submitted when the timer ran
 /// out", 0%, "Keep practising!" with minutes left on a 2/2 attempt.
 class _FakeApi extends Fake implements ApiClient {
-  _FakeApi({this.reviewFails = false});
+  _FakeApi({this.reviewFails = false, this.submitStatus = 409});
   final bool reviewFails;
+  final int submitStatus;
 
   @override
   void Function([String? reason])? onUnauthorized;
@@ -50,8 +51,12 @@ class _FakeApi extends Fake implements ApiClient {
       type: DioExceptionType.badResponse,
       response: Response(
           requestOptions: req,
-          statusCode: 409,
-          data: {'detail': 'You have already submitted this test.'}),
+          statusCode: submitStatus,
+          data: {
+            'detail': submitStatus == 404
+                ? 'Test not found.'
+                : 'You have already submitted this test.'
+          }),
     );
   }
 
@@ -113,6 +118,17 @@ void main() {
     await _submitAfterLostReply(tester, _FakeApi(reviewFails: true));
     expect(find.text('0%'), findsNothing);
     expect(find.textContaining('already submitted'), findsOneWidget);
+    expect(find.text('Tests list'), findsOneWidget);
+  });
+
+  // The teacher deleted the test mid-attempt. Submit failed with "Test not
+  // found." and stayed; Back only retried it, so there was no way out.
+  testWidgets('a test removed mid-attempt lets the student out', (tester) async {
+    await _submitAfterLostReply(tester, _FakeApi(submitStatus: 404));
+    expect(find.text('Test removed'), findsOneWidget);
+    expect(find.textContaining('Submission failed'), findsNothing);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
     expect(find.text('Tests list'), findsOneWidget);
   });
 }

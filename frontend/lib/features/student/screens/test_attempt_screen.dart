@@ -54,6 +54,7 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
 
   // Autosave: every 20s, last sent snapshot to skip no-op saves
   Timer? _autosaveTimer;
+  bool _testRemoved = false;
   String _lastSavedSnapshot = '';
 
   // Taken while the screen is alive: `ref` cannot be used in dispose().
@@ -347,6 +348,10 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
         await _handleServerFinalization();
         return;
       }
+      if (e.response?.statusCode == 404) {
+        await _handleTestRemoved();
+        return;
+      }
       if (!silent && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Autosave failed — will retry.')),
@@ -470,6 +475,38 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
             'This test was already submitted. Your result is under Completed.')));
   }
 
+  /// The teacher deleted the test while it was open: submit and autosave both
+  /// 404. Submit used to fail with "Test not found." and stay put, and Back
+  /// and the timer only retried the same submit, so the student was stuck on
+  /// the screen until they closed the app.
+  Future<void> _handleTestRemoved() async {
+    if (_testRemoved) return;
+    _testRemoved = true;
+    _autosaveTimer?.cancel();
+    leave_guard.disableLeaveConfirmation();
+    ref.invalidate(pendingTestsProvider);
+    ref.invalidate(completedTestsProvider);
+    if (!mounted) return;
+    setState(() => _submitted = true);
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Test removed'),
+        content: const Text(
+            'Your teacher removed this test, so it can no longer be '
+            'submitted. Nothing was recorded for it.'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    _leaveTest();
+  }
+
   /// Leave the test screen once the attempt is over. Pops back to the tests
   /// list when there's a route to return to; otherwise navigates there
   /// explicitly so the screen never lingers behind a remaining timer.
@@ -522,6 +559,10 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
       // 409 = already submitted (server finalized while we were away).
       // 410 = window expired. Either way, the attempt is done.
       final code = e.response?.statusCode;
+      if (code == 404) {
+        await _handleTestRemoved();
+        return;
+      }
       if (code == 409 || code == 410) {
         ref.invalidate(pendingTestsProvider);
         ref.invalidate(completedTestsProvider);

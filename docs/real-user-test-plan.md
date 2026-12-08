@@ -2410,3 +2410,19 @@ Backend 983 passed; Flutter 365 passed.
 - **Cleanup:** the 60 reports were deleted and the school suspended again.
 
 Backend 984 passed; Flutter 366 passed.
+
+### 2026-12-08 — a test deleted while a student was taking it; huge paging values
+
+- **Checked fine:** `skip` of 10^9, 10^19 and 10^30 on every paged route (student, parent, teacher, admin, owner). Each gave an empty 200 or a 422, never a 500.
+- **Bug (fixed): a student was stuck on a test the teacher deleted.**
+  - The teacher's delete goes through with an attempt in progress, and no live notice reaches the student.
+  - The student's Submit then got 404 and showed "Submission failed: Test not found." The screen stayed. The attempt screen has no back button, and swiping back did nothing. Back and the timer running out both only retry the same submit.
+  - The only way out was closing the app.
+  - **Repro (iPhone SE, qay_stu, test 658):** started the test and answered question 1. The teacher deleted it through the API (204). Submit, then swipe-back: still on the test.
+- **Fix (`test_attempt_screen.dart`):** a 404 from submit or autosave means the test is gone. The app stops autosave, lifts the leave guard and shows "Test removed — Your teacher removed this test, so it can no longer be submitted. Nothing was recorded for it." OK goes back to the Tests list.
+- **Tests:** a third case in `test/widget/test_attempt_lost_reply_test.dart`. It fails without the fix (no "Test removed").
+- **Live:** the same steps on test 659 showed "Test removed". OK went to Tests, with "No pending online tests".
+- **Noted, not changed:** a teacher can delete a test while students are taking it, with no warning that attempts are in progress. Whether to warn or refuse is a product decision.
+- **Cleanup:** both throwaway tests were deleted through the teacher route. The school was suspended again.
+
+Backend unchanged (984); Flutter 367 passed.
