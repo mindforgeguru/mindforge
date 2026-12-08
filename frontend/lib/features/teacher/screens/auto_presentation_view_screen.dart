@@ -405,7 +405,7 @@ class _ReadyView extends ConsumerWidget {
                         children: [
                           _BannerStat(
                             icon: '⏱️',
-                            label: '$recPeriods periods',
+                            label: '$recPeriods ${recPeriods == 1 ? 'period' : 'periods'}',
                           ),
                           const SizedBox(width: 6),
                           _BannerStat(

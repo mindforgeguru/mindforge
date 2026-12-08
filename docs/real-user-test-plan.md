@@ -2292,3 +2292,16 @@ Backend 976 passed; Flutter unchanged (347).
 - **Cleanup:** both throwaway accounts were deleted and the school suspended again. The audit rows for my actions were left.
 
 Backend unchanged (976); Flutter 348 passed.
+
+### 2026-12-08 — teacher navigation; the server going away and coming back (no bugs)
+
+- **Navigation (iPhone SE, qay_teach2, a throwaway READY deck):** bottom-nav Home works from the deck list and from inside a deck. A miss earlier today was the app still waking from the background.
+- **Deck screen:**
+  - "Remove from my dashboard" → confirm → "Removed from your dashboard.", and the card turns into "Adopt for my class".
+  - Adopting again → "Added to your dashboard." The list shows the deck again.
+  - I didn't press "Log this period", because it starts a paid AI quiz.
+- **Outage:** I stopped the local backend container with the teacher signed in.
+  - Tests showed "Can't reach MindForge right now…" under the no-Wi-Fi icon (correct after today's icon change), and the teacher stayed signed in.
+  - Backend started again (about 6 s): Try Again loaded the list, and the live-update socket reconnected by itself.
+- **Small fix:** the deck header chip said "1 periods". It now says "1 period". Fractions such as "0 / 1 periods used" were left alone.
+- **Cleanup:** the throwaway deck was deleted and the school suspended again.
