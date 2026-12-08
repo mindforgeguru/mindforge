@@ -2164,3 +2164,26 @@ Backend 964 passed; Flutter 347 passed.
 - **Noted, not changed:** the timer keeps counting behind the result dialog. The teacher can unpublish an online test that students have already taken.
 
 Backend 966 passed; Flutter 347 passed.
+
+### 2026-12-08 — saving a mark twice at once left several marks for one student
+
+- **Checked, fine:**
+  - **XP kept in step:** every route that adds or removes marks, attendance or homework completions gives or takes back XP, and deleting a test or a homework takes its XP back. Nothing changes a score after submission.
+  - **Double-submit guards:**
+    - Fee payments: the app sends a one-time key and disables the button while saving.
+    - Homework: the same homework from the same teacher within a minute is refused.
+    - Attendance, homework completions and timetable slots have unique keys.
+- **Bug (fixed).** `grades` has no one-mark-per-test rule. Both mark routes delete the earlier mark, then insert the new one, so saves sent together all inserted. Four simultaneous saves for qay_stu on a 5-mark offline test:
+  - **`POST /teacher/tests/{id}/offline-grades` (the Grades tab):** 2–3 marks for one student, which counted twice in averages. Several requests also failed with 500 `MissingGreenlet`. That error came from the previous round's unpushed XP change: when a duplicate XP award rolls back, the loaded rows expire, and they were read afterwards.
+  - **`POST /teacher/grades` (single mark):** 4 marks and 500s. This one predates the XP change. Its XP take-back also committed halfway, between deleting the old mark and inserting the new one.
+- **Fix:**
+  - Both routes lock the test row, so saves of one test run one at a time.
+  - The delete and the insert commit together, and the XP is adjusted after that commit.
+  - Nothing reads database rows after the XP calls: the route keeps plain values, and the single-mark reply is built before them.
+  - Tests: `tests/test_offline_grades_xp.py`.
+- **Live (four at once, five rounds per route, with marks 4, 4, 5, 3, 5):** every request returned 201. Each round left one mark with the newest value and one XP award for its band (50, 50, 120, 30, 120).
+- **UI PASS (iPhone SE, qay_teach2):** entered 5/5 and tapped Save Grades twice quickly. It showed "Saved 1 grade(s)!" and 100%, and the server holds one mark and one 120 XP award.
+- **Cleanup:** the temporary test, its mark and XP were deleted, qay_stu's XP was reset to 0, and the school was suspended again.
+- **Noted, not changed:** two admins recording different payments for one student at the same moment could together pass the overpayment check. The excess would show as "Refund due".
+
+Backend 969 passed; Flutter 347 passed.

@@ -912,6 +912,9 @@ async def create_grade(
                 Test.school_id == current_teacher.school_id,
                 Test.grade == profile.grade,
             )
+            # One mark per student per test: two saves at once each deleted
+            # the earlier mark and then both inserted (four taps, four marks).
+            .with_for_update()
         )).scalar_one_or_none()
         if test is None:
             raise HTTPException(status_code=404, detail="Test not found.")
@@ -931,11 +934,6 @@ async def create_grade(
                 Grade.student_id == payload.student_id,
             )
         )
-        await xp_service.revoke_xp(
-            db, payload.student_id,
-            [XPReason.TEST_SCORE, XPReason.TEST_PERFECT],
-            f"test:{payload.test_id}",
-        )
 
     grade_obj = Grade(
         **payload.model_dump(exclude={"grade_type"}),
@@ -944,8 +942,19 @@ async def create_grade(
         school_id=current_teacher.school_id,
     )
     db.add(grade_obj)
+    # The delete and the insert commit together, under the test lock.
     await db.commit()
     await db.refresh(grade_obj)
+    # The reply, built now: the XP calls below commit, and a racing duplicate
+    # award rolls back, which expires grade_obj (a 500 when it was returned).
+    reply = GradeResponse.model_validate(grade_obj)
+
+    if payload.test_id is not None:
+        await xp_service.revoke_xp(
+            db, payload.student_id,
+            [XPReason.TEST_SCORE, XPReason.TEST_PERFECT],
+            f"test:{payload.test_id}",
+        )
 
     # Award test XP when this grade is tied to a test. Idempotent on
     # (student_id, reason, test:<id>) so regrades don't double-award.
@@ -994,7 +1003,7 @@ async def create_grade(
             },
         })
 
-    return grade_obj
+    return reply
 
 
 # ─── Tests ─────────────────────────────────────────────────────────────────────
@@ -1748,8 +1757,12 @@ async def save_offline_grades(
     current_teacher: User = Depends(get_current_teacher),
 ):
     """Bulk-save offline test grades for a list of students."""
+    # Locked so saves of one test run one at a time: each deletes the earlier
+    # marks and inserts new ones, and two at once (a double tap) both
+    # inserted, leaving two or three marks for one student.
     result = await db.execute(
         select(Test).where(Test.id == test_id, Test.school_id == current_teacher.school_id)
+        .with_for_update()
     )
     test = result.scalar_one_or_none()
     if not test:
@@ -1806,6 +1819,10 @@ async def save_offline_grades(
     test.is_graded = bool(saved_grades) or (await db.execute(
         select(func.count()).select_from(Grade).where(Grade.test_id == test_id)
     )).scalar_one() > 0
+    # Plain values from here on: the XP calls below commit, and on a racing
+    # duplicate award they roll back, which expires every loaded row.
+    school_id, subject, total_marks = test.school_id, test.subject, test.total_marks
+    saved = [(e.student_id, e.marks_obtained) for e in payload.grades]
     await db.commit()
 
     # Test XP, by the same bands as an online test. This route never awarded
@@ -1817,20 +1834,20 @@ async def save_offline_grades(
             db, student_id,
             [XPReason.TEST_SCORE, XPReason.TEST_PERFECT], f"test:{test_id}",
         )
-    if test.total_marks and test.total_marks > 0:
-        for entry in payload.grades:
-            pct = (float(entry.marks_obtained) / float(test.total_marks)) * 100
+    if total_marks and total_marks > 0:
+        for student_id, marks in saved:
+            pct = (float(marks) / float(total_marks)) * 100
             amount, reason = xp_service.xp_for_test_score(pct)
             if amount > 0:
                 await xp_service.award_xp(
                     db,
-                    student_id=entry.student_id,
+                    student_id=student_id,
                     reason=reason,
                     amount=amount,
                     reference_id=f"test:{test_id}",
                     description=(
-                        f"{test.subject} test — {pct:.0f}% "
-                        f"({entry.marks_obtained}/{test.total_marks})"
+                        f"{subject} test — {pct:.0f}% "
+                        f"({marks}/{total_marks})"
                     ),
                 )
 
@@ -1853,7 +1870,7 @@ async def save_offline_grades(
     # parents). Scoped to the school so other tenants aren't woken up.
     await publish_to_school(
         db,
-        school_id=test.school_id,
+        school_id=school_id,
         payload={
             "event": "test_completed",
             "test_id": test_id,
@@ -1861,16 +1878,15 @@ async def save_offline_grades(
     )
 
     # Notify each student
-    for grade_obj, student_id in saved_grades:
-        await db.refresh(grade_obj)
+    for student_id, marks in saved:
         await redis_manager.publish({
             "target_type": "user",
             "user_id": student_id,
             "payload": {
                 "event": "grade_added",
-                "subject": test.subject,
-                "marks_obtained": grade_obj.marks_obtained,
-                "max_marks": grade_obj.max_marks,
+                "subject": subject,
+                "marks_obtained": marks,
+                "max_marks": total_marks,
             },
         })
         # Notify parent if linked
@@ -1884,9 +1900,9 @@ async def save_offline_grades(
                 "user_id": profile.parent_user_id,
                 "payload": {
                     "event": "child_grade_added",
-                    "subject": test.subject,
-                    "marks_obtained": grade_obj.marks_obtained,
-                    "max_marks": grade_obj.max_marks,
+                    "subject": subject,
+                    "marks_obtained": marks,
+                    "max_marks": total_marks,
                 },
             })
 
