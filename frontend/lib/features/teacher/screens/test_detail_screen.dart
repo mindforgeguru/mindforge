@@ -40,7 +40,9 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this)
+      // A field focused on one tab keeps its keyboard up on the other.
+      ..addListener(() => FocusManager.instance.primaryFocus?.unfocus());
     _savedQuestions = _copyQuestions(widget.test.questions ?? []);
     _questions = _copyQuestions(_savedQuestions);
     _totalMarks = widget.test.totalMarks;
@@ -1425,6 +1427,9 @@ class _OfflineGradeEntryTabState
   }
 
   Future<void> _saveGrades(List<UserModel> students) async {
+    // Close the number keyboard: it otherwise stays up over the result
+    // snackbar and follows the teacher onto the other tabs.
+    FocusManager.instance.primaryFocus?.unfocus();
     final entries = <Map<String, dynamic>>[];
     for (final s in students) {
       final ctrl = _marksCtrls[s.id];

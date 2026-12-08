@@ -1808,6 +1808,32 @@ async def save_offline_grades(
     )).scalar_one() > 0
     await db.commit()
 
+    # Test XP, by the same bands as an online test. This route never awarded
+    # any, so an offline paper earned nothing. A resaved or cleared mark first
+    # takes back what the earlier one paid: the reason differs by band, so the
+    # idempotency key alone wouldn't stop 80 + 120 for a 95% then 100% entry.
+    for student_id in set(entry_ids):
+        await xp_service.revoke_xp(
+            db, student_id,
+            [XPReason.TEST_SCORE, XPReason.TEST_PERFECT], f"test:{test_id}",
+        )
+    if test.total_marks and test.total_marks > 0:
+        for entry in payload.grades:
+            pct = (float(entry.marks_obtained) / float(test.total_marks)) * 100
+            amount, reason = xp_service.xp_for_test_score(pct)
+            if amount > 0:
+                await xp_service.award_xp(
+                    db,
+                    student_id=entry.student_id,
+                    reason=reason,
+                    amount=amount,
+                    reference_id=f"test:{test_id}",
+                    description=(
+                        f"{test.subject} test — {pct:.0f}% "
+                        f"({entry.marks_obtained}/{test.total_marks})"
+                    ),
+                )
+
     # A cleared mark is gone from the student's (and parent's) Grades.
     for student_id in set(payload.cleared):
         await redis_manager.publish({

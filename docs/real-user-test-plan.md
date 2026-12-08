@@ -2145,3 +2145,22 @@ Follow-up to the round above. Both locks (online once a student starts, offline 
 - **Noted, not changed:** the number keyboard stays open after Save Grades, even after switching tabs.
 
 Backend 964 passed; Flutter 347 passed.
+
+### 2026-12-08 — online test attempt; offline marks earned no XP
+
+- **Checked, fine (iPhone SE, qay_stu, three temporary 4-question / 5-mark online tests):**
+  - **Full attempt:** the questions and MCQ options were shuffled for the student. The answers were D (the "4" option), True, 100 and "Carbon Dioxide " (capitals, trailing space). The app showed 5/5 and the server stored 5.00.
+  - **Review screen:** keeps the shuffled letters and hides the answer key until the test closes.
+  - **1-minute test:** answered 2 of 4, one wrong, and let the timer run out. It showed "Time Up!" at 1/5; the server stored `auto_submitted` and 1.00.
+  - **Leaving the app mid-test:** swipe-back is blocked. Pressing Home auto-submitted the saved answer (server 1.00), and reopening the app showed "Test Ended", 1/5.
+  - **After submitting:** resubmit gives 409 "You have already submitted this test.", save gives 409, and the teacher's submissions list shows the score.
+- **Bug (fixed):** marks saved on the offline Grades tab never earned XP. The app saves them through `POST /teacher/tests/{id}/offline-grades`, which had no XP code, while online tests and the single-mark route award by score band.
+  - **Fix:** that route now awards by the same bands (50–69 → 30, 70–89 → 50, 90–99 → 80, 100 → 120). A resaved or cleared mark first takes back the earlier award.
+  - **Test:** `tests/test_offline_grades_xp.py`.
+  - **Live (API):** 4/5 → +50; resaved 5/5 → +120 in place of the 50 (not 170); cleared → back to the starting total.
+- **Fixed:** the number keyboard stayed open after Save Grades and followed the teacher to the other tab. It now closes on Save and on a tab switch.
+  - **UI PASS:** saved qay_stu 4/5 → keyboard gone, "Saved 1 grade(s)!". Focusing a field and then tapping Preview & Edit leaves no keyboard, and the lock note shows.
+- **Cleanup:** the temporary tests, their submissions, marks and XP were deleted, qay_stu's XP was reset to its starting 0, and the school was suspended again.
+- **Noted, not changed:** the timer keeps counting behind the result dialog. The teacher can unpublish an online test that students have already taken.
+
+Backend 966 passed; Flutter 347 passed.
