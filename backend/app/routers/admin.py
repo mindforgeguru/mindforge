@@ -1117,7 +1117,7 @@ async def _fee_year_students(db: AsyncSession, school_id: int, academic_year: st
 
 
 async def _refuse_fee_below_paid(db: AsyncSession, school_id: int, academic_year: str,
-                                 grade: int, fee: dict) -> None:
+                                 grade: int, fee: dict, *, deleting: bool = False) -> None:
     """400 when a grade's fee for a year would be less than a student of that
     year and grade has already paid (see fee_math.overpaid_under)."""
     rows = [(u, p) for u, p in await _fee_year_students(db, school_id, academic_year)
@@ -1135,6 +1135,14 @@ async def _refuse_fee_below_paid(db: AsyncSession, school_id: int, academic_year
     if over:
         name, total, got = over[0]
         others = f" and {len(over) - 1} more" if len(over) > 1 else ""
+        if deleting:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"{name}{others} already paid ₹{inr(got)} towards this fee, "
+                    f"so it can't be deleted. Correct their payments first."
+                ),
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
@@ -1322,10 +1330,16 @@ async def delete_fee_structure(
     current_admin: User = Depends(get_current_admin),
 ):
     """Delete a fee structure by ID."""
-    result = await db.execute(select(FeeStructure).where(FeeStructure.id == structure_id, FeeStructure.school_id == current_admin.school_id))
+    # Deleting is cutting the fee to nothing: it used to go through after
+    # families had paid, leaving "₹600 paid, no fee set" with the money shown
+    # as owed back nowhere. Locked like the fee edit, against a payment racing it.
+    result = await db.execute(select(FeeStructure).where(FeeStructure.id == structure_id, FeeStructure.school_id == current_admin.school_id).with_for_update())
     structure = result.scalar_one_or_none()
     if not structure:
         raise HTTPException(status_code=404, detail="Fee structure not found.")
+    await _refuse_fee_below_paid(
+        db, current_admin.school_id, structure.academic_year, structure.grade,
+        {k: 0.0 for k in _FEE_PARTS}, deleting=True)
     await _audit(db, current_admin.id, "delete_fee_structure", "fee_structure", structure_id,
                  {"grade": structure.grade, "total_amount": float(structure.total_amount)})
     await db.delete(structure)

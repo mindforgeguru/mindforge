@@ -2440,3 +2440,15 @@ Backend unchanged (984); Flutter 367 passed.
 - **Cleanup:** test 660 is deleted and the school suspended again.
 
 Backend 985 passed; Flutter 368 passed.
+
+### 2026-12-08 — deleting a grade's fee after families had paid
+
+- **Bug (fixed): a paid fee could be deleted.** Lowering a fee below what a student had paid is refused (user decision, 2026-12-07). Deleting the fee, which cuts it to nothing, went through.
+  - The student was then left with "₹600 paid, fee not set" and no refund due shown anywhere.
+  - **Repro (local, school 975, 2028-29):** grade 8 fee ₹1,000; recorded ₹600 for qay_stu. Cutting the fee to ₹100 was refused (400), but deleting it gave 204.
+- **Fix (`admin.py` `delete_fee_structure`):** the delete now runs the same below-paid check with every part at zero, and refuses with "qay_stu already paid ₹600.00 towards this fee, so it can't be deleted. Correct their payments first." The fee row is locked first, like the fee edit, so a payment can't slip in during the delete.
+- **Tests:** a new case in `tests/test_fee_below_paid.py`.
+- **Live (iPhone SE, qayears_admin):** Fees → Delete → Delete showed that message as a red bar, and the fee stayed. Once the ₹600 payment was deleted, deleting the fee went through.
+- **Cleanup:** my fee (2028-29) and payment are deleted; fee structure 252 (2027-28) was not touched. The school is suspended again.
+
+Backend 986 passed; Flutter unchanged (368).
