@@ -2380,3 +2380,20 @@ Backend 980 passed; Flutter unchanged (356).
 - **Cleanup:** the 384 attendance rows and 60 marks I added were deleted, as was homework 1046. The school was suspended again.
 
 Backend 982 passed; Flutter 361 passed.
+
+### 2026-12-08 — teacher test lists past 100 tests (auto-quizzes add up)
+
+- **Swept:** every other list the app loads with a cap. The teacher dashboard's homework (30) and announcements (50) are recent-item previews, so their caps are fine. Two caps on teacher tests were real bugs. Auto-quizzes from period logs count as tests, so a grade can pass 100 in a few weeks.
+- **Bug (fixed): an older printed paper dropped out of marks entry.** Grades → Enter Offline Marks took the grade's newest 100 tests of any kind and kept the offline ones.
+  - **Repro (local, school 975):** one offline paper dated 30 days ago, then 110 newer online quizzes. The newest-100 list held no offline test, so the paper couldn't be given marks.
+- **Bug (fixed): "Load more" on the teacher's Tests screen broke past 100.** Each tap added 20 to the requested limit, and the server refuses more than 100. A limit of 120 got a 422, the list became an error, and Try Again repeated the same request.
+- **Fix:**
+  - `/teacher/tests` takes `test_type` and breaks ties on id.
+  - Marks entry uses a new `teacherOfflineTestsProvider` that loads every offline paper of the grade. It is refreshed wherever the test list is: create, upload, delete, edit, live updates and sign-out.
+  - The Tests list fetches its growing limit in pages of 100 or fewer (`fetchAllPages` gained `maxRows`).
+- **Tests:** `test/unit/teacher_tests_paging_test.dart` (4 tests: limit 120 is paged and never asks for more than 100; the first page still asks for 20; the old paper reaches marks entry; maxRows) and `tests/test_teacher_tests_filter.py`.
+- **Live (iPhone SE, qay_teach2):** Enter Offline Marks → Grade 8 listed "QA old offline paper" with Enter Grades behind 110 newer quizzes. The API with `test_type=offline` returned just that paper.
+  - "Load more" past 100 was not driven by hand: that means scrolling through 100 cards five times. The unit test covers it.
+- **Cleanup:** the 111 tests I added were deleted (none had submissions). The school was suspended again.
+
+Backend 983 passed; Flutter 365 passed.

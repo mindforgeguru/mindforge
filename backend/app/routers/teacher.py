@@ -1026,16 +1026,24 @@ async def _tests_with_locked_questions(db: AsyncSession, test_ids: list[int]) ->
 @router.get("/tests", response_model=List[TestResponse])
 async def get_tests(
     grade: Optional[int] = Query(None),
+    test_type: Optional[TestType] = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     current_teacher: User = Depends(get_current_teacher),
 ):
-    """Retrieve tests for this teacher's school with pagination."""
+    """Retrieve tests for this teacher's school with pagination.
+
+    `test_type` lets marks entry ask for offline papers only: it used to take
+    the newest 100 tests of any kind and filter, so once auto-quizzes pushed a
+    printed paper past 100 it could no longer be given marks.
+    """
     query = select(Test).where(Test.school_id == current_teacher.school_id)
     if grade:
         query = query.where(Test.grade == grade)
-    result = await db.execute(query.order_by(Test.created_at.desc()).offset(skip).limit(limit))
+    if test_type is not None:
+        query = query.where(Test.test_type == test_type)
+    result = await db.execute(query.order_by(Test.created_at.desc(), Test.id.desc()).offset(skip).limit(limit))
     tests = result.scalars().all()
 
     # Tell the app which tests this teacher may change, by the same rule as

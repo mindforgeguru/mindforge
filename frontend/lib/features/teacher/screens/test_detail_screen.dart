@@ -92,6 +92,7 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
     try {
       await ref.read(apiClientProvider).deleteTest(widget.test.id);
       ref.invalidate(teacherTestsProvider);
+      ref.invalidate(teacherOfflineTestsProvider);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
@@ -112,6 +113,7 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
           .read(apiClientProvider)
           .updateTestQuestions(widget.test.id, _questions);
       ref.invalidate(teacherTestsProvider);
+      ref.invalidate(teacherOfflineTestsProvider);
       final newQuestions = (updated['questions'] as List)
           .map((q) => Map<String, dynamic>.from(q as Map))
           .toList();

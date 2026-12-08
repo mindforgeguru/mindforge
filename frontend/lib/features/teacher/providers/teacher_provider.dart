@@ -103,7 +103,27 @@ final teacherGradesProvider =
 final teacherTestsProvider =
     FutureProvider.family<List<TestModel>, (int?, int)>((ref, params) async {
   final api = ref.watch(apiClientProvider);
-  final raw = await api.getTeacherTests(grade: params.$1, limit: params.$2);
+  // The server pages at most 100 at a time: asking for more after a few
+  // "Load more" taps was refused (422) and the list turned into an error.
+  final raw = await fetchAllPages(
+      (skip, limit) =>
+          api.getTeacherTests(grade: params.$1, skip: skip, limit: limit),
+      pageSize: 100,
+      maxRows: params.$2);
+  return raw
+      .map((e) => TestModel.fromJson(e as Map<String, dynamic>))
+      .toList();
+});
+
+/// Every offline paper of a grade, for marks entry. Taking the newest 100
+/// tests and filtering lost older papers once auto-quizzes outnumbered them.
+final teacherOfflineTestsProvider =
+    FutureProvider.family<List<TestModel>, int>((ref, grade) async {
+  final api = ref.watch(apiClientProvider);
+  final raw = await fetchAllPages(
+      (skip, limit) => api.getTeacherTests(
+          grade: grade, testType: 'offline', skip: skip, limit: limit),
+      pageSize: 100);
   return raw
       .map((e) => TestModel.fromJson(e as Map<String, dynamic>))
       .toList();

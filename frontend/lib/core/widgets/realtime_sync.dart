@@ -253,6 +253,7 @@ class _RealtimeSyncState extends ConsumerState<RealtimeSync>
       case 'test_completed':
       case 'test_submitted':
         ref.invalidate(teacherTestsProvider);
+        ref.invalidate(teacherOfflineTestsProvider);
         break;
       case 'homework_added':
       case 'homework_deleted':

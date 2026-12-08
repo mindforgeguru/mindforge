@@ -449,7 +449,7 @@ class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
 
   @override
   Widget build(BuildContext context) {
-    final testsAsync = ref.watch(teacherTestsProvider((_selectedGrade, 100)));
+    final testsAsync = ref.watch(teacherOfflineTestsProvider(_selectedGrade));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -475,7 +475,7 @@ class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
             loading: () => const ShimmerList(showAvatar: false),
             error: (e, _) => ErrorView(
               error: e,
-              onRetry: () => ref.invalidate(teacherTestsProvider((_selectedGrade, 100))),
+              onRetry: () => ref.invalidate(teacherOfflineTestsProvider(_selectedGrade)),
             ),
             data: (tests) {
               final offlineTests =

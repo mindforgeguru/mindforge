@@ -60,12 +60,16 @@ Future<List<dynamic>> fetchAllPages(
   Future<List<dynamic>> Function(int skip, int limit) page, {
   int pageSize = 200,
   int maxPages = 50,
+  int? maxRows,
 }) async {
   final all = <dynamic>[];
   for (var i = 0; i < maxPages; i++) {
-    final rows = await page(all.length, pageSize);
+    final want = maxRows == null ? pageSize : maxRows - all.length;
+    if (want <= 0) break;
+    final size = want < pageSize ? want : pageSize;
+    final rows = await page(all.length, size);
     all.addAll(rows);
-    if (rows.length < pageSize) break;
+    if (rows.length < size) break;
   }
   return all;
 }
@@ -673,9 +677,10 @@ class ApiClient {
     return res.data as Map<String, dynamic>;
   }
 
-  Future<List<dynamic>> getTeacherTests({int? grade, int skip = 0, int limit = 20}) async {
+  Future<List<dynamic>> getTeacherTests({int? grade, String? testType, int skip = 0, int limit = 20}) async {
     final res = await _dio.get('/teacher/tests', queryParameters: {
       if (grade != null) 'grade': grade,
+      if (testType != null) 'test_type': testType,
       'skip': skip,
       'limit': limit,
     });

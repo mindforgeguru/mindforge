@@ -758,6 +758,7 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
       }
       final result = await api.generateTest(formData);
       ref.invalidate(teacherTestsProvider);
+      ref.invalidate(teacherOfflineTestsProvider);
       final generatedTest = TestModel.fromJson(result);
       setState(() {
         _isGenerating = false;
@@ -1112,7 +1113,10 @@ class _TestTileState extends ConsumerState<_TestTile> {
       // The row flips back to "generating"; invalidating refetches the list
       // and the tab's poll resumes. didUpdateWidget clears _retrying when the
       // new row lands.
-      if (mounted) ref.invalidate(teacherTestsProvider);
+      if (mounted) {
+        ref.invalidate(teacherTestsProvider);
+        ref.invalidate(teacherOfflineTestsProvider);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1154,6 +1158,7 @@ class _TestTileState extends ConsumerState<_TestTile> {
       final api = ref.read(apiClientProvider);
       await api.publishTest(widget.test.id, publish: !widget.test.isPublished);
       ref.invalidate(teacherTestsProvider);
+      ref.invalidate(teacherOfflineTestsProvider);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1196,7 +1201,10 @@ class _TestTileState extends ConsumerState<_TestTile> {
       // Don't setState here — the parent will remove this widget when the
       // provider refreshes. Calling setState during parent rebuild causes
       // a Flutter web crash (blank page).
-      if (mounted) ref.invalidate(teacherTestsProvider);
+      if (mounted) {
+        ref.invalidate(teacherTestsProvider);
+        ref.invalidate(teacherOfflineTestsProvider);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
