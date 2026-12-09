@@ -10,7 +10,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import and_, delete, func, literal_column, select, update
+from sqlalchemy import and_, delete, func, literal_column, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.attempt_policy import is_missed
@@ -698,6 +698,16 @@ async def create_timetable_slot(
         if reason:
             raise HTTPException(status_code=422, detail=reason)
     if payload.teacher_id is not None and not payload.is_holiday:
+        # Two saves putting one teacher in two grades for the same period, sent
+        # at once, each looked before the other wrote and both were stored.
+        # Saves for this teacher, day and period now queue here until the
+        # first commits, so the second sees it. (An advisory lock, not a unique
+        # index: existing double-bookings would stop the migration.)
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:k))"),
+            {"k": f"timetable-teacher:{payload.teacher_id}:"
+                  f"{payload.slot_date.isoformat()}:{payload.period_number}"},
+        )
         clash_grade = (await db.execute(
             select(TimetableSlot.grade).where(
                 TimetableSlot.school_id == current_teacher.school_id,

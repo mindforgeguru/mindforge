@@ -2499,3 +2499,19 @@ Backend 991 passed; Flutter unchanged (368).
 - **Cleanup:** qafam_a, qafam_b and qafam_par were revoked; qay_stu_par was not touched. The school is suspended again.
 
 Backend 993 passed; Flutter 371 passed.
+
+### 2026-12-09 — one teacher booked into two grades at once; checks with no bugs
+
+- **Checked fine:**
+  - A student's "Parent's Username (rename)" field renames the shared parent login. It's labelled that way, so it's by design.
+  - The parent app's child switcher drives every parent screen.
+  - The leaderboard leaves out removed and inactive students.
+- **Bug (fixed): two saves at once could book one teacher into two grades for the same period.** The "That teacher already has Grade N in period P" check read the timetable and then wrote, and nothing in the database backs it up.
+  - **Repro (local, school 975):** two `POST /teacher/timetable` calls with byte-held barriers for qay_teach2, 2026-12-14 period 7, one in grade 8 and one in grade 9. Both returned 200 and both rows were stored.
+- **Fix (`create_timetable_slot`):** before the clash check, the save takes a transaction lock keyed on the teacher, date and period (`pg_advisory_xact_lock`). A second save waits for the first to commit, then sees its row.
+  - It's a lock rather than a unique index because a migration would fail on any double-bookings already stored.
+- **Tests:** `tests/test_timetable_teacher_race.py`.
+- **Live:** the same race three times. Each run gave one 200 and one 409 "That teacher already has Grade 9 in period 7 that day.", and one row was stored.
+- **Cleanup:** the test date's periods were deleted through the teacher route. The school is suspended again.
+
+Backend 994 passed; Flutter unchanged (371).
