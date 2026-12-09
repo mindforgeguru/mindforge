@@ -380,6 +380,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
   late final TextEditingController _parentUsernameCtrl;
   late final TextEditingController _parentMpinCtrl;
   late final TextEditingController _studentUsernameCtrl;
+  bool get _hasSiblings => widget.user.studentUsernames.length > 1;
   late String _selectedRole;
   late int? _selectedGrade;
   late Set<String> _selectedTeachableSubjects;
@@ -397,7 +398,10 @@ class _EditUserSheetState extends State<_EditUserSheet> {
     _emailCtrl = TextEditingController(text: widget.user.email ?? '');
     _parentUsernameCtrl = TextEditingController(text: widget.user.parentUsername ?? '');
     _parentMpinCtrl = TextEditingController();
-    _studentUsernameCtrl = TextEditingController(text: widget.user.studentUsername ?? '');
+    // With siblings the field links one more student; showing one child in it
+    // made clearing it look like unlinking that child when it unlinked all.
+    _studentUsernameCtrl = TextEditingController(
+        text: _hasSiblings ? '' : (widget.user.studentUsername ?? ''));
     _selectedRole = widget.user.role;
     _selectedGrade = widget.user.grade;
     _selectedTeachableSubjects = Set.from(widget.user.teachableSubjects ?? []);
@@ -514,7 +518,9 @@ class _EditUserSheetState extends State<_EditUserSheet> {
     // Include student_username if this is a parent and the value changed
     if (_selectedRole == 'parent') {
       final newStudent = _studentUsernameCtrl.text.trim();
-      if (newStudent != (widget.user.studentUsername ?? '')) {
+      if (_hasSiblings
+          ? newStudent.isNotEmpty
+          : newStudent != (widget.user.studentUsername ?? '')) {
         data['student_username'] = newStudent; // empty string = unlink
       }
     }
@@ -826,12 +832,16 @@ class _EditUserSheetState extends State<_EditUserSheet> {
               const SizedBox(height: 14),
               TextField(
                 controller: _studentUsernameCtrl,
-                decoration: const InputDecoration(
-                  labelText: "Student's Username",
-                  prefixIcon: Icon(Icons.school_outlined),
+                decoration: InputDecoration(
+                  labelText: _hasSiblings
+                      ? 'Link another student'
+                      : "Student's Username",
+                  prefixIcon: const Icon(Icons.school_outlined),
                   isDense: true,
-                  helperText: 'Enter student username to link. Leave empty to unlink.',
-                  helperMaxLines: 2,
+                  helperText: _hasSiblings
+                      ? 'Linked: ${widget.user.studentUsernames.join(', ')}'
+                      : 'Enter student username to link. Leave empty to unlink.',
+                  helperMaxLines: 3,
                 ),
                 inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
               ),
@@ -1414,9 +1424,10 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
           : 'No parent linked');
     }
     if (widget.user.role == 'parent') {
-      infoLines.add(widget.user.studentUsername != null
-          ? 'Student: ${widget.user.studentUsername}'
-          : 'No student linked');
+      final kids = widget.user.studentUsernames;
+      infoLines.add(kids.isEmpty
+          ? 'No student linked'
+          : '${kids.length > 1 ? 'Students' : 'Student'}: ${kids.join(', ')}');
     }
 
     return Container(

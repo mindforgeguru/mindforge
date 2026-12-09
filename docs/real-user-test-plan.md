@@ -2484,3 +2484,18 @@ Backend 990 passed; Flutter unchanged (368).
 - **Cleanup:** the test students qarej_kid and qarej_kid2 were revoked; qarej_par2 was then rejected, and that delete went through. qarej_par was the one deleted in the repro. The school is suspended again.
 
 Backend 991 passed; Flutter unchanged (368).
+
+### 2026-12-09 — a parent with two children: the admin saw one, and clearing it unlinked both
+
+- **Bug (fixed):** siblings share one parent (qay_stu_par has qay_stu and qay_stu_sib). The admin's Users list built a one-child-per-parent map, so the parent's card and edit screen showed only one child ("Student: qafam_b").
+  - Clearing that field, described as "Leave empty to unlink", unlinked every child at once.
+  - **Repro (local, school 975):** registered qafam_a and qafam_b under the new parent qafam_par and approved all three. The list showed `student_username: qafam_b` only. Clearing it with `PUT /admin/users/{parent}` `{student_username: ""}` gave 200, and both kids had no parent.
+- **Fix:**
+  - **Server:** the users list and the edit reply add `student_usernames`, every live child sorted. `student_username` stays as the first, for older apps.
+  - Clearing the link on a parent with more than one child is refused (409): "This parent is linked to qafam_a and qafam_b, so the students can't be unlinked together. To move a student, enter their username on the right parent's account."
+  - **App:** the parent card reads "Students: qafam_a, qafam_b". With siblings, the edit field becomes "Link another student", starts empty, lists "Linked: …" underneath, and is sent only when something is typed. A single-child parent is unchanged.
+- **Tests:** `tests/test_parent_siblings.py` (2) and `test/unit/parent_siblings_model_test.dart` (3).
+- **Live (iPhone SE, qayears_admin, rebuilt app):** Users → Active → Parent showed "Students: qafam_a, qafam_b" and "Students: qay_stu, qay_stu_sib". The edit screen showed "Link another student" with "Linked: qafam_a, qafam_b". Saving unchanged kept both links (checked in the database). Through the API, clearing gave the 409 above.
+- **Cleanup:** qafam_a, qafam_b and qafam_par were revoked; qay_stu_par was not touched. The school is suspended again.
+
+Backend 993 passed; Flutter 371 passed.

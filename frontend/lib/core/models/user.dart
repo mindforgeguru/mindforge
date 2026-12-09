@@ -10,6 +10,8 @@ class UserModel {
   final int? parentUserId;                  // students only
   final String? parentUsername;             // students only
   final String? studentUsername;            // parents only
+  /// Parents only: every linked student — a parent may have siblings.
+  final List<String> studentUsernames;
   final List<String>? teachableSubjects;    // teachers only
   final List<String>? additionalSubjects;   // students only
   final String? phone;
@@ -27,6 +29,7 @@ class UserModel {
     this.parentUserId,
     this.parentUsername,
     this.studentUsername,
+    this.studentUsernames = const [],
     this.teachableSubjects,
     this.additionalSubjects,
     this.phone,
@@ -47,6 +50,10 @@ class UserModel {
         parentUserId: json['parent_user_id'] as int?,
         parentUsername: json['parent_username'] as String?,
         studentUsername: json['student_username'] as String?,
+        studentUsernames: (json['student_usernames'] as List<dynamic>?)
+                ?.map((e) => e as String)
+                .toList() ??
+            [if (json['student_username'] != null) json['student_username'] as String],
         teachableSubjects: (json['teachable_subjects'] as List<dynamic>?)
             ?.map((e) => e as String)
             .toList(),

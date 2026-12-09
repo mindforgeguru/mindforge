@@ -310,6 +310,8 @@ class UserWithProfileResponse(UserResponse):
     parent_user_id: Optional[int] = None
     parent_username: Optional[str] = None
     student_username: Optional[str] = None  # parents only — username of linked student
+    # Parents only — every linked student; a parent may have siblings.
+    student_usernames: Optional[List[str]] = None
     teachable_subjects: Optional[List[str]] = None  # teachers only
     additional_subjects: Optional[List[str]] = None  # students only
 

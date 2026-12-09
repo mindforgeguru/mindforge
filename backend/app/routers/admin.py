@@ -305,15 +305,18 @@ async def get_all_users(
 
     # Batch-fetch linked student usernames for parent rows
     parent_user_ids_in_result = {user.id for user, _ in rows if user.role == UserRole.parent}
-    student_username_map: dict[int, str] = {}
+    # A parent may have several children (siblings); the map used to keep only
+    # the last one, so the admin saw one child and editing it acted on all.
+    children_map: dict[int, list[str]] = {}
     if parent_user_ids_in_result:
         linked_students_result = await db.execute(
             select(User, StudentProfile)
             .join(StudentProfile, StudentProfile.user_id == User.id)
             .where(StudentProfile.parent_user_id.in_(parent_user_ids_in_result), User.deleted_at.is_(None))
+            .order_by(User.username)
         )
         for su, sp in linked_students_result.all():
-            student_username_map[sp.parent_user_id] = su.username
+            children_map.setdefault(sp.parent_user_id, []).append(su.username)
 
     # Batch-fetch teacher profiles for subjects
     teacher_ids = {user.id for user, _ in rows if user.role == UserRole.teacher}
@@ -339,7 +342,8 @@ async def get_all_users(
             grade=profile.grade if profile else None,
             parent_user_id=profile.parent_user_id if profile else None,
             parent_username=parent_username_map.get(profile.parent_user_id) if profile and profile.parent_user_id else None,
-            student_username=student_username_map.get(user.id) if user.role == UserRole.parent else None,
+            student_username=(children_map.get(user.id) or [None])[0] if user.role == UserRole.parent else None,
+            student_usernames=children_map.get(user.id, []) if user.role == UserRole.parent else None,
             teachable_subjects=teacher_subjects_map.get(user.id) if user.role == UserRole.teacher else None,
             additional_subjects=profile.additional_subjects if profile else None,
         )
@@ -526,11 +530,26 @@ async def edit_user(
         elif user.role == UserRole.parent and payload.student_username is not None:
             from app.core.usernames import find_by_username
             if payload.student_username.strip() == "":
-                # Unlink: clear parent_user_id on any student linked to this parent
-                linked_res = await db.execute(
-                    select(StudentProfile).where(StudentProfile.parent_user_id == user_id)
-                )
-                for sp in linked_res.scalars().all():
+                # Unlink: clear parent_user_id on the student linked to this
+                # parent. With siblings this cleared every child at once while
+                # the screen showed only one, so it's refused: link each child
+                # to the right parent from that parent's account instead.
+                linked = (await db.execute(
+                    select(StudentProfile, User.username)
+                    .join(User, User.id == StudentProfile.user_id)
+                    .where(StudentProfile.parent_user_id == user_id,
+                           User.deleted_at.is_(None))
+                    .order_by(User.username)
+                )).all()
+                if len(linked) > 1:
+                    names = " and ".join(n for _, n in linked)
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(f"This parent is linked to {names}, so the students "
+                                f"can't be unlinked together. To move a student, enter "
+                                f"their username on the right parent's account."),
+                    )
+                for sp, _ in linked:
                     sp.parent_user_id = None
             else:
                 # Find the student by username and set their parent_user_id
@@ -591,6 +610,7 @@ async def edit_user(
     final_profile = None
     parent_username = None
     student_username = None
+    student_usernames = None
     teachable_subjects = None
 
     if user.role == UserRole.student:
@@ -607,13 +627,13 @@ async def edit_user(
                 parent_username = parent_user.username
 
     elif user.role == UserRole.parent:
-        linked_student_res = await db.execute(
-            select(User).join(StudentProfile, StudentProfile.user_id == User.id)
+        student_usernames = list((await db.execute(
+            select(User.username).join(StudentProfile, StudentProfile.user_id == User.id)
             .where(StudentProfile.parent_user_id == user_id, User.deleted_at.is_(None))
-        )
-        linked_student = linked_student_res.scalars().first()
-        if linked_student:
-            student_username = linked_student.username
+            .order_by(User.username)
+        )).scalars().all())
+        if student_usernames:
+            student_username = student_usernames[0]
 
     elif user.role == UserRole.teacher:
         tp_res = await db.execute(
@@ -643,6 +663,7 @@ async def edit_user(
         parent_user_id=final_profile.parent_user_id if final_profile else None,
         parent_username=parent_username,
         student_username=student_username,
+        student_usernames=student_usernames,
         teachable_subjects=teachable_subjects,
         additional_subjects=final_profile.additional_subjects if final_profile else None,
     )
