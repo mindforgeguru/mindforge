@@ -1136,6 +1136,18 @@ async def generate_test(
             status_code=422,
             detail=f"A test can have at most {MAX_QUESTIONS_PER_TEST} questions.",
         )
+    # An online test is marked by the app, which can only mark MCQ, true/false,
+    # fill-in-the-blank and one-word answers. Match the following was offered
+    # online but showed as a bare text box without its columns, and scored 0
+    # even when answered perfectly; written answers were refused only by the
+    # form. They belong on paper.
+    if test_type == "online" and (match_following_count or short_answer_count
+                                  or long_answer_count or diagram_count):
+        raise HTTPException(
+            status_code=422,
+            detail=("Match the following, short answer, long answer and diagram "
+                    "questions can't be marked online. Make an offline test for them."),
+        )
 
     # Per-teacher quota on this expensive endpoint (AI generation + uploads +
     # OCR + PDF build). Throttles low-rate resource-exhaustion abuse that the

@@ -2535,3 +2535,24 @@ Backend 994 passed; Flutter unchanged (371).
 - **Cleanup:** the test, homework and announcement were deleted through the teacher routes. The school is suspended again.
 
 Backend unchanged (994); Flutter 372 passed.
+
+### 2026-12-09 (2) — match the following in online tests could never score
+
+- **Checked fine:** the review screen's right/wrong logic matches server grading for MCQ (including the per-student option shuffle), true/false, fill-in-the-blank and one-word answers. Every stored answer key is a string, so the app's string cast is safe.
+- **Bug (fixed): the online test form offered "Match the Following", but online tests can't show or mark it.**
+  - The student's attempt screen had no layout for it. It showed a raw "MATCH_FOLLOWING" label, the instruction with no columns, and a free-text box.
+  - The server's auto-grader has no case for the type, so it always scored 0. Its marks still counted towards the total.
+  - **Repro (qay_stu, iPhone SE):** an online test with a 1-mark MCQ and a 3-pair match set. Submitting the exact key ("A-2, B-3, C-1") plus the right MCQ scored 1/4.
+  - Short, long and diagram questions were already hidden on the online form, but the server accepted them from a direct request, with the same result.
+- **Fix:**
+  - **Form:** "Match the Following" moved into the offline-only group in `test_screen.dart`.
+  - **Server:** `generate_test` refuses an online test with any match, short, long or diagram questions (422): "…can't be marked online. Make an offline test for them."
+- **Tests:** `backend/tests/test_online_test_types.py` (5). They fail without the fix. The tests screen needs too many providers for a cheap widget test, so the form change was checked on the phone instead.
+- **Live:**
+  - The API returned 422 with that message.
+  - On the rebuilt app, the online generator lists MCQ, True/False, Fill in the Blank and VSA only.
+  - The offline generator still lists Match, Short, Long and Diagram.
+- **Not covered:** online tests that already contain match questions (none locally; prod unknown) still can't score them. A real online matching question needs a pairing screen and a grader, which would be a feature, not a fix.
+- **Cleanup:** test 662 deleted through the teacher route; school 975 suspended.
+
+Backend 999 passed, 4 skipped; Flutter 372 passed.

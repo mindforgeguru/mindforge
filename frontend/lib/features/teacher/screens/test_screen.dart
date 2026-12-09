@@ -320,12 +320,14 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
               onChanged: (v) => setState(() => _trueFalseCount = v)),
           _CountRow(label: 'Fill in the Blank (1 mark)', value: _fillBlankCount,
               onChanged: (v) => setState(() => _fillBlankCount = v)),
-          _CountRow(label: 'Match the Following (1 mark/pair)', value: _matchFollowingCount,
-              onChanged: (v) => setState(() => _matchFollowingCount = v)),
           _CountRow(label: 'VSA / One Word (1 mark)', value: _vsaCount,
               onChanged: (v) => setState(() => _vsaCount = v)),
 
+          // Paper only: an online test can't show or mark these (matching
+          // was offered online and scored 0 even when answered right).
           if (widget.testType == 'offline') ...[
+            _CountRow(label: 'Match the Following (1 mark/pair)', value: _matchFollowingCount,
+                onChanged: (v) => setState(() => _matchFollowingCount = v)),
             _CountRow(label: 'Short Answer (2 marks)', value: _shortAnswerCount,
                 onChanged: (v) => setState(() => _shortAnswerCount = v)),
             _CountRow(label: 'Long Answer (3 marks)', value: _longAnswerCount,
