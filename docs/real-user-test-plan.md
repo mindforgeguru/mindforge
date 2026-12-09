@@ -2556,3 +2556,26 @@ Backend unchanged (994); Flutter 372 passed.
 - **Cleanup:** test 662 deleted through the teacher route; school 975 suspended.
 
 Backend 999 passed, 4 skipped; Flutter 372 passed.
+
+### 2026-12-09 (3) — numerical answers were marked by their words, not their number
+
+- **Bug (fixed): numerical answers were marked like one-word answers.** Half the key's words had to appear in the answer. The AI writes numerical keys with units ("20 m/s"), so:
+  - a wrong number with the right unit ("21 m/s", "50 N" for "5 N") got full marks;
+  - the unit alone ("m/s") got full marks;
+  - the right answer written without a space ("20m/s") got 0.
+  - **Repro:** the live grader inside the backend container returned 2/2 for "21 m/s", "m/s" and "50 N", and 0 for "20m/s". Numericals are on the online form ("Include Numericals").
+- **Fix:** new `app/core/numeric_answer.py`, used by `_grade_submission` for numerical questions.
+  - Every number in the key must appear in the answer, and the answer's first number must be the key's first, so listing guesses doesn't help. Units are ignored, and 1,200-style commas are read.
+  - Two numbers agree when they're equal to the precision of the less precise one: 9.81 matches 9.8, 0.33 matches 0.333, but 99.4 doesn't match 100.
+  - A key with no number falls back to the old word matching.
+  - The review screen mirrors the rule (`lib/core/utils/numeric_answer.dart`), so its Correct/Incorrect agrees with the score.
+- **Tests:**
+  - Backend: `tests/test_numeric_answer.py` (17), including through `_grade_submission`.
+  - App: `test/unit/numeric_answer_test.dart`, with the same cases.
+- **Live:**
+  - An online test with keys "20 m/s" and "5 N", answered "20m/s" and "50 N", scored 2/4. Before the fix it would have scored 2/4 the wrong way round.
+  - After the test closed, the rebuilt app's review showed Q1 Correct and Q2 Incorrect.
+- **Not changed:** one-word (VSA) answers keep the 50% word-overlap rule. It's lenient (half of a two-word key scores), but that's a marking policy rather than a clear bug.
+- **Cleanup:** test 663 deleted; school 975 suspended.
+
+Backend 1016 passed, 4 skipped; Flutter 375 passed.

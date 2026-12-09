@@ -7,6 +7,7 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/error_view.dart';
 import '../providers/student_provider.dart';
 import '../../../core/utils/marks.dart';
+import '../../../core/utils/numeric_answer.dart';
 
 class TestReviewScreen extends ConsumerWidget {
   final int testId;
@@ -172,6 +173,10 @@ class TestReviewScreen extends ConsumerWidget {
     if (student.isEmpty) return false;
     if (qType == 'mcq' || qType == 'true_false' || qType == 'fill_blank') {
       return student == correct;
+    }
+    if (qType == 'numerical') {
+      final byNumber = numericAnswerIsCorrect(student, correct);
+      if (byNumber != null) return byNumber;
     }
     // VSA / numerical: keyword overlap ≥ 50 %
     const stopWords = {

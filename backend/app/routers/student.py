@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from app.core.payment_details import payable
+from app.core.numeric_answer import numeric_answer_is_correct
 from app.core.ranking import competition_rank
 from app.core.optional_subjects import OPTIONAL_SUBJECTS, hide_untaken, takes_subject, takes_subject_clause
 from app.core.database import get_db
@@ -498,6 +499,10 @@ def _grade_submission(
                 score += marks
         elif q_type in ("true_false", "fill_blank"):
             if student_answer and student_answer == correct_answer:
+                score += marks
+        elif q_type == "numerical" and numeric_answer_is_correct(
+                student_answer, correct_answer) is not None:
+            if numeric_answer_is_correct(student_answer, correct_answer):
                 score += marks
         elif q_type in ("vsa", "numerical"):
             if student_answer and correct_answer:
