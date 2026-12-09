@@ -440,7 +440,12 @@ class _QuestionReviewCard extends StatelessWidget {
         }
 
         Widget? badge;
-        if (isCorrectOpt && isStudentOpt) {
+        if (answersHidden && isStudentOpt) {
+          // Before the test closes there's no key to judge by: mark the
+          // student's pick as theirs, as multiple choice does. It used to get
+          // the red "wrong" cross whether it was right or not.
+          badge = Icon(Icons.edit_note, color: AppColors.primary, size: 16);
+        } else if (isCorrectOpt && isStudentOpt) {
           badge = const Icon(Icons.check_circle, color: AppColors.success, size: 16);
         } else if (isCorrectOpt) {
           badge = const Icon(Icons.check_circle_outline, color: AppColors.success, size: 16);

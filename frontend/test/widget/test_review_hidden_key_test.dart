@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mindforge/core/theme/app_theme.dart';
 import 'package:mindforge/features/student/providers/student_provider.dart';
 import 'package:mindforge/features/student/screens/test_review_screen.dart';
 
@@ -45,5 +46,24 @@ void main() {
     await _pump(tester, _review(open: false));
     expect(find.text('Correct'), findsNWidgets(2));
     expect(find.textContaining('Correct answers appear'), findsNothing);
+  });
+
+  // True/false had its own badge that ignored the hidden key: every pick got
+  // the red "wrong" cross before the test closed, right or not (2026-12-09).
+  testWidgets('a true/false pick is not marked wrong while the test is open',
+      (tester) async {
+    await _pump(tester, {
+      'test_id': 1, 'title': 'Water', 'subject': 'science', 'total_marks': 1.0,
+      'score': 1.0, 'answers_available_at': '2026-10-18T10:00:00Z',
+      'student_answers': {'1': 'True'},
+      'questions': [
+        {'id': 1, 'type': 'true_false', 'marks': 1,
+         'question': 'Water boils at 100 C at sea level.'},
+      ],
+    });
+    final redMarks = find.byWidgetPredicate(
+        (w) => w is Icon && w.color == AppColors.error);
+    expect(redMarks, findsNothing);
+    expect(find.text('Answered'), findsOneWidget);
   });
 }

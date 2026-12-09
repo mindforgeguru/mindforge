@@ -2515,3 +2515,23 @@ Backend 993 passed; Flutter 371 passed.
 - **Cleanup:** the test date's periods were deleted through the teacher route. The school is suspended again.
 
 Backend 994 passed; Flutter unchanged (371).
+
+### 2026-12-09 — true/false answers marked wrong before the key is out; unpublishing; long text (no other bugs)
+
+- **Checked fine:**
+  - Publishing twice is locked. Username lookalikes are caught again at approval.
+  - Unpublishing a test a student has finished keeps it consistent: it's still in Completed, in Grades and on the home marks chart, and the review still opens.
+  - Unpublishing mid-attempt still lets the student save and submit. The expiry sweep finalizes anything left.
+  - Long unbroken text at iPhone SE width wraps or truncates cleanly: a 300-character test title, a homework title, and a 230-character link in a homework description.
+  - A suspended-then-restored school is missing from an open login picker until the app comes back to the foreground. That's the earlier #27 behaviour, by design.
+- **Bug (fixed): while a test was still open, every true/false answer showed a red ✗.**
+  - The review hides the answer key until the test closes, and labels each question "Answered". True/false options had their own badge, though, and it didn't check that.
+  - The student's pick got the red "wrong" cross whether it was right or not. Multiple choice was already correct.
+  - **Repro (iPhone SE, qay_stu):** a 2-question true/false test answered True/True (score 1/2). Before the close date both picks showed ✗, including the correct one.
+- **Fix (`test_review_screen.dart` `_buildTrueFalse`):** while answers are hidden, the student's pick gets the neutral "answered" mark, as multiple choice does.
+- **Tests:** a third case in `test/widget/test_review_hidden_key_test.dart`. It fails without the fix.
+- **Live (rebuilt app):** the same review showed the neutral mark on both picks, and no red ✗.
+- **Note:** my scripted test data also carried a `correct_answer` field, which the review strip (removes `answer`) leaves in. Real questions only have `answer`, so nothing leaks.
+- **Cleanup:** the test, homework and announcement were deleted through the teacher routes. The school is suspended again.
+
+Backend unchanged (994); Flutter 372 passed.
