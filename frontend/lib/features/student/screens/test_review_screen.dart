@@ -7,6 +7,7 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/error_view.dart';
 import '../providers/student_provider.dart';
 import '../../../core/utils/marks.dart';
+import '../../../core/utils/answer_text.dart';
 import '../../../core/utils/numeric_answer.dart';
 
 class TestReviewScreen extends ConsumerWidget {
@@ -171,8 +172,10 @@ class TestReviewScreen extends ConsumerWidget {
 
   bool _isCorrect(String qType, String student, String correct) {
     if (student.isEmpty) return false;
-    if (qType == 'mcq' || qType == 'true_false' || qType == 'fill_blank') {
-      return student == correct;
+    if (qType == 'mcq') return student == correct;
+    if (qType == 'true_false' || qType == 'fill_blank') {
+      final typed = normalizeAnswer(student);
+      return typed.isNotEmpty && typed == normalizeAnswer(correct);
     }
     if (qType == 'numerical') {
       final byNumber = numericAnswerIsCorrect(student, correct);
@@ -183,8 +186,9 @@ class TestReviewScreen extends ConsumerWidget {
       'the', 'a', 'an', 'is', 'are', 'was', 'were', 'of', 'in', 'on',
       'at', 'to', 'for', 'it', 'its'
     };
-    final cWords = correct.split(' ').toSet().difference(stopWords);
-    final sWords = student.split(' ').toSet().difference(stopWords);
+    final cWords = normalizeAnswer(correct).split(' ').toSet().difference(stopWords)
+      ..remove('');
+    final sWords = normalizeAnswer(student).split(' ').toSet().difference(stopWords);
     if (cWords.isEmpty) return false;
     return sWords.intersection(cWords).length / cWords.length >= 0.5;
   }

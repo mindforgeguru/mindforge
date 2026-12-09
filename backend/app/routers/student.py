@@ -15,6 +15,7 @@ from sqlalchemy.orm import aliased
 
 from app.core.payment_details import payable
 from app.core.numeric_answer import numeric_answer_is_correct
+from app.core.answer_text import normalize_answer
 from app.core.ranking import competition_rank
 from app.core.optional_subjects import OPTIONAL_SUBJECTS, hide_untaken, takes_subject, takes_subject_clause
 from app.core.database import get_db
@@ -498,7 +499,8 @@ def _grade_submission(
             ):
                 score += marks
         elif q_type in ("true_false", "fill_blank"):
-            if student_answer and student_answer == correct_answer:
+            typed = normalize_answer(student_answer)
+            if typed and typed == normalize_answer(correct_answer):
                 score += marks
         elif q_type == "numerical" and numeric_answer_is_correct(
                 student_answer, correct_answer) is not None:
@@ -508,8 +510,8 @@ def _grade_submission(
             if student_answer and correct_answer:
                 stop_words = {"the", "a", "an", "is", "are", "was", "were",
                               "of", "in", "on", "at", "to", "for", "it", "its"}
-                correct_words = set(correct_answer.split()) - stop_words
-                student_words = set(student_answer.split()) - stop_words
+                correct_words = set(normalize_answer(correct_answer).split()) - stop_words
+                student_words = set(normalize_answer(student_answer).split()) - stop_words
                 if correct_words:
                     overlap = len(correct_words & student_words) / len(correct_words)
                     if overlap >= 0.5:

@@ -2579,3 +2579,23 @@ Backend 999 passed, 4 skipped; Flutter 372 passed.
 - **Cleanup:** test 663 deleted; school 975 suspended.
 
 Backend 1016 passed, 4 skipped; Flutter 375 passed.
+
+### 2026-12-09 (4) — typed answers marked wrong for a full stop, hyphen or extra space
+
+- **Bug (fixed): fill-in-the-blank answers were compared character for character after lower-casing, and one-word (VSA) answers word by word.** So a correct answer scored 0 over punctuation or spacing alone:
+  - "photosynthesis." against "Photosynthesis". iOS adds a full stop when you double-tap space.
+  - "mitochondria" against a key of "Mitochondria.".
+  - "carbon  dioxide" with a doubled space, and "carbon dioxide" against "Carbon-dioxide".
+  - **Repro:** the live grader in the backend container scored all of these 0.
+- **Fix:** new `app/core/answer_text.py` `normalize_answer`. The grader uses it for true/false, fill-in-the-blank and the word matching behind VSA (and numericals whose key has no number).
+  - Both sides are lower-cased and apostrophes dropped ("Newton's" = "newtons").
+  - Anything that isn't a letter, digit or combining mark becomes a space, and spaces collapse. Combining marks are kept, so Hindi words keep their vowel signs ("कमल" ≠ "कमला").
+  - An answer that is only punctuation still scores 0.
+  - The review screen mirrors this (`lib/core/utils/answer_text.dart`), so its Correct/Incorrect agrees with the score.
+- **Tests:**
+  - Backend: `tests/test_answer_text.py` (15), through `_grade_submission`.
+  - App: `test/unit/answer_text_test.dart`.
+- **Live:** an online test with keys "Photosynthesis" and "Mitochondria.", answered "photosynthesis." and "mitochondria", scored 2/2 (0/2 before the fix). After the test closed, the rebuilt app's review showed both Correct.
+- **Cleanup:** test 664 deleted; school 975 suspended.
+
+Backend 1031 passed, 4 skipped; Flutter 377 passed.
