@@ -2894,3 +2894,20 @@ Backend 1067; Flutter 408 (no code changes).
 - **Cleanup:** re-marked P1 and P3 absent (XP back to 0, no ATTENDANCE transactions), deleted my 3 attendance rows and 3 slots; school 975 suspended.
 
 Backend 1067; Flutter 412 passed.
+
+### 2026-12-10 (17) — a student's Home marks chart, Grades and Tests on an iPhone SE
+
+No real-user bug found this round.
+
+- **Setup:** 4 marks for qay_stu through `POST /teacher/grades` (long subject and chapter names; 72%, 87.5%, 45%, 100%). These marks gave no XP.
+- **Checked fine:**
+  - On Home, the Recent Test Marks bars match the percentages. Labels are cut to 4 letters ("Comp", "Envi"), which is readable.
+  - Bar colours come from a fixed 10-colour palette by bar position, so a red bar can be 100%. That's a design choice, not a score signal; not changed.
+  - Grades › Analysis: the Subject list shows all subjects, and choosing Mathematics with no marks says "No online test grades for Mathematics yet."
+  - The Tests tabs (Online, Completed) and the Online and Offline Grades tabs show clear empty states.
+- **Not a real-user bug:** marks made through `POST /teacher/grades` are stored as `manual`. They count on Home's chart but appear on neither the Online nor the Offline Grades tab. No screen in the app calls `createGrade`, so a real teacher can't make such a mark; it can only come from the API. 9 older `manual` rows exist on local. Noted for if a manual-marks screen is ever added.
+- **Not done:** offline marks with a real offline test. Creating an offline test goes through `/tests/generate`, which calls the paid AI providers, so I didn't create one just for this.
+- **Simulator note:** suspending the school at the end of every round signs the student out. Each round starts with a background/foreground of the app to reload the school list, then signing in again.
+- **Cleanup:** deleted my 4 manual marks (ids 61076–61079; the student has 0 marks again); school 975 suspended.
+
+Backend 1067; Flutter 412 (no code changes).
