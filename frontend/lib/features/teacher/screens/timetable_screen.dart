@@ -627,8 +627,13 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
 
     // ── Calendar panel widget ────────────────────────────────────────────
     // ── Mobile layout ────────────────────────────────────────────────────
-    return Column(
+    // Rebuilt when the keyboard shrinks the body, which is when this checks.
+    return LayoutBuilder(builder: (context, box) => Column(
       children: [
+        // While typing a comment, the grade picker and week strip are put
+        // away: with them pinned above, an iPhone SE's keyboard left about
+        // 45 pt for the period being edited (2026-12-10).
+        if (!timetableEditorCramped(context, box.maxHeight)) ...[
         // Grade dropdown
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -677,6 +682,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
               setState(() => _weekStart = newWeekStart),
         ),
         const Divider(height: 1),
+        ],
         // Selected date label
         Container(
           width: double.infinity,
@@ -733,7 +739,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
           ),
         ),
       ],
-    );
+    ));
   }
 
   Future<void> _markHoliday(BuildContext context, int periodsPerDay) async {
@@ -1795,3 +1801,9 @@ class _WeekStrip extends StatelessWidget {
     );
   }
 }
+
+/// Whether the timetable editor should put its pickers away: the keyboard
+/// is up and they'd leave the periods too little room. The Scaffold hides the
+/// keyboard from its body's MediaQuery, so this asks the view.
+bool timetableEditorCramped(BuildContext context, double height) =>
+    View.of(context).viewInsets.bottom > 0 && height < 420;

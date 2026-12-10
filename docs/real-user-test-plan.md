@@ -2798,3 +2798,15 @@ Backend unchanged (1065); Flutter 393 passed.
 - **Cleanup:** homeworks 1048, 1051 and 1052 and the markers 1049 and 1050 are deleted; school 975 is suspended.
 
 Backend 1066 passed; Flutter 396 passed.
+
+### 2026-12-10 (10) — timetable Create / Edit on an iPhone SE
+
+- **Bug (fixed): no room to type a period comment.** The grade picker, week strip and date bar are pinned above the period list, about 360 pt. With the keyboard up, an iPhone SE had about 45 pt left, enough for a sliver of the comment field and nothing else of the period.
+  - **Fix:** while the keyboard is up and the editor is shorter than 420 pt, the grade picker and week strip are put away. The date bar stays, so you can still see which day you're editing. They come back when the keyboard closes. Without a keyboard they always show, even in landscape.
+  - **A trap along the way:** my first try read `MediaQuery.viewInsetsOf(context)` and did nothing, because the Scaffold hides the keyboard inset from its body. `timetableEditorCramped` reads `View.of(context).viewInsets` inside a `LayoutBuilder`, which rebuilds when the keyboard shrinks the body. The test pins that down.
+  - **Seen in the app:** with the keyboard up, the whole P1 card (teacher, subject, comment) and the date bar show. ✓ closes the keyboard and the pickers return.
+- **Side note:** the simulator had dropped into hardware-keyboard mode (after a `select_all` key press in round 8), which hid the on-screen keyboard. I turned it back on before testing.
+- **Tests:** `test/widget/timetable_editor_cramped_test.dart` (3): SE with keyboard → pickers put away, and the body's MediaQuery inset is 0; no keyboard, including landscape → they stay; tall tablet with keyboard → they stay.
+- **Cleanup:** nothing saved; school 975 suspended.
+
+Backend 1066; Flutter 399 passed.
