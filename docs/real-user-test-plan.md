@@ -2879,3 +2879,18 @@ No bug found this round.
 - **Cleanup:** re-marked absent first to revoke the 15 XP, then deleted my 4 attendance rows (ids 321230–321233) and the 4 slots on 9–10 Dec; school 975 suspended.
 
 Backend 1067; Flutter 408 (no code changes).
+
+### 2026-12-10 (16) — attendance days open their periods (your go-ahead on round 15)
+
+- **Added: tap a day to see its periods.** On the student and parent Attendance calendars, tapping a marked day opens a sheet with the full date, "Present for N of M periods", and a row per period (P1… with ✓ Present or ✗ Absent). Unmarked and future days stay plain, so nothing happens when you tap them. Marked days are announced as buttons to screen readers.
+  - Shared code: `core/widgets/attendance_day_sheet.dart`, with `attendanceOnDay` (one row per period; if a period was re-marked, the latest counts) and `showAttendanceDaySheet`.
+  - Each calendar grid now receives the records; `_DayCell` takes an `onTap`.
+  - Not included: subject names, because attendance records carry only the period number.
+- **Seen in the app:** as qay_stu on the SE, with Thu 10 Dec marked P1 present, P2 absent, P3 present, tapping 10 showed "Present for 2 of 3 periods" with Period 2 ✗ Absent. The parent screen has the same wiring, but I couldn't check it live because the QA parent's MPIN is unknown.
+- **Tests:** `test/widget/attendance_day_sheet_test.dart` (4):
+  - The filter: that day only, in period order, latest re-mark wins.
+  - The sheet on a 375×667 screen: title, "2 of 3", Period 2 Absent, no overflow.
+  - Both screens open the sheet.
+- **Cleanup:** re-marked P1 and P3 absent (XP back to 0, no ATTENDANCE transactions), deleted my 3 attendance rows and 3 slots; school 975 suspended.
+
+Backend 1067; Flutter 412 passed.

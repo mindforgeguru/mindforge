@@ -10,6 +10,7 @@ import '../../../core/utils/attendance_month.dart';
 import '../../../core/utils/school_time.dart';
 import '../../../core/models/attendance.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/attendance_day_sheet.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -111,7 +112,7 @@ class _StudentAttendanceScreenState
                 const SizedBox(height: 6),
                 const _CompactWeekdayRow(),
                 const SizedBox(height: 4),
-                _CalendarGrid(month: _displayMonth, statusMap: statusMap, compact: true),
+                _CalendarGrid(month: _displayMonth, statusMap: statusMap, records: records, compact: true),
                 const SizedBox(height: 8),
                 const _Legend(),
                 const SizedBox(height: 12),
@@ -244,7 +245,7 @@ class _StudentAttendanceScreenState
                             const SizedBox(height: 8),
                             const _CompactWeekdayRow(),
                             const SizedBox(height: 4),
-                            _CalendarGrid(month: _displayMonth, statusMap: statusMap, compact: true),
+                            _CalendarGrid(month: _displayMonth, statusMap: statusMap, records: records, compact: true),
                             const SizedBox(height: 10),
                             const _Legend(),
                             const SizedBox(height: 16),
@@ -356,7 +357,7 @@ class _StudentAttendanceScreenState
                         const SizedBox(height: 6),
                         const _CompactWeekdayRow(),
                         const SizedBox(height: 4),
-                        _CalendarGrid(month: _displayMonth, statusMap: statusMap, compact: true),
+                        _CalendarGrid(month: _displayMonth, statusMap: statusMap, records: records, compact: true),
                         SizedBox(height: _s(context, 16, min: 10, max: 20)),
                         const _Legend(),
                       ],
@@ -945,8 +946,10 @@ class _CalendarGrid extends StatelessWidget {
   final DateTime month;
   final Map<String, _DayStatus> statusMap;
   final bool compact;
+  /// All the records; a tapped day shows its own periods from these.
+  final List<AttendanceModel> records;
 
-  const _CalendarGrid({required this.month, required this.statusMap, this.compact = false});
+  const _CalendarGrid({required this.month, required this.statusMap, required this.records, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -989,6 +992,9 @@ class _CalendarGrid extends StatelessWidget {
             status: status,
             isToday: isToday,
             isFuture: isFuture,
+            onTap: status == null || isFuture
+                ? null
+                : () => showAttendanceDaySheet(context, date, records),
             compact: compact,
           ),
         ));
@@ -1009,6 +1015,8 @@ class _DayCell extends StatelessWidget {
   final _DayStatus? status;
   final bool isToday;
   final bool isFuture;
+  /// Opens the day's periods; null for days with nothing marked.
+  final VoidCallback? onTap;
   final bool compact;
 
   const _DayCell({
@@ -1017,6 +1025,7 @@ class _DayCell extends StatelessWidget {
     required this.status,
     required this.isToday,
     required this.isFuture,
+    this.onTap,
     this.compact = false,
   });
 
@@ -1058,7 +1067,15 @@ class _DayCell extends StatelessWidget {
               _DayStatus.mixed => 'present for some periods',
             },
     );
-    return Semantics(label: spoken, excludeSemantics: true, child: Container(
+    return Semantics(
+        label: spoken,
+        button: onTap != null,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
       margin: EdgeInsets.all(margin),
       height: cellSize,
       decoration: BoxDecoration(
@@ -1088,7 +1105,7 @@ class _DayCell extends StatelessWidget {
           ),
         ),
       ),
-    ));
+    )));
   }
 }
 
