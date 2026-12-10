@@ -47,7 +47,7 @@ def test_match_following_without_columns_coerces_string_marks():
 
 def test_every_generated_mark_sums_as_a_number():
     qs = _parse_questions(json.dumps([
-        {"type": "mcq", "marks": "1", "question": "a", "answer": "x", "options": {"A": "1"}},
+        {"type": "mcq", "marks": "1", "question": "a", "answer": "x", "options": {"A": "1", "B": "x"}},
         {"type": "essay", "marks": "2", "question": "b", "answer": "y"},
         {"type": "match_following", "marks": True, "question": "c", "answer": "z",
          "column_a": [], "column_b": []},

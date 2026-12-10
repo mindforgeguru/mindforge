@@ -2599,3 +2599,29 @@ Backend 1016 passed, 4 skipped; Flutter 375 passed.
 - **Cleanup:** test 664 deleted; school 975 suspended.
 
 Backend 1031 passed, 4 skipped; Flutter 377 passed.
+
+### 2026-12-10 — MCQ keys like "B) Mitochondria" marked every right answer wrong
+
+- **Bug (fixed): an MCQ's key had to be exactly an option letter or exactly an option's text.** The AI is asked for the letter, but nothing checked what came back, and keys were stored as they came.
+  - Keys like "B) Mitochondria", "Option C" or "(b)" matched no option. Every student who chose the right option scored 0, and the review showed no correct option.
+  - Options returned as a list instead of an A–D map were dropped, leaving an MCQ with nothing to tap.
+  - **Repro:** fed these shapes through `_parse_questions` in the backend container. All were stored unchanged, and the list-shaped options came out as None.
+- **Fix:** new `app/core/mcq_key.py`.
+  - `resolve_mcq_key` reads a key as:
+    - an option letter, in any case;
+    - an option's text, ignoring punctuation;
+    - a leading letter such as "B)", "(b)", "Option C" or "Answer: D".
+  - A letter followed by text ("B) Mitochondria") must name that option's own text; "B) Nucleus" names nothing.
+  - `options_as_dict` turns list options into A, B, C….
+  - The generator stores the resolved letter, and drops (with a log line) any MCQ whose key names no option.
+  - The grader and the review use the same resolver, so tests saved earlier with such keys now mark correctly.
+- **Tests:**
+  - `tests/test_mcq_key.py` (19): resolver cases, the generator, the grader with an old-style key and the per-student shuffle, and the review.
+  - `test_question_marks_normalization.py` used an unmarkable one-option MCQ as a fixture; it now has two options.
+- **Live:**
+  - An online test stored with the key "B) Mitochondria" was taken on the phone. Mitochondria was shuffled to A; tapping it scored 100% (0% before the fix).
+  - After the test closed, the review's key was A → Mitochondria.
+- **Note:** the local scratchpad had been cleared by a restart; the helper scripts were recreated.
+- **Cleanup:** test 665 deleted; school 975 suspended.
+
+Backend 1050 passed, 4 skipped; Flutter unchanged (377).

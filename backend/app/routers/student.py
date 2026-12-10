@@ -16,6 +16,7 @@ from sqlalchemy.orm import aliased
 from app.core.payment_details import payable
 from app.core.numeric_answer import numeric_answer_is_correct
 from app.core.answer_text import normalize_answer
+from app.core.mcq_key import resolve_mcq_key
 from app.core.ranking import competition_rank
 from app.core.optional_subjects import OPTIONAL_SUBJECTS, hide_untaken, takes_subject, takes_subject_clause
 from app.core.database import get_db
@@ -467,10 +468,7 @@ def _mcq_answer_is_correct(
     idx = ord(displayed_letter.upper()[:1]) - 65
     if not (0 <= idx < len(order)):
         return False
-    original_key = order[idx]
-    selected_text = str(original.get(original_key, "")).strip().lower()
-    return (original_key.strip().lower() == correct_answer
-            or (bool(selected_text) and selected_text == correct_answer))
+    return resolve_mcq_key(original, correct_answer) == order[idx]
 
 
 def _grade_submission(
@@ -905,21 +903,6 @@ def _personalize_questions(
     return prepared
 
 
-def _resolve_correct_key(options: Dict[str, Any], answer: str) -> Optional[str]:
-    """Map an MCQ answer key (given as a letter or as the option text) back to
-    the original option key it refers to. Returns None if it matches neither."""
-    ans = (answer or "").strip().lower()
-    if not ans:
-        return None
-    for k in options:
-        if str(k).strip().lower() == ans:
-            return k
-    for k, v in options.items():
-        if str(v).strip().lower() == ans:
-            return k
-    return None
-
-
 def _personalize_questions_for_review(
     questions: List[Dict[str, Any]], *, student_id: int, test_id: int
 ) -> List[Dict[str, Any]]:
@@ -944,7 +927,7 @@ def _personalize_questions_for_review(
             c["options"] = {
                 chr(65 + i): original[k] for i, k in enumerate(order)
             }
-            correct_key = _resolve_correct_key(original, str(c.get("answer", "")))
+            correct_key = resolve_mcq_key(original, c.get("answer", ""))
             if correct_key is not None and correct_key in order:
                 c["answer"] = chr(65 + order.index(correct_key))
         prepared.append(c)

@@ -25,6 +25,7 @@ from groq import Groq
 
 from app.core.config import settings
 from app.core.question_sources import effective_source_mix, honest_source_category
+from app.core.mcq_key import options_as_dict, resolve_mcq_key
 
 logger = logging.getLogger(__name__)
 
@@ -790,6 +791,16 @@ def _parse_questions(
         options = None
         if isinstance(raw_options, dict) and raw_options:
             options = {str(k): str(v) for k, v in raw_options.items()}
+        if q_type == "mcq":
+            # Store the key as the option letter it names ("B) Mitochondria",
+            # "Option C" -> the letter), and options given as a list as A-D.
+            # An MCQ whose key names no option can't be marked: drop it.
+            options = options_as_dict(raw_options)
+            key = resolve_mcq_key(options, a_text) if options and len(options) >= 2 else None
+            if key is None:
+                logger.warning("Dropping MCQ whose answer %r names none of its options", a_text)
+                continue
+            a_text = key
 
         validated.append({
             "id": len(validated) + 1,
