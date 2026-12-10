@@ -2713,3 +2713,20 @@ Backend unchanged (1065 passed); Flutter 383 passed.
 - **Cleanup:** my payment option deleted (`payment_info` id 311); the school's own option 1 is untouched. School 975 suspended.
 
 Backend unchanged (1065); Flutter 385 passed.
+
+### 2026-12-10 (6) — teacher screens on an iPhone SE
+
+- **Checked fine:**
+  - Teacher sign-in and the Today's Workflow card.
+  - The Assign Homework dialog: it shrinks for the keyboard and keeps Cancel / Assign on screen. I cancelled it without assigning.
+  - The Attendance screen. It offers today even when the grade has no timetable; the server allows that on purpose ("a day with no timetable at all is not a holiday").
+  - The Timetable tabs, which fit.
+- **Bug (fixed): the Knowledge Base tabs were cut off.**
+  - Its four tabs don't fit 375 pt: the last read "Presentatio", and a widget test showed "Old Tests" was slightly clipped too.
+  - **Fix:** the bar is built by `knowledgeTabBar` in `database_screen.dart`. Below 480 pt wide it scrolls, aligned to the start; wider screens keep the full-width bar.
+  - **Seen in the app:** all four labels show in full on the iPhone SE, and Presentations opens.
+- **Other tab bars checked by label length:** student and parent Grades, Leaderboard, student Tests, admin Fees, teacher Timetable. They all have three short labels. Timetable was seen fitting on the SE; admin Fees wasn't opened, because I don't have the QA admin's MPIN.
+- **Tests:** `test/widget/knowledge_tab_bar_test.dart` (2): every label is laid out whole at 375 and 1024 px. It fails with the old fixed bar.
+- **Cleanup:** no data created; school 975 suspended.
+
+Backend unchanged (1065); Flutter 387 passed.

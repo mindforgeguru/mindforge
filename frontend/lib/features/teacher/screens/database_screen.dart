@@ -16,6 +16,32 @@ import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 
+
+/// Narrower than this, the Knowledge Base tab labels scroll instead of
+/// being cut off.
+const double kKnowledgeTabsFitWidth = 480;
+
+/// The Knowledge Base tabs. Four labels don't fit a phone's width: on an
+/// iPhone SE the last read "Presentatio" (2026-12-10), so narrow screens
+/// scroll the tabs instead.
+TabBar knowledgeTabBar(BuildContext context, TabController controller) {
+  final narrow = MediaQuery.sizeOf(context).width < kKnowledgeTabsFitWidth;
+  return TabBar(
+    controller: controller,
+    isScrollable: narrow,
+    tabAlignment: narrow ? TabAlignment.start : TabAlignment.fill,
+    labelColor: Colors.white,
+    unselectedLabelColor: Colors.white60,
+    indicatorColor: AppColors.accent,
+    tabs: const [
+      Tab(icon: Icon(Icons.history_edu_outlined, size: 18), text: 'Old Tests'),
+      Tab(icon: Icon(Icons.menu_book_outlined, size: 18), text: 'Chapters'),
+      Tab(icon: Icon(Icons.list_alt_outlined, size: 18), text: 'Syllabus'),
+      Tab(icon: Icon(Icons.slideshow_outlined, size: 18), text: 'Presentations'),
+    ],
+  );
+}
+
 class TeacherDatabaseScreen extends ConsumerStatefulWidget {
   /// Tab to open on: 0 Old Tests, 1 Chapters, 2 Syllabus, 3 Presentations.
   final int initialTab;
@@ -60,18 +86,7 @@ class _TeacherDatabaseScreenState extends ConsumerState<TeacherDatabaseScreen>
             ),
           ),
         ],
-        bottom: TabBar(
-          controller: _tab,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white60,
-          indicatorColor: AppColors.accent,
-          tabs: const [
-            Tab(icon: Icon(Icons.history_edu_outlined, size: 18), text: 'Old Tests'),
-            Tab(icon: Icon(Icons.menu_book_outlined, size: 18), text: 'Chapters'),
-            Tab(icon: Icon(Icons.list_alt_outlined, size: 18), text: 'Syllabus'),
-            Tab(icon: Icon(Icons.slideshow_outlined, size: 18), text: 'Presentations'),
-          ],
-        ),
+        bottom: knowledgeTabBar(context, _tab),
       ),
       body: TabBarView(
         controller: _tab,
