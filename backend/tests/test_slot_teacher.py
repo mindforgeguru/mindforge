@@ -45,3 +45,14 @@ def test_student_and_parent_timetables_use_it():
         src = inspect.getsource(fn)
         assert "slot_teacher_join(" in src, fn.__name__
         assert "TimetableSlot.teacher_id == Teacher" not in src, fn.__name__
+
+
+def test_teacher_full_timetable_names_the_teacher():
+    """The teacher's Full Timetable showed a blank line where each period's
+    teacher goes: GET /teacher/timetable sent only teacher_id (2026-12-10)."""
+    from app.routers import teacher
+    from app.schemas.timetable import TimetableSlotResponse
+    assert "teacher_username" in TimetableSlotResponse.model_fields
+    src = inspect.getsource(teacher.get_timetable)
+    assert "slot_teacher_join(" in src
+    assert "teacher_username" in src

@@ -112,6 +112,10 @@ class TimetableSlotResponse(BaseModel):
     end_time: Optional[time] = None
     is_holiday: bool
     comment: Optional[str] = None
+    # Who teaches it, for the teacher's Full Timetable (2026-12-10: it had
+    # only an id, so every period showed a blank line where the name goes).
+    # None when unassigned, or a current/future period whose teacher left.
+    teacher_username: Optional[str] = None
 
     model_config = {"from_attributes": True}
 

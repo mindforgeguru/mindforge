@@ -6,27 +6,38 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The `Text(slot.comment!, ...)` call in [path], up to its closing paren.
-String _commentText(String path) {
+/// Every `Text(slot.comment!, ...)` call in [path], each up to its closing
+/// paren. (The teacher file has two: My Timetable and Full Timetable.)
+List<String> _commentTexts(String path) {
   final src = File(path).readAsStringSync();
-  final start = src.indexOf('slot.comment!,');
-  expect(start, isNot(-1), reason: '$path shows no slot comment');
-  final open = src.lastIndexOf('Text(', start);
-  var depth = 0;
-  for (var i = open + 4; i < src.length; i++) {
-    if (src[i] == '(') depth++;
-    if (src[i] == ')' && --depth == 0) return src.substring(open, i + 1);
+  final found = <String>[];
+  var start = src.indexOf('slot.comment!,');
+  while (start != -1) {
+    final open = src.lastIndexOf('Text(', start);
+    var depth = 0;
+    for (var i = open + 4; i < src.length; i++) {
+      if (src[i] == '(') depth++;
+      if (src[i] == ')' && --depth == 0) {
+        found.add(src.substring(open, i + 1));
+        break;
+      }
+    }
+    start = src.indexOf('slot.comment!,', start + 1);
   }
-  fail('unbalanced Text( in $path');
+  expect(found, isNotEmpty, reason: '$path shows no slot comment');
+  return found;
 }
 
 void main() {
   for (final role in ['student', 'parent', 'teacher']) {
     test('$role Timetable shows the whole comment', () {
-      final text =
-          _commentText('lib/features/$role/screens/timetable_screen.dart');
-      expect(text, isNot(contains('overflow')));
-      expect(text, isNot(contains('maxLines')));
+      final texts =
+          _commentTexts('lib/features/$role/screens/timetable_screen.dart');
+      if (role == 'teacher') expect(texts, hasLength(2));
+      for (final text in texts) {
+        expect(text, isNot(contains('overflow')));
+        expect(text, isNot(contains('maxLines')));
+      }
     });
   }
 }

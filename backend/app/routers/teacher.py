@@ -596,15 +596,25 @@ async def get_timetable(
     current_teacher: User = Depends(get_current_teacher),
 ):
     """Get timetable for a grade on a specific date."""
+    from sqlalchemy.orm import aliased
+    from app.core.slot_teacher import slot_teacher_join
     slot_date = parse_iso_date(date)
-    result = await db.execute(
-        select(TimetableSlot)
+    TeacherUser = aliased(User, name="teacher")
+    rows = (await db.execute(
+        select(TimetableSlot, TeacherUser.username)
+        .outerjoin(TeacherUser, slot_teacher_join(TimetableSlot, TeacherUser, school_today()))
         .where(TimetableSlot.grade == grade,
                TimetableSlot.school_id == current_teacher.school_id,
                TimetableSlot.slot_date == slot_date)
         .order_by(TimetableSlot.period_number)
-    )
-    return result.scalars().all()
+    )).all()
+    # teacher_id is kept as stored: the editor checks it against the
+    # current teacher list itself.
+    return [
+        TimetableSlotResponse.model_validate(slot).model_copy(
+            update={"teacher_username": username})
+        for slot, username in rows
+    ]
 
 
 @router.post("/timetable/delete", status_code=status.HTTP_200_OK)

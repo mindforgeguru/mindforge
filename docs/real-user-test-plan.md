@@ -2822,3 +2822,18 @@ Backend 1066; Flutter 399 passed.
 - **Cleanup:** deleted the 16 slots I created (`/teacher/timetable/delete` for both grades; 0 left); school 975 suspended.
 
 Backend 1066; Flutter 402 passed.
+
+### 2026-12-10 (12) — the teacher's Full Timetable on an iPhone SE
+
+- **Setup:** Grade 8 filled on Fri 11 and Mon 14 Dec (qay_teach2 on all 8 periods, a long comment on P3).
+- **Bug (fixed): the Full Timetable never said who teaches a period.** Every card had a blank line under the subject where the teacher's name belongs. `GET /teacher/timetable` sent only `teacher_id`, never `teacher_username`, so the app's name row never showed. The student and parent timetables were fine; they use their own enriched route.
+  - **Fix (backend):** `TimetableSlotResponse` gained `teacher_username`. `GET /teacher/timetable` fills it through `slot_teacher_join`, the same rule students and parents get: a teacher who has left isn't named on today or later. `teacher_id` is still sent as stored, because the editor checks it against the current teacher list itself.
+- **Bug (fixed): round 11 missed one comment.** The Full Timetable tab still cut a comment to one line. It now wraps like My Timetable. The source test now checks every comment on the screen, so it would have caught this.
+- **Seen in the app:** P1–P3 show "qay_teach2", and P3's comment shows on two lines.
+- **Tests:**
+  - Backend: `test_teacher_full_timetable_names_the_teacher` in `tests/test_slot_teacher.py`. It fails on the old code.
+  - App: `timetable_comment_wraps_test.dart` now expects both teacher-screen comments to wrap. It fails on the old Full tab.
+- **Not changed:** a period with no teacher, no times and no comment still leaves a small empty space under the subject.
+- **Cleanup:** deleted the 16 slots I created (0 left); school 975 suspended.
+
+Backend 1067; Flutter 402 passed.

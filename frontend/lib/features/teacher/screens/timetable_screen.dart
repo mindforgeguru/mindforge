@@ -1326,17 +1326,19 @@ class _GradeSectionState extends ConsumerState<_GradeSection> {
                                       color: AppColors.textMuted)),
                             ]),
                           if (slot.comment != null && slot.comment!.isNotEmpty)
-                            Row(children: [
+                            Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                               const Icon(Icons.comment_outlined,
                                   size: 11, color: AppColors.textMuted),
                               const SizedBox(width: 3),
                               Expanded(
+                                // The whole comment, as on My Timetable.
                                 child: Text(slot.comment!,
                                     style: const TextStyle(
                                         fontSize: 11,
                                         color: AppColors.textMuted,
-                                        fontStyle: FontStyle.italic),
-                                    overflow: TextOverflow.ellipsis),
+                                        fontStyle: FontStyle.italic)),
                               ),
                             ]),
                         ],
