@@ -755,7 +755,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       hzPad,
                       _isShort(context) ? 10 : (compact ? 14 : 18),
                       hzPad,
-                      safeBottom),
+                      // The scaffold doesn't resize for the keyboard, so leave
+                      // room to scroll what's under it into view.
+                      safeBottom + MediaQuery.viewInsetsOf(context).bottom),
                   child: _Entrance(
                     child: _formCard(context, auth, compact: compact),
                   ),
@@ -1503,6 +1505,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           isDelete: row[i] == '⌫',
                           onTap: () {
                             HapticFeedback.lightImpact();
+                            // Takes focus from the text field above, closing
+                            // the phone's number pad: on an iPhone SE it has no
+                            // Done key and covered this keypad's 0 and the
+                            // submit button (2026-12-10).
+                            if (!_pinFocus.hasFocus) _pinFocus.requestFocus();
                             row[i] == '⌫' ? _tapDelete() : _tapDigit(row[i]);
                           },
                         ),

@@ -160,6 +160,24 @@ void main() {
       expect(find.byType(LoginScreen), findsOneWidget);
     });
 
+    // On an iPhone SE the phone's number pad (no Done key) stayed open over
+    // this keypad's 0 and the submit button (2026-12-10).
+    testWidgets('tapping the keypad closes the text field keyboard',
+        (tester) async {
+      tester.view.physicalSize = const Size(375, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_buildLoginScreen());
+      await tester.pump();
+
+      await tester.tap(find.byKey(LoginKeys.username));
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      await _tapDigit(tester, '0');
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
     testWidgets('tapping delete (⌫) does not crash', (tester) async {
       // Give the test viewport enough height so the PIN pad and delete key
       // are fully on-screen (the login screen is taller than the default 600px).

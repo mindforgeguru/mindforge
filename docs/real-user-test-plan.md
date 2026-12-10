@@ -2663,3 +2663,35 @@ Backend 1059 passed, 4 skipped; Flutter unchanged (377).
 - **Cleanup:** test 667 deleted; school 975 suspended.
 
 Backend 1065 passed, 4 skipped; Flutter 377 passed.
+
+### 2026-12-10 (4) — Request Access on a small phone, and sign-in error messages
+
+- **Checked fine:**
+  - Online test save and submit (deadlines, late answers, drafts, offline tests).
+  - Question edits are locked once students start or marks are entered.
+  - Timetable saves.
+  - The class attendance leaderboard.
+  - Parents with more than one child: every child screen passes `child_id`; the teachers list is school-wide on purpose.
+  - Broadcast audiences.
+  - Student test lists never include answer keys.
+- **Bug 1 (fixed): every 401 at sign-in or registration said "Invalid username or MPIN."**
+  - **Registration:** the server says "Parent username or MPIN is incorrect." when the parent's MPIN is wrong, but the student was told their own details were wrong.
+  - **Sign-in:** a wrong authenticator code or recovery code got the same message.
+  - The same parser showed Pydantic's prefix: "Value error, Enter a phone number with 7 to 15 digits."
+  - **Fix:** the new `authErrorMessage` (in `auth_provider.dart`) shows the server's sentence for a 401 and keeps the old text when there isn't one. Other errors go through the shared `apiErrorMessage`, which strips the prefix.
+- **Bug 2 (fixed): on an iPhone SE, Request Access could get stuck under the phone's number pad.**
+  - The phone and parent-MPIN fields open a number pad with no Done key, and tapping elsewhere doesn't close it.
+  - The login screen sets `resizeToAvoidBottomInset: false`, so the form couldn't scroll past the keyboard. The MPIN keypad's **0** and the **Submit registration** button stayed hidden under it, even at the end of the scroll.
+  - **Fix:** tapping the app's MPIN keypad moves focus to the MPIN cells, which closes the system keyboard. The form's bottom padding now includes the keyboard height, so everything can be scrolled into view.
+- **Seen in the app (iPhone SE simulator):**
+  - **Before the fix:** stuck with 0 and Submit covered.
+  - **After:** scrolling reached Submit with the keyboard open; tapping 7 on the keypad closed the keyboard; MPIN 739104, including the 0, went in. Submitting with a wrong parent MPIN showed "Parent username or MPIN is incorrect."
+- **Noted, not changed:**
+  - A student registered through the API with no grade is put in Grade 8, even in a school without Grade 8. The app always sends one of the school's grades.
+  - The teacher edit route doesn't re-check question types for online tests, but the app has no way to add a question.
+- **Tests:**
+  - `test/unit/auth_error_message_test.dart` (5).
+  - A widget test that tapping the keypad closes the text-field keyboard. It fails without the fix.
+- **Cleanup:** no accounts were created (both attempts were refused); school 975 suspended.
+
+Backend unchanged (1065 passed); Flutter 383 passed.

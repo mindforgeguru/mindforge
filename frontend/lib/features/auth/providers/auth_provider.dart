@@ -11,6 +11,7 @@ import '../../../core/api/websocket_client.dart';
 import '../../../core/services/analytics.dart';
 import '../../../core/services/crash_reporter.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/utils/api_error.dart';
 import '../../../core/utils/constants.dart';
 
 // ─── State ────────────────────────────────────────────────────────────────────
@@ -390,56 +391,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = const AuthState();
   }
 
-  String _parseError(Object e) {
-    if (e is DioException) {
-      if (e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.unknown) {
-        return 'Unable to connect to the server. Please check your internet connection and try again.';
-      }
-      if (e.type == DioExceptionType.connectionTimeout ||
-          e.type == DioExceptionType.receiveTimeout) {
-        return 'Connection timed out. Please try again.';
-      }
-      final status = e.response?.statusCode;
-      if (status == 403) {
-        // Pending approval and deactivation are both 403s; the server says
-        // which. Fall back to the old text only when it gives no reason.
-        final data = e.response?.data;
-        final detail = data is Map ? data['detail'] : null;
-        return detail is String && detail.isNotEmpty
-            ? detail
-            : 'Your account is pending admin approval.';
-      }
-      if (status == 401) return 'Invalid username or MPIN.';
-      // Pull a human message out of the body WITHOUT assuming its shape. The
-      // body may be a Map ({"detail": "..."} or FastAPI's 422
-      // {"detail": [{"msg": ...}]}), a String (an HTML/plain 5xx page from the
-      // Railway edge when the backend is cold/restarting), or null. Indexing a
-      // String with ['detail'] throws, so the old code could crash here and
-      // surface the opaque fallback — guard every access.
-      final data = e.response?.data;
-      if (data is Map) {
-        final detail = data['detail'];
-        if (detail is String && detail.isNotEmpty) return detail;
-        if (detail is List && detail.isNotEmpty) {
-          final first = detail.first;
-          if (first is Map && first['msg'] is String) {
-            return first['msg'] as String;
-          }
-        }
-        if (detail != null) return detail.toString();
-      }
-      // Recognised as an HTTP error but with no usable body — surface the
-      // status code so a field failure is diagnosable instead of opaque.
-      if (status != null) return 'Request failed (HTTP $status). Please try again.';
-      return 'Request failed. Please try again.';
-    }
-    // Non-Dio error (e.g. an unexpected client-side failure after the network
-    // call returned). Report it to Crashlytics so we capture the stack trace
-    // from the field, and include the type so it's not a blind dead-end.
-    unawaited(CrashReporter.recordError(e, StackTrace.current));
-    return 'Something went wrong (${e.runtimeType}). Please try again.';
-  }
+  String _parseError(Object e) => authErrorMessage(e);
 }
 
 // ─── Providers ────────────────────────────────────────────────────────────────
@@ -464,4 +416,57 @@ class MfaRequiredException implements Exception {
   const MfaRequiredException();
   @override
   String toString() => 'MfaRequiredException';
+}
+
+/// What a failed sign-in or registration shows the user.
+String authErrorMessage(Object e) {
+  if (e is DioException) {
+    if (e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.unknown) {
+      return 'Unable to connect to the server. Please check your internet connection and try again.';
+    }
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout) {
+      return 'Connection timed out. Please try again.';
+    }
+    final status = e.response?.statusCode;
+    if (status == 403) {
+      // Pending approval and deactivation are both 403s; the server says
+      // which. Fall back to the old text only when it gives no reason.
+      final data = e.response?.data;
+      final detail = data is Map ? data['detail'] : null;
+      return detail is String && detail.isNotEmpty
+          ? detail
+          : 'Your account is pending admin approval.';
+    }
+    if (status == 401) {
+      // The server says which check failed: a wrong parent MPIN while
+      // registering, or a wrong authenticator/recovery code, all showed
+      // "Invalid username or MPIN." (2026-12-10).
+      final data = e.response?.data;
+      final detail = data is Map ? data['detail'] : null;
+      return detail is String && detail.isNotEmpty && detail != 'mfa_required'
+          ? detail
+          : 'Invalid username or MPIN.';
+    }
+    // Pull a human message out of the body WITHOUT assuming its shape. The
+    // body may be a Map ({"detail": "..."} or FastAPI's 422
+    // {"detail": [{"msg": ...}]}), a String (an HTML/plain 5xx page from the
+    // Railway edge when the backend is cold/restarting), or null. Indexing a
+    // String with ['detail'] throws, so the old code could crash here and
+    // surface the opaque fallback — guard every access.
+    final data = e.response?.data;
+    // The shared reader drops Pydantic's "Value error, " prefix, which
+    // showed as "Value error, Enter a phone number with 7 to 15 digits."
+    if (data is Map && data['detail'] != null) return apiErrorMessage(e);
+    // Recognised as an HTTP error but with no usable body — surface the
+    // status code so a field failure is diagnosable instead of opaque.
+    if (status != null) return 'Request failed (HTTP $status). Please try again.';
+    return 'Request failed. Please try again.';
+  }
+  // Non-Dio error (e.g. an unexpected client-side failure after the network
+  // call returned). Report it to Crashlytics so we capture the stack trace
+  // from the field, and include the type so it's not a blind dead-end.
+  unawaited(CrashReporter.recordError(e, StackTrace.current));
+  return 'Something went wrong (${e.runtimeType}). Please try again.';
 }
