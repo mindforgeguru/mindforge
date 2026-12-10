@@ -2837,3 +2837,18 @@ Backend 1066; Flutter 402 passed.
 - **Cleanup:** deleted the 16 slots I created (0 left); school 975 suspended.
 
 Backend 1067; Flutter 402 passed.
+
+### 2026-12-10 (13) — marking a holiday on an iPhone SE
+
+- **Checked fine:**
+  - The Mark Holiday dialog fits with the keyboard up: it moves above the keyboard, and Cancel and Mark Holiday stay visible.
+  - The reason saves in full ("Annual Sports Day"), and the editor shows "Holiday: Annual Sports Day. Saving a period makes it a school day again."
+  - The "Holiday set" snackbar shows.
+- **False alarm (my own tooling):** the first try saved "Annual". My tap on Mark Holiday landed while the simulator was still typing. With a pause first, the whole reason saved. The simulator also dropped back into hardware-keyboard mode after a `text` action, so I turned the on-screen keyboard back on.
+- **Bug (fixed): a whole-day holiday looked like a one-period holiday.** A holiday is stored as one marker row on period 1. The teacher's Full Timetable drew it as a period tile, "P1 · Holiday", which reads as if only period 1 is off. It now shows the same `HolidayBanner` the dashboards use ("Holiday! 🎉" with the reason), with Update/Delete still under it.
+  - A day with any real lesson keeps its period tiles.
+  - The helper is `fullDayHolidayReason(daySlots)`.
+- **Tests:** `test/unit/full_timetable_holiday_test.dart` (3): a holiday with a reason, without a reason, and school days or mixed days, which keep their tiles.
+- **Cleanup:** deleted the holiday marker (0 rows left on the 11th); school 975 suspended.
+
+Backend 1067; Flutter 405 passed.

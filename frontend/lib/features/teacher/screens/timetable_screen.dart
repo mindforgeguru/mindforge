@@ -10,6 +10,7 @@ import '../../../core/models/timetable.dart';
 import '../../../core/models/user.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/holiday_banner.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/responsive.dart';
@@ -1271,8 +1272,17 @@ class _GradeSectionState extends ConsumerState<_GradeSection> {
               );
             }
 
+            final holidayReason = fullDayHolidayReason(daySlots);
             return Column(
               children: [
+                // A whole-day holiday is one marker row on period 1; as a
+                // period tile it read "P1 · Holiday", as if only P1 were off
+                // (2026-12-10). Shown like the dashboards show it.
+                if (holidayReason != null)
+                  HolidayBanner(
+                      reason: holidayReason,
+                      margin: const EdgeInsets.only(bottom: 8))
+                else
                 // Period tiles
                 ...daySlots.map((slot) {
                   final times = widget.periodTimes[slot.periodNumber];
@@ -1812,3 +1822,12 @@ class _WeekStrip extends StatelessWidget {
 /// keyboard from its body's MediaQuery, so this asks the view.
 bool timetableEditorCramped(BuildContext context, double height) =>
     View.of(context).viewInsets.bottom > 0 && height < 420;
+
+/// The reason for a day that's all holiday ('' when none was given), or null
+/// when it has any lessons.
+String? fullDayHolidayReason(List<TimetableSlotModel> daySlots) {
+  if (daySlots.isEmpty || !daySlots.every((s) => s.isHoliday)) return null;
+  return daySlots
+      .map((s) => (s.comment ?? '').trim())
+      .firstWhere((c) => c.isNotEmpty, orElse: () => '');
+}
