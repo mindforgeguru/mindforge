@@ -96,18 +96,22 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
   int? _filterGrade;
   int? _filterStudentId;
   String? _filterSubject;
-  List<GradeModel> _allGrades = [];
+  // Pages after the first. The first page is the query's own data: it was
+  // copied in by a listener that only fires on a change, and on phones the
+  // bottom bar keeps that query loaded, so the list showed "No grade records
+  // found." for a teacher with grades (2026-12-10).
+  List<GradeModel> _more = [];
+  bool? _moreHasMore; // null until a further page is loaded
   bool _isLoadingMore = false;
-  bool _hasMore = false;
 
   void _resetGrades() {
     setState(() {
-      _allGrades = [];
-      _hasMore = false;
+      _more = [];
+      _moreHasMore = null;
     });
   }
 
-  Future<void> _loadMore(Map<int, String> studentMap) async {
+  Future<void> _loadMore(int loaded) async {
     if (_isLoadingMore) return;
     setState(() => _isLoadingMore = true);
     try {
@@ -115,15 +119,15 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
       final raw = await api.getTeacherGrades(
         subject: _filterSubject,
         studentId: _filterStudentId,
-        skip: _allGrades.length,
+        skip: loaded,
       );
       final newGrades = raw
           .map((e) => GradeModel.fromJson(e as Map<String, dynamic>))
           .toList();
       if (mounted) {
         setState(() {
-          _allGrades.addAll(newGrades);
-          _hasMore = newGrades.length >= _pageSize;
+          _more = [..._more, ...newGrades];
+          _moreHasMore = newGrades.length >= _pageSize;
           _isLoadingMore = false;
         });
       }
@@ -156,17 +160,6 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
 
     final gradesAsync =
         ref.watch(teacherGradesProvider((_filterSubject, _filterStudentId)));
-    ref.listen(teacherGradesProvider((_filterSubject, _filterStudentId)),
-        (_, next) {
-      next.whenData((grades) {
-        if (mounted) {
-          setState(() {
-            _allGrades = grades;
-            _hasMore = grades.length >= _pageSize;
-          });
-        }
-      });
-    });
 
     return Column(
       children: [
@@ -182,6 +175,7 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
                   Expanded(
                     child: DropdownButtonFormField<int?>(
                       initialValue: _filterGrade,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                           labelText: 'Grade', isDense: true),
                       items: [
@@ -262,13 +256,15 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
               error: e,
               onRetry: () => ref.invalidate(teacherGradesProvider((_filterSubject, _filterStudentId))),
             ),
-            data: (_) {
+            data: (firstPage) {
+              final loaded = [...firstPage, ..._more];
+              final hasMore = _moreHasMore ?? firstPage.length >= _pageSize;
               // Apply client-side class filter on accumulated grades
               final grades = _filterGrade != null && studentMap.isNotEmpty
-                  ? _allGrades
+                  ? loaded
                       .where((g) => studentMap.containsKey(g.studentId))
                       .toList()
-                  : _allGrades;
+                  : loaded;
 
               if (grades.isEmpty) {
                 return const Center(
@@ -282,13 +278,16 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
                     .add(g.percentage);
               }
               return RefreshIndicator(
-                onRefresh: () => ref.refresh(
-                    teacherGradesProvider((_filterSubject, _filterStudentId))
-                        .future),
+                onRefresh: () {
+                  _resetGrades();
+                  return ref.refresh(
+                      teacherGradesProvider((_filterSubject, _filterStudentId))
+                          .future);
+                },
                 child: ListView.separated(
                   padding:
                       const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  itemCount: grades.length + (_hasMore ? 1 : 0),
+                  itemCount: grades.length + (hasMore ? 1 : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (ctx, i) {
                     if (i == grades.length) {
@@ -297,7 +296,7 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
                         child: _isLoadingMore
                             ? const Center(child: CircularProgressIndicator())
                             : OutlinedButton(
-                                onPressed: () => _loadMore(studentMap),
+                                onPressed: () => _loadMore(loaded.length),
                                 child: const Text('Load More'),
                               ),
                       );

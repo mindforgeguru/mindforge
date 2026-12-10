@@ -2747,3 +2747,31 @@ No bug found. I made test 668 for this round (4 questions, including a long MCQ)
   - The timer starts while the "Before you begin" notice is still up. It's a few seconds at most.
   - The confirmation's "Review" button only closes the dialog; it doesn't jump to the unanswered question.
 - **Not a bug:** Analysis lists the fixed subject list, which the server enforces (`app/core/subjects.py`). My test's "Science" subject was off that list only because I inserted the test directly into the database.
+
+### 2026-12-10 (8) — teacher offline marks on an iPhone SE
+
+- **Checked fine:**
+  - Enter Offline Marks: 30 out of 25 is refused with "qay_stu: marks must be 0 – 25", and 12.5 is accepted.
+  - The sheet scrolls and pads for the number pad.
+  - Marks and XP were stored right (20/25 → 50 XP, 12.5/25 → 30 XP).
+  - Deleting the test removed its grades and took the XP back.
+- **Bug 1 (fixed): the teacher's All Grades list was empty on phones.** It said "No grade records found." for a teacher who had grades.
+  - **Cause:** the list was copied in by a `ref.listen`, which only fires when the query changes. The bottom bar's badge watches the same `(null, null)` query, so it was already loaded when Grades opened, and nothing ever filled the list. Switching to a filter already loaded and back emptied it the same way.
+  - **Fix:** the list is now the query's own data plus any "Load more" pages. Pull-to-refresh drops the extra pages.
+  - **Same screen:** the Grade filter got `isExpanded`, like the Subject filter beside it, so large text doesn't overflow it.
+- **Bug 2 (fixed): the "new results" dot.**
+  - On phones it sat on **Tests**, while the sidebar puts it on Grades. Opening Grades didn't clear it; only tapping Tests did.
+  - It also lit up the moment the teacher saved offline marks, which they had just typed in themselves.
+  - **Fix:** the new `hasNewStudentResults` helper counts only online results (a student finished one of the teacher's tests). Both navs use it, and on phones the dot is on Grades.
+- **Seen in the app:**
+  - Re-saving offline marks: no dot.
+  - An online result: the dot on Grades, which clears when Grades opens.
+  - All Grades lists all three rows; Mathematics → none; All Subjects → all three again.
+- **Not a bug:** the login school picker once missed the just-activated school. My activate call ran at the same time as the logout taps. Reopening the app reloads the list (#27), and the school was there.
+- **Tests:**
+  - `test/widget/teacher_grade_badge_test.dart` (5): the helper, and the dot on Grades only for online results.
+  - `test/widget/teacher_all_grades_test.dart` (1): grades already loaded elsewhere still show.
+  - All 3 widget tests fail on the old code.
+- **Cleanup:** test 669, its grades and XP, and my extra grade row 61075 are deleted; school 975 is suspended.
+
+Backend unchanged (1065); Flutter 393 passed.

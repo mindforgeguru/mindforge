@@ -107,3 +107,15 @@ bool isUnseenBroadcast({
   required DateTime? lastSeen,
 }) =>
     senderId != viewerId && (lastSeen == null || createdAt.isAfter(lastSeen));
+
+/// Whether a teacher's Grades dot should show: a student has finished one of
+/// their online tests since [lastSeen]. Marks the teacher typed in themselves
+/// (offline or manual) aren't news to them, but used to light the dot the
+/// moment they saved (2026-12-10).
+bool hasNewStudentResults(
+  Iterable<({String gradeType, DateTime createdAt})> grades,
+  DateTime? lastSeen,
+) =>
+    grades.any((g) =>
+        g.gradeType == 'online' &&
+        (lastSeen == null || g.createdAt.isAfter(lastSeen)));

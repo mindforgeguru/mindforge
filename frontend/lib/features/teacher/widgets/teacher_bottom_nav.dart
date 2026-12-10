@@ -16,17 +16,14 @@ class TeacherBottomNav extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Grade badge: new offline grade entries since last visit to Tests screen
+    // Grades dot: a student finished one of this teacher's online tests since
+    // they last opened Grades. It sat on Tests and also lit for marks the
+    // teacher had just typed in, while the sidebar put it on Grades.
     final lastSeenGrade = ref.watch(teacherGradeBadgeNotifier);
-    final gradesAsync = ref.watch(teacherGradesProvider((null, null)));
-    final hasGradeBadge = gradesAsync.maybeWhen(
-      data: (list) {
-        if (list.isEmpty) return false;
-        final latest = list
-            .map((g) => g.createdAt)
-            .reduce((a, b) => a.isAfter(b) ? a : b);
-        return _isNew(lastSeenGrade, latest);
-      },
+    final hasGradeBadge = ref.watch(teacherGradesProvider((null, null))).maybeWhen(
+      data: (list) => hasNewStudentResults(
+          list.map((g) => (gradeType: g.gradeType, createdAt: g.createdAt)),
+          lastSeenGrade),
       orElse: () => false,
     );
 
@@ -58,19 +55,19 @@ class TeacherBottomNav extends ConsumerWidget {
                 _NavItem(
                   icon: Icons.grade_outlined,
                   label: 'Grades',
-                  onTap: () =>
-                      context.go('${RouteNames.teacherDashboard}/grades'),
-                ),
-                _NavItem(
-                  icon: Icons.quiz_outlined,
-                  label: 'Tests',
                   showBadge: hasGradeBadge,
                   onTap: () {
                     ref
                         .read(teacherGradeBadgeNotifier.notifier)
                         .markSeen();
-                    context.go('${RouteNames.teacherDashboard}/tests');
+                    context.go('${RouteNames.teacherDashboard}/grades');
                   },
+                ),
+                _NavItem(
+                  icon: Icons.quiz_outlined,
+                  label: 'Tests',
+                  onTap: () =>
+                      context.go('${RouteNames.teacherDashboard}/tests'),
                 ),
                 _NavItem(
                   icon: Icons.how_to_reg_outlined,
@@ -178,10 +175,4 @@ class _NavItem extends StatelessWidget {
         return false;
     }
   }
-}
-
-bool _isNew(DateTime? lastSeen, DateTime? latest) {
-  if (latest == null) return false;
-  if (lastSeen == null) return true;
-  return latest.isAfter(lastSeen);
 }

@@ -104,14 +104,10 @@ class TeacherSideNav extends ConsumerWidget {
     // Badges: grades and broadcasts pulse a small dot in the sidebar when
     // there's something new since the last time the teacher viewed them.
     final lastSeenGrade = ref.watch(teacherGradeBadgeNotifier);
-    final gradesAsync = ref.watch(teacherGradesProvider((null, null)));
-    final hasGradeBadge = gradesAsync.maybeWhen(
-      data: (list) {
-        if (list.isEmpty) return false;
-        final latest = list.map((g) => g.createdAt)
-            .reduce((a, b) => a.isAfter(b) ? a : b);
-        return lastSeenGrade == null || latest.isAfter(lastSeenGrade);
-      },
+    final hasGradeBadge = ref.watch(teacherGradesProvider((null, null))).maybeWhen(
+      data: (list) => hasNewStudentResults(
+          list.map((g) => (gradeType: g.gradeType, createdAt: g.createdAt)),
+          lastSeenGrade),
       orElse: () => false,
     );
     final lastSeenBroadcast = ref.watch(teacherBroadcastBadgeNotifier);
