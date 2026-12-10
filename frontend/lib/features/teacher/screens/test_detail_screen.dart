@@ -908,10 +908,14 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
         TextEditingController(text: q['answer'] as String? ?? '');
     _marks = q['marks'] as num? ?? 1;
     final opts = q['options'] as Map<String, dynamic>? ?? {};
-    _optACtrl = TextEditingController(text: opts['A'] as String? ?? '');
-    _optBCtrl = TextEditingController(text: opts['B'] as String? ?? '');
-    _optCCtrl = TextEditingController(text: opts['C'] as String? ?? '');
-    _optDCtrl = TextEditingController(text: opts['D'] as String? ?? '');
+    // Older papers keyed options a-d; reading only A-D showed them blank,
+    // and saving wiped them.
+    String opt(String k) =>
+        (opts[k] ?? opts[k.toLowerCase()])?.toString() ?? '';
+    _optACtrl = TextEditingController(text: opt('A'));
+    _optBCtrl = TextEditingController(text: opt('B'));
+    _optCCtrl = TextEditingController(text: opt('C'));
+    _optDCtrl = TextEditingController(text: opt('D'));
   }
 
   @override
@@ -925,17 +929,41 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
     super.dispose();
   }
 
+  String? _answerError;
+
+  /// Why the MCQ can't be saved, or null. Mirrors the server's check
+  /// (backend/app/core/mcq_key.py clean_edited_mcq): a typo like "E" was
+  /// saved as the key and every student scored 0 (2026-12-10).
+  String? _mcqProblem() {
+    final filled = <String, String>{
+      for (final e in {
+        'A': _optACtrl, 'B': _optBCtrl, 'C': _optCCtrl, 'D': _optDCtrl,
+      }.entries)
+        if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim(),
+    };
+    if (filled.length < 2) return 'Fill in at least two options.';
+    final a = _answerCtrl.text.trim();
+    final letter = a.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
+    final byText = filled.values.any((v) => v.toLowerCase() == a.toLowerCase());
+    if (byText || (letter.length == 1 && filled.containsKey(letter))) return null;
+    return 'Enter the letter of a filled option (${filled.keys.join('/')}).';
+  }
+
   Map<String, dynamic> _buildResult() {
     final q = Map<String, dynamic>.from(widget.question);
     q['question'] = _questionCtrl.text.trim();
     q['answer'] = _answerCtrl.text.trim();
     q['marks'] = _marks;
     if (_qType == 'mcq') {
+      // "c" is stored as "C" so the preview highlights the option.
+      final a = q['answer'] as String;
+      if (RegExp(r'^[a-dA-D]$').hasMatch(a)) q['answer'] = a.toUpperCase();
+      // Blank options left out: they showed students an empty choice.
       q['options'] = {
-        'A': _optACtrl.text.trim(),
-        'B': _optBCtrl.text.trim(),
-        'C': _optCCtrl.text.trim(),
-        'D': _optDCtrl.text.trim(),
+        for (final e in {
+          'A': _optACtrl, 'B': _optBCtrl, 'C': _optCCtrl, 'D': _optDCtrl,
+        }.entries)
+          if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim(),
       };
     }
     return q;
@@ -1018,6 +1046,8 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
               decoration: InputDecoration(
                 labelText: isMcq ? 'Correct option (e.g. A)' : 'Correct Answer',
                 border: const OutlineInputBorder(),
+                errorText: isMcq ? _answerError : null,
+                errorMaxLines: 2,
               ),
             ),
             const SizedBox(height: 12),
@@ -1069,6 +1099,11 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
                   child: ElevatedButton(
                     onPressed: () {
                       if (_questionCtrl.text.trim().isEmpty) return;
+                      if (isMcq) {
+                        final problem = _mcqProblem();
+                        setState(() => _answerError = problem);
+                        if (problem != null) return;
+                      }
                       Navigator.pop(context, _buildResult());
                     },
                     child: const Text('Save'),

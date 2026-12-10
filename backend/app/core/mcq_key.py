@@ -60,3 +60,24 @@ def resolve_mcq_key(options: Dict[str, Any], answer: Any) -> Optional[str]:
             if not rest or normalize_answer(rest) == normalize_answer(str(options[k])):
                 return k
     return None
+
+
+def clean_edited_mcq(q: Dict[str, Any], number: int) -> Optional[str]:
+    """Tidy an MCQ from the teacher's editor in place, or say what's wrong.
+
+    The editor always sends A-D and a free-text answer, so a cleared option
+    became a blank choice students could tap, and a typo like "E" was saved
+    as the key, scoring every student 0 (found 2026-12-10). Blank options are
+    dropped, at least two must remain, and the answer is stored as the
+    letter of the option it names."""
+    options = options_as_dict(q.get("options"))
+    options = {k: v for k, v in (options or {}).items() if str(v).strip()}
+    if len(options) < 2:
+        return f"Question {number}: an MCQ needs at least two options."
+    key = resolve_mcq_key(options, q.get("answer"))
+    if key is None:
+        return (f"Question {number}: the correct answer must be one of its "
+                f"options ({', '.join(options)}).")
+    q["options"] = options
+    q["answer"] = key
+    return None

@@ -65,3 +65,36 @@ def test_generator_capitalises_letter_keys():
                        "options": {"a": "x", "b": "y", "c": "z", "d": "w"}}])
     q = _parse_questions(raw)[0]
     assert q["options"] == {"A": "x", "B": "y", "C": "z", "D": "w"} and q["answer"] == "B"
+
+
+# The teacher's editor (found 2026-12-10): a typo key was saved and every
+# student scored 0; a cleared option became a blank choice.
+from app.core.mcq_key import clean_edited_mcq
+
+
+def _edited(options, answer):
+    return {"type": "mcq", "question": "Q", "options": options, "answer": answer}
+
+
+def test_edit_drops_blank_options_and_stores_the_letter():
+    q = _edited({"A": "x", "B": "y", "C": "z", "D": ""}, "b")
+    assert clean_edited_mcq(q, 1) is None
+    assert q["options"] == {"A": "x", "B": "y", "C": "z"} and q["answer"] == "B"
+
+
+@pytest.mark.parametrize("options,answer,says", [
+    ({"A": "x", "B": "y", "C": "z", "D": ""}, "E", "one of its options (A, B, C)"),
+    ({"A": "x", "B": "y", "C": "z", "D": ""}, "D", "one of its options (A, B, C)"),
+    ({"A": "x", "B": "y"}, "", "one of its options"),
+    ({"A": "x", "B": " ", "C": "", "D": ""}, "A", "at least two options"),
+])
+def test_edit_refuses_unmarkable(options, answer, says):
+    problem = clean_edited_mcq(_edited(options, answer), 3)
+    assert problem.startswith("Question 3:") and says in problem
+
+
+def test_edit_route_uses_it():
+    import inspect
+    from app.routers import teacher
+    src = inspect.getsource(teacher)
+    assert "clean_edited_mcq(q, i + 1)" in src

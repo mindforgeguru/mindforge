@@ -2646,3 +2646,20 @@ Backend 1050 passed, 4 skipped; Flutter unchanged (377).
 - **Cleanup:** test 666 deleted; school 975 suspended.
 
 Backend 1059 passed, 4 skipped; Flutter unchanged (377).
+
+### 2026-12-10 (3) — editing an MCQ's answer and options
+
+- **Checked fine:** homework creation (past due dates, pending review, another school's test, double taps), homework in optional subjects reaching only students who take them, the attendance date window, and future-dated fee payments.
+- **Bug (fixed): the question editor saved an MCQ no one could answer correctly.**
+  - The editor always sends options A–D, and the correct answer is free text.
+  - **Live:** `PUT /teacher/tests/{id}/questions` with answer "E" and a blank option D returned 200. Saved like that, every student scores 0 on the question, and option D shows as an empty choice.
+  - A question with only one filled option was accepted too.
+  - Older papers with options keyed a–d opened in the editor with blank option boxes, so saving wiped their options.
+- **Fix:**
+  - **Server:** `mcq_key.clean_edited_mcq` runs on every MCQ in the edit route. It drops blank options, needs at least two, and stores the answer as the letter of the option it names; "b", "(b)" and the option's text all work. Otherwise it returns 422, e.g. "Question 1: the correct answer must be one of its options (A, B, C)."
+  - **App:** the dialog runs the same check on Save and shows the problem under the answer box. It leaves blank options out, stores a typed letter in upper case, and reads options keyed a–d.
+- **Seen in the app (iPhone SE simulator):** "E" was refused in the dialog with "Enter the letter of a filled option (A/B/C)". "c" was accepted, and after Save the server stored "C" and the preview highlighted option C.
+- **Tests:** 6 new cases in `tests/test_mcq_key.py`.
+- **Cleanup:** test 667 deleted; school 975 suspended.
+
+Backend 1065 passed, 4 skipped; Flutter 377 passed.

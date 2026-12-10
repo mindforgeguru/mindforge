@@ -14,6 +14,7 @@ from sqlalchemy import and_, delete, func, literal_column, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.paper_marks import paper_total
+from app.core.mcq_key import clean_edited_mcq
 from app.core.attempt_policy import is_missed
 from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
 from app.core.test_publishing import empty_paper_error
@@ -1505,6 +1506,10 @@ async def update_test_questions(
     # Re-number questions sequentially
     for i, q in enumerate(questions):
         q["id"] = i + 1
+        if str(q.get("type", "")).lower() == "mcq":
+            problem = clean_edited_mcq(q, i + 1)
+            if problem:
+                raise HTTPException(status_code=422, detail=problem)
 
     total_marks = paper_total(questions, offline=(test.test_type == TestType.offline))
     test.questions = questions
