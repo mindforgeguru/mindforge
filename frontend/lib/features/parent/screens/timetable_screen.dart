@@ -456,18 +456,20 @@ class _PeriodTile extends StatelessWidget {
                   if (slot.comment != null && slot.comment!.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Icon(Icons.comment_outlined,
                             size: 13, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
+                          // The whole comment: one line cut a 300-character
+                          // note off with no way to read the rest (2026-12-10).
                           child: Text(
                             slot.comment!,
                             style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textMuted,
                                 fontStyle: FontStyle.italic),
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],

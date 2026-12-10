@@ -2810,3 +2810,15 @@ Backend 1066 passed; Flutter 396 passed.
 - **Cleanup:** nothing saved; school 975 suspended.
 
 Backend 1066; Flutter 399 passed.
+
+### 2026-12-10 (11) — a filled timetable day on an iPhone SE
+
+- **Setup:** 8 periods for Grade 8 (qay_teach2, long subject names, a long comment on P3 and P6) and 8 for Grade 9 (no teacher) on Fri 11 Dec.
+- **Checked fine:** the teacher clash check refused Grade 9 for the same teacher in the same periods (409, "That teacher already has Grade 8 in period N that day."). Long subject names fit on My Timetable.
+- **Bug (fixed): a period comment could never be read in full.** The Timetable screens (teacher, student and parent) cut a comment to one line: "Bring the practical notebook and the c…". Tapping the card did nothing, and comments can be up to 300 characters, so the rest was simply lost to the reader.
+  - **Fix:** on all three Timetable screens the comment now wraps, and its icon sits at the top of the text. The dashboards' compact "today" cards still show one line; the Timetable screen is where the whole note is read.
+  - **Seen in the app:** P3 shows both lines of the comment on the SE.
+- **Tests:** `test/unit/timetable_comment_wraps_test.dart` (3, one per role): the comment's `Text` has no `overflow` or `maxLines`. All 3 fail on the old code.
+- **Cleanup:** deleted the 16 slots I created (`/teacher/timetable/delete` for both grades; 0 left); school 975 suspended.
+
+Backend 1066; Flutter 402 passed.

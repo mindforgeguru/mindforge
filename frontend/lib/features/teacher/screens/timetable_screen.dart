@@ -298,17 +298,20 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
                                   Padding(
                                     padding: const EdgeInsets.only(top: 3),
                                     child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         const Icon(Icons.comment_outlined,
                                             size: 11, color: AppColors.textMuted),
                                         const SizedBox(width: 3),
                                         Expanded(
+                                          // The whole comment: one line cut
+                                          // a 300-character note off with no
+                                          // way to read the rest (2026-12-10).
                                           child: Text(slot.comment!,
                                               style: const TextStyle(
                                                   fontSize: 11,
                                                   color: AppColors.textMuted,
-                                                  fontStyle: FontStyle.italic),
-                                              overflow: TextOverflow.ellipsis),
+                                                  fontStyle: FontStyle.italic)),
                                         ),
                                       ],
                                     ),
