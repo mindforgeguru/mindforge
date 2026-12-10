@@ -2695,3 +2695,21 @@ Backend 1065 passed, 4 skipped; Flutter 377 passed.
 - **Cleanup:** no accounts were created (both attempts were refused); school 975 suspended.
 
 Backend unchanged (1065 passed); Flutter 383 passed.
+
+### 2026-12-10 (5) — the Pay tab's payment details on an iPhone SE
+
+- **Checked fine:** student sign-in, the home dashboard and the fee summary for a year with no fee set ("The school hasn't set the fee for 2028-29 yet.").
+- **Bug (fixed): payment details were cut off and couldn't be copied.**
+  - Each line on the student and parent Pay tabs was one line ending in "…".
+  - **Live:** I added a second payment option to school 975 (an SQL insert; I don't have its admin's MPIN). On the iPhone SE it showed:
+    - "Bank: State Bank of India, Andheri West Br…"
+    - "Account Holder: Greenwood Academy Ed…"
+    - "UPI ID: greenwoodacademy.fees@okhdfc…"
+  - So a parent couldn't read the UPI ID they were meant to pay. Nothing on the tab could be copied, so the details had to be retyped by hand into a banking app.
+- **Fix:** a shared `PaymentDetailRow` (`lib/core/widgets/payment_detail_row.dart`) replaces the two copies of `_DetailRow`. The value wraps, a copy icon shows, and tapping the row copies the value with an "<label> copied" message.
+- **Seen in the app:** every value shows in full on the iPhone SE. Tapping the UPI ID showed "UPI ID copied", and `simctl pbpaste` returned `greenwoodacademy.fees@okhdfcbank`.
+  - The parent Pay tab uses the same widget but wasn't opened in the simulator: I don't have that parent's MPIN.
+- **Tests:** `test/widget/payment_detail_row_test.dart` (2): a 300 px row shows the whole value, and tapping it copies the value.
+- **Cleanup:** my payment option deleted (`payment_info` id 311); the school's own option 1 is untouched. School 975 suspended.
+
+Backend unchanged (1065); Flutter 385 passed.

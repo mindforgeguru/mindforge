@@ -14,6 +14,7 @@ import '../providers/student_provider.dart';
 import '../widgets/student_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/security/screen_security.dart';
+import '../../../core/widgets/payment_detail_row.dart';
 
 class StudentFeesScreen extends ConsumerWidget {
   const StudentFeesScreen({super.key});
@@ -311,27 +312,27 @@ class _PaymentOptionCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 10),
                   if (info.bankName != null)
-                    _DetailRow(
+                    PaymentDetailRow(
                         icon: Icons.account_balance_outlined,
                         label: 'Bank',
                         value: info.bankName!),
                   if (info.branch != null)
-                    _DetailRow(
+                    PaymentDetailRow(
                         icon: Icons.location_city_outlined,
                         label: 'Branch',
                         value: info.branch!),
                   if (info.accountHolder != null)
-                    _DetailRow(
+                    PaymentDetailRow(
                         icon: Icons.person_outline,
                         label: 'Account Holder',
                         value: info.accountHolder!),
                   if (info.accountNumber != null)
-                    _DetailRow(
+                    PaymentDetailRow(
                         icon: Icons.credit_card_outlined,
                         label: 'Account Number',
                         value: info.accountNumber!),
                   if (info.ifsc != null)
-                    _DetailRow(
+                    PaymentDetailRow(
                         icon: Icons.tag, label: 'IFSC', value: info.ifsc!),
                 ],
                 if (hasUpi) ...[
@@ -348,7 +349,7 @@ class _PaymentOptionCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 10),
                   if (info.upiId != null)
-                    _DetailRow(
+                    PaymentDetailRow(
                         icon: Icons.qr_code,
                         label: 'UPI ID',
                         value: info.upiId!),
@@ -558,36 +559,6 @@ class _FeeRow extends StatelessWidget {
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _DetailRow(
-      {required this.icon, required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: AppColors.textMuted),
-          const SizedBox(width: 8),
-          Text('$label: ',
-              style:
-                  const TextStyle(color: AppColors.textMuted, fontSize: 13)),
-          Expanded(
-            child: Text(value,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w600, fontSize: 13),
-                overflow: TextOverflow.ellipsis),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _PaymentTile extends StatelessWidget {
   final FeePaymentModel payment;
