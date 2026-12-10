@@ -2864,3 +2864,18 @@ Backend 1067; Flutter 405 passed.
 - **Cleanup:** deleted the holiday marker (0 left); school 975 suspended.
 
 Backend 1067; Flutter 408 passed.
+
+### 2026-12-10 (15) — a student's Fees and Attendance on an iPhone SE
+
+No bug found this round.
+
+- **Checked fine:**
+  - The QA school is now in 2028-29 after earlier year-close tests, and Fees › Summary says "The school hasn't set the fee for 2028-29 yet." Payment History is empty.
+  - In Fees › Pay, the copy button put the account number on the clipboard ("999988887777", confirmed with `simctl pbpaste`) and showed "Account Number copied".
+  - Attendance: I marked 9 Dec P1 and P2 present, and 10 Dec P1 present and P2 absent. The calendar shows 9 green and 10 amber; the month card shows Present 1, Partial 1, Absent 0 and "Attendance: 75.0% of periods", which matches the agreed periods rule.
+  - XP: attendance gave +5 per present period (15 in all). Re-marking those periods absent took it all back (0 XP, no ATTENDANCE transactions left).
+  - Suspending the school at the end of the last round signed the student out. The login screen's school list only refreshed when the app came back to the foreground (the #27 behaviour), and that worked.
+- **Gap, not changed (needs your decision):** on a Partial day neither the student nor the parent can see which period was missed. Calendar days can't be tapped, although each attendance record already carries its period.
+- **Cleanup:** re-marked absent first to revoke the 15 XP, then deleted my 4 attendance rows (ids 321230–321233) and the 4 slots on 9–10 Dec; school 975 suspended.
+
+Backend 1067; Flutter 408 (no code changes).
