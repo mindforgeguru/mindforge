@@ -83,6 +83,11 @@ class HomeworkCompletionsResponse(BaseModel):
     attendance_recorded: bool
     attendance_required: bool = True
     students: List[HomeworkCompletionDetail]
+    # Which homework this is. The screen had only an id, so with two
+    # assignments for one grade the teacher couldn't tell which they were
+    # marking (2026-12-10).
+    subject: Optional[str] = None
+    title: Optional[str] = None
 
 
 class StudentHomeworkCompletion(BaseModel):

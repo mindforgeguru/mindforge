@@ -223,8 +223,28 @@ class _TeacherHomeworkCompletionScreenState
           final attendanceMissing =
               response.attendanceRequired && !response.attendanceRecorded;
 
+          final heading = response.heading;
           return Column(
             children: [
+              if (heading != null)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      R.sp(context, 16, min: 12, max: 20),
+                      R.sp(context, 12, min: 8, max: 16),
+                      R.sp(context, 16, min: 12, max: 20),
+                      0),
+                  child: Text(
+                    heading,
+                    key: const ValueKey('homework-heading'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: _fs(context, 14, min: 12, max: 16),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
               _SummaryStrip(
                 total: records.length,
                 complete: completeCount,

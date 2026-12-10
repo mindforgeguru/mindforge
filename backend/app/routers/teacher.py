@@ -2478,6 +2478,8 @@ async def _build_completions_response(
         attendance_recorded=attendance_recorded,
         attendance_required=attendance_required,
         students=students_out,
+        subject=hw.subject,
+        title=hw.title,
     )
 
 

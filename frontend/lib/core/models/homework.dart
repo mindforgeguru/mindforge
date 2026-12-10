@@ -87,12 +87,17 @@ class HomeworkCompletionsResponse {
   // review must not wait for it.
   final bool attendanceRequired;
   final List<HomeworkCompletionDetail> students;
+  // Which homework this is, so the screen can say (2026-12-10).
+  final String? subject;
+  final String? title;
 
   const HomeworkCompletionsResponse({
     required this.attendanceDate,
     required this.attendanceRecorded,
     this.attendanceRequired = true,
     required this.students,
+    this.subject,
+    this.title,
   });
 
   factory HomeworkCompletionsResponse.fromJson(Map<String, dynamic> json) =>
@@ -104,7 +109,19 @@ class HomeworkCompletionsResponse {
             .map((e) =>
                 HomeworkCompletionDetail.fromJson(e as Map<String, dynamic>))
             .toList(),
+        subject: json['subject'] as String?,
+        title: json['title'] as String?,
       );
+
+  /// "Mathematics · Exercise 4.2", for the top of the status screen; null
+  /// when the server didn't say (an older backend).
+  String? get heading {
+    final parts = [subject, title]
+        .whereType<String>()
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty);
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 }
 
 /// Student/parent-facing row: a homework_id and whether it was completed.

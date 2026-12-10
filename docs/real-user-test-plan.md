@@ -2775,3 +2775,26 @@ No bug found. I made test 668 for this round (4 questions, including a long MCQ)
 - **Cleanup:** test 669, its grades and XP, and my extra grade row 61075 are deleted; school 975 is suspended.
 
 Backend unchanged (1065); Flutter 393 passed.
+
+### 2026-12-10 (9) — the same listener bug elsewhere, and homework review on an iPhone SE
+
+- **Sweep for round (8)'s bug:** I looked for other lists filled only by `ref.listen`.
+  - The student Grades screen was already fixed ("ref.listen alone misses the cached case").
+  - Parent Grades has the same pattern, but its providers are `autoDispose` and used only there, so every visit fetches again and the listener fires. Not changed; parent screens weren't opened, because I don't have the parent's MPIN.
+  - Attendance only uses its listener to reset a cache key. Fine.
+- **Homework review, checked fine:**
+  - Marking complete gave 20 XP (HOMEWORK_ON_TIME). Flipping back to incomplete and updating took it back (total 0).
+  - The card turned "Done" once every student was marked.
+  - Delete asks first, then removes the homework and its completion rows.
+  - "No homework" confirms and shows a snackbar.
+- **Noted, not changed:** "No homework" can be recorded twice for one grade and day. The app stays enabled, and the API returned 201 again. Every reader except the daily workflow check ignores markers, so the duplicate is harmless clutter.
+- **Fixed: the Homework Status screen didn't say which homework it was.**
+  - It received only an id, so with two assignments for one grade (say Maths and English) the teacher couldn't tell which one they were marking.
+  - **Fix:** the completions response now carries `subject` and `title`. The screen shows "Mathematics · Exercise 4.2 questions 1 to 12" above the counts. An older server sends neither, and then nothing is shown.
+  - **Seen in the app** with two Grade 8 homeworks.
+- **Tests:**
+  - Backend: `test_status_screen_is_told_which_homework`.
+  - App: `test/unit/homework_status_heading_test.dart` (3).
+- **Cleanup:** homeworks 1048, 1051 and 1052 and the markers 1049 and 1050 are deleted; school 975 is suspended.
+
+Backend 1066 passed; Flutter 396 passed.

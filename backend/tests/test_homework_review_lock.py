@@ -34,3 +34,14 @@ def test_teacher_list_is_this_year_and_marker_checks_grade():
     assert "require_grade_offered(" in inspect.getsource(teacher.mark_no_homework)
     with pytest.raises(ValidationError):
         NoHomeworkCreate(grade=99)
+
+
+def test_status_screen_is_told_which_homework():
+    # The screen had only an id: with two assignments for one grade the
+    # teacher couldn't tell which they were marking (2026-12-10).
+    from app.routers import teacher
+    from app.schemas.homework import HomeworkCompletionsResponse
+    fields = HomeworkCompletionsResponse.model_fields
+    assert "subject" in fields and "title" in fields
+    src = inspect.getsource(teacher._build_completions_response)
+    assert "subject=hw.subject" in src and "title=hw.title" in src
