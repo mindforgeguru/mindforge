@@ -1822,12 +1822,3 @@ class _WeekStrip extends StatelessWidget {
 /// keyboard from its body's MediaQuery, so this asks the view.
 bool timetableEditorCramped(BuildContext context, double height) =>
     View.of(context).viewInsets.bottom > 0 && height < 420;
-
-/// The reason for a day that's all holiday ('' when none was given), or null
-/// when it has any lessons.
-String? fullDayHolidayReason(List<TimetableSlotModel> daySlots) {
-  if (daySlots.isEmpty || !daySlots.every((s) => s.isHoliday)) return null;
-  return daySlots
-      .map((s) => (s.comment ?? '').trim())
-      .firstWhere((c) => c.isNotEmpty, orElse: () => '');
-}

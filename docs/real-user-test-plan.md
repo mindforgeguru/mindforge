@@ -2852,3 +2852,15 @@ Backend 1067; Flutter 402 passed.
 - **Cleanup:** deleted the holiday marker (0 rows left on the 11th); school 975 suspended.
 
 Backend 1067; Flutter 405 passed.
+
+### 2026-12-10 (14) — a holiday on the student's and parent's Timetable
+
+- **Bug (fixed): same as round 13, on the student and parent Timetable screens.** They listed the whole-day holiday marker as a period, "P1 · Holiday", as if only period 1 were off. The dashboards already showed a banner; the Timetable screens didn't.
+  - **Fix:** both screens now show `HolidayBanner` with the reason when a day is all holiday.
+  - `fullDayHolidayReason` moved from the teacher screen to `core/models/timetable.dart`, so all three roles share one rule.
+- **Seen in the app:** signed in as qay_stu (Grade 8) on the SE, Fri 11 Dec shows "Holiday! 🎉 Annual Sports Day". The parent screen has the identical change, but I couldn't check it live because the QA parent's MPIN is unknown.
+- **Noted, not changed:** the student's month calendar doesn't mark which days have classes or holidays. The teacher's week strip does mark days that have a timetable.
+- **Tests:** `test/unit/full_timetable_holiday_test.dart` now has 6. Per role, the teacher, student and parent Timetable screens must use the helper and the banner; the student and parent checks fail on the old code.
+- **Cleanup:** deleted the holiday marker (0 left); school 975 suspended.
+
+Backend 1067; Flutter 408 passed.

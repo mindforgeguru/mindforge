@@ -8,6 +8,7 @@ import '../../../core/utils/school_time.dart';
 import '../../../core/models/timetable.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/widgets/holiday_banner.dart';
 import '../../../core/widgets/error_view.dart';
 import '../providers/student_provider.dart';
 import '../widgets/student_scaffold.dart';
@@ -270,6 +271,17 @@ class _StudentTimetableScreenState
                         ],
                       );
                       })
+                    : fullDayHolidayReason(slots) != null
+                    // A whole-day holiday, not a "P1 · Holiday" period.
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        children: [
+                          HolidayBanner(
+                              reason: fullDayHolidayReason(slots)!,
+                              margin: EdgeInsets.zero),
+                        ],
+                      )
                     : ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),

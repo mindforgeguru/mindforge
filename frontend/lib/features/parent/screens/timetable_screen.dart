@@ -11,6 +11,7 @@ import '../../../core/utils/responsive.dart';
 import '../providers/parent_provider.dart';
 import '../widgets/parent_scaffold.dart';
 import '../widgets/parent_error_widget.dart';
+import '../../../core/widgets/holiday_banner.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/a11y.dart';
 
@@ -262,6 +263,17 @@ class _ParentTimetableScreenState
                         ],
                       );
                       })
+                    : fullDayHolidayReason(slots) != null
+                    // A whole-day holiday, not a "P1 · Holiday" period.
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        children: [
+                          HolidayBanner(
+                              reason: fullDayHolidayReason(slots)!,
+                              margin: EdgeInsets.zero),
+                        ],
+                      )
                     : ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),

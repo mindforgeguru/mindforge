@@ -1,9 +1,11 @@
-// A whole-day holiday on the teacher's Full Timetable is shown as a holiday
+// A whole-day holiday on the teacher's Full Timetable (and, since the next
+// round, the student's and parent's Timetable) is shown as a holiday
 // banner, not a "P1 · Holiday" period tile that reads as if only P1 were off
 // (2026-12-10).
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindforge/core/models/timetable.dart';
-import 'package:mindforge/features/teacher/screens/timetable_screen.dart';
 
 TimetableSlotModel _slot(int p, {bool holiday = false, String? comment}) =>
     TimetableSlotModel(
@@ -32,4 +34,13 @@ void main() {
     expect(fullDayHolidayReason([_slot(1, holiday: true), _slot(2)]), isNull);
     expect(fullDayHolidayReason([]), isNull);
   });
+
+  for (final role in ['teacher', 'student', 'parent']) {
+    test('$role Timetable shows a holiday day as a HolidayBanner', () {
+      final src = File('lib/features/$role/screens/timetable_screen.dart')
+          .readAsStringSync();
+      expect(src, contains('fullDayHolidayReason('));
+      expect(src, contains('HolidayBanner('));
+    });
+  }
 }

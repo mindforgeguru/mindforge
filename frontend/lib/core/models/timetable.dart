@@ -85,3 +85,14 @@ class TimetableConfigModel {
         createdByAdminId: json['created_by_admin_id'] as int?,
       );
 }
+
+/// A holiday is stored as one marker row on period 1; shown as a period it
+/// read "P1 · Holiday", as if only P1 were off (2026-12-10).
+/// The reason for a day that's all holiday ('' when none was given), or null
+/// when it has any lessons.
+String? fullDayHolidayReason(List<TimetableSlotModel> daySlots) {
+  if (daySlots.isEmpty || !daySlots.every((s) => s.isHoliday)) return null;
+  return daySlots
+      .map((s) => (s.comment ?? '').trim())
+      .firstWhere((c) => c.isNotEmpty, orElse: () => '');
+}
