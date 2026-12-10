@@ -2625,3 +2625,24 @@ Backend 1031 passed, 4 skipped; Flutter 377 passed.
 - **Cleanup:** test 665 deleted; school 975 suspended.
 
 Backend 1050 passed, 4 skipped; Flutter unchanged (377).
+
+### 2026-12-10 (2) — offline paper totals, and MCQ options keyed a–d
+
+- **Checked fine:** offline marks entry. Creating a mark refuses obtained > max; the bulk save refuses marks outside 0–total, a student listed twice, and a student both marked and cleared. `GradeUpdate` isn't used by any route.
+- **Bug 1 (fixed): editing an offline paper raised its total.**
+  - Short- and long-answer sections are printed as "Attempt any n-1 of n" (one extra question is generated).
+  - Generation counted only the questions to attempt. Saving any edit (`PUT /teacher/tests/{id}/questions`) re-summed every question.
+  - **Live:** an offline paper of 4 short answers (6 marks) went to **8** after a no-change save on the old code, so marks up to 8 were accepted. It stays 6 now.
+- **Bug 2 (fixed): an offline total came from the counts the teacher asked for, not the questions returned.** A short AI reply, or an MCQ dropped for an unreadable key (previous round), printed a "Total Marks" its sections didn't add up to.
+- **Fix:** new `app/core/paper_marks.py` `paper_total`, used both at generation and on edit.
+  - It sums the actual questions' marks.
+  - On offline papers it leaves out one question in each short/long-answer section that has more than one.
+  - Online tests count every question, as before.
+- **Bug 3 (fixed): the PDF prints MCQ options keyed exactly "A"–"D"**, so options keyed "a"–"d" printed as a question with no options.
+  - `options_as_dict` (shared by the generator and `pdf_options.options_map`) now capitalises single-letter keys, when that doesn't create a clash.
+  - The generator stores the capital letter as the key.
+  - Not seen in a rendered PDF: the paper's embedded font hides its text from simple extraction, and no PDF renderer is installed. Confirmed from the A–D loop in `pdf_service.py` and by unit test.
+- **Tests:** `tests/test_paper_marks.py` (6), two cases in `test_pdf_options.py`, and one in `test_mcq_key.py`.
+- **Cleanup:** test 666 deleted; school 975 suspended.
+
+Backend 1059 passed, 4 skipped; Flutter unchanged (377).

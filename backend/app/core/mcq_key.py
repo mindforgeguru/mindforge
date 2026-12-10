@@ -22,9 +22,15 @@ _LEADING_LETTER = re.compile(
 
 
 def options_as_dict(raw: Any) -> Optional[Dict[str, str]]:
-    """Options as {"A": text, ...}; a list becomes A, B, C... in order."""
+    """Options as {"A": text, ...}; a list becomes A, B, C... in order, and
+    lower-case letter keys become capitals (the PDF prints only A-D, so a
+    paper keyed a-d printed questions with no options)."""
     if isinstance(raw, dict) and raw:
-        return {str(k).strip(): str(v) for k, v in raw.items()}
+        keys = [str(k).strip() for k in raw]
+        if (all(len(k) == 1 and k.isalpha() for k in keys)
+                and len({k.upper() for k in keys}) == len(keys)):
+            keys = [k.upper() for k in keys]
+        return {k: str(v) for k, v in zip(keys, raw.values())}
     if isinstance(raw, list) and raw:
         return {chr(65 + i): str(v) for i, v in enumerate(raw[:26])}
     return None

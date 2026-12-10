@@ -57,3 +57,11 @@ def test_review_marks_the_right_option():
     q = [{"id": 1, "type": "mcq", "options": OPTS, "answer": "Option B"}]
     out = _personalize_questions_for_review(q, student_id=5, test_id=9)[0]
     assert out["options"][out["answer"]] == "Mitochondria"
+
+
+def test_generator_capitalises_letter_keys():
+    from app.services.ai_service import _parse_questions
+    raw = json.dumps([{"type": "mcq", "question": "Q", "answer": "(b)",
+                       "options": {"a": "x", "b": "y", "c": "z", "d": "w"}}])
+    q = _parse_questions(raw)[0]
+    assert q["options"] == {"A": "x", "B": "y", "C": "z", "D": "w"} and q["answer"] == "B"

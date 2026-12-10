@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, delete, func, literal_column, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.core.paper_marks import paper_total
 from app.core.attempt_policy import is_missed
 from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
 from app.core.test_publishing import empty_paper_error
@@ -1305,21 +1306,8 @@ async def generate_test(
         )
 
     # ── Total marks calculation ────────────────────────────────────────────────
-    if test_type == "offline":
-        from app.services.ai_service import _TYPE_MARKS as _TM
-        total_marks = (
-            params.mcq_count * _TM["mcq"] +
-            params.true_false_count * _TM["true_false"] +
-            params.fill_blank_count * _TM["fill_blank"] +
-            params.match_following_count * 1 +          # 1 mark per pair
-            params.vsa_count * _TM["vsa"] +
-            params.short_answer_count * _TM["short_answer"] +
-            params.long_answer_count * _TM["long_answer"] +
-            params.diagram_count * _TM["diagram"] +
-            (2 * _TM["numerical"] if params.include_numericals else 0)
-        )
-    else:
-        total_marks = sum(q.get("marks", 1) for q in questions)
+    # From the questions actually returned (core/paper_marks).
+    total_marks = paper_total(questions, offline=(test_type == "offline"))
 
     # No deadline yet: the window opens when the teacher publishes (see
     # core/quiz_window.py), so review time isn't taken from the students.
@@ -1518,7 +1506,7 @@ async def update_test_questions(
     for i, q in enumerate(questions):
         q["id"] = i + 1
 
-    total_marks = sum(q.get("marks", 1) for q in questions)
+    total_marks = paper_total(questions, offline=(test.test_type == TestType.offline))
     test.questions = questions
     test.total_marks = total_marks
     # Recalculate time for online tests using the same rule the test was made

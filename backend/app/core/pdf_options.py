@@ -8,8 +8,7 @@ def options_map(opts) -> dict:
     reached the PDF code, where `opts["A"]` raised TypeError and the offline
     question paper and answer key downloads both returned 500.
     """
-    if isinstance(opts, dict):
-        return opts
-    if isinstance(opts, (list, tuple)):
-        return {chr(65 + i): o for i, o in enumerate(opts[:26])}
-    return {}
+    # Shared with the generator (core/mcq_key): also capitalises a-d keys,
+    # which the PDF's A-D loop skipped, printing an MCQ with no options.
+    from app.core.mcq_key import options_as_dict
+    return options_as_dict(list(opts) if isinstance(opts, tuple) else opts) or {}

@@ -19,3 +19,14 @@ def test_list_is_lettered():
 def test_anything_else_is_empty():
     assert _options_map("ABCD") == {}
     assert _options_map(None) == {}
+
+
+def test_lowercase_letter_keys_print_as_capitals():
+    # The PDF prints options A-D only; a paper keyed a-d printed no options
+    # (2026-12-10).
+    assert _options_map({"a": "x", "b": "y"}) == {"A": "x", "B": "y"}
+
+
+def test_other_keys_left_alone():
+    assert _options_map({"A": "x", "a": "y"}) == {"A": "x", "a": "y"}
+    assert _options_map({"one": "x"}) == {"one": "x"}
