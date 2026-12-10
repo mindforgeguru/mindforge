@@ -2730,3 +2730,20 @@ Backend unchanged (1065); Flutter 385 passed.
 - **Cleanup:** no data created; school 975 suspended.
 
 Backend unchanged (1065); Flutter 387 passed.
+
+### 2026-12-10 (7) — a student's online test on an iPhone SE
+
+No bug found. I made test 668 for this round (4 questions, including a long MCQ) and deleted it afterwards; school 975 is suspended again.
+
+- **Taking the test:**
+  - Long questions and options wrap cleanly.
+  - With the keyboard up, the fill-in-the-blank and numerical answers stay visible, and so does the Previous / Next / Submit bar.
+  - Submitting with one question unanswered warns "1 question(s) unanswered".
+  - The score is 3/4, and "60 km/h" was marked correct for 60.
+- **After submitting:**
+  - The answer review hides the correct answers until the test closes, and shows "Not Answered" for the skipped question.
+  - My Grades shows the result. Analysis and My Attendance lay out fine.
+- **Small things, not changed:**
+  - The timer starts while the "Before you begin" notice is still up. It's a few seconds at most.
+  - The confirmation's "Review" button only closes the dialog; it doesn't jump to the unanswered question.
+- **Not a bug:** Analysis lists the fixed subject list, which the server enforces (`app/core/subjects.py`). My test's "Science" subject was off that list only because I inserted the test directly into the database.
