@@ -2928,3 +2928,13 @@ Backend 1067; Flutter 412 (no code changes).
   - Taking back XP when a test or homework is deleted, or when marks are re-entered, was already handled in the code (read, not re-tested).
 - **Noted, not changed:** a student who picks a theme and later drops below its level (say, a present period corrected to absent) keeps it. The tile shows ACTIVE and locked at once, and Mind Forge can still be picked. Harmless.
 - **Cleanup:** announcements 268 and 269 deleted through the teacher route; school 975 suspended again.
+
+### 2026-12-11 (19) — a student's My Profile on an iPhone SE (no bugs)
+
+- **Change Photo with a 12-megapixel photo (4032 × 3024, 7.8 MB):** "Profile picture updated!" The stored file was 1600 × 1200 and 420 KB (the picker shrinks it before upload). The new photo showed on My Profile, Home and the Leaderboard straight away. Replacing a photo deletes the old file from storage (read in the code).
+- **Change MPIN form:**
+  - Its checks work: a 5-digit current MPIN gave "Enter your 6-digit MPIN", and an empty confirm gave "MPINs do not match".
+  - The number pad has no Done key, but with it up the page still scrolls so Confirm New MPIN and Update MPIN sit above the keyboard.
+  - After a change the app keeps the new session the server sends back, for every role (read in the code), so the student isn't signed out.
+- **Simulator quirks, not the app:** typing dropped characters twice ("_stu", "73910"), and the keyboard switched to hardware mode again; `set_keyboard show` fixed it.
+- **Cleanup:** the test photo was removed (both photo fields cleared, and the file deleted through the backend's storage code); school 975 is suspended again.
