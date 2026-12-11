@@ -2981,3 +2981,14 @@ Backend 1067; Flutter 412 (no code changes).
   - The Homework Status ring reads "Pending · 4".
 - **Decided (user, 2026-12-11): keep newest-posted first.** Home and the Homework screen list homework newest-posted first. On student Home, which shows two rows, the homework due today and tomorrow didn't appear at all, and on the Homework screen the one due today was last. Listing by due date, soonest first, was offered and declined; the due-date labels above carry the urgency.
 - **Cleanup:** homeworks 1053–1056 deleted through the teacher route; school 975 suspended again.
+
+### 2026-12-11 (23) — teacher's Knowledge Base › Chapters (iPhone SE)
+
+- **Fixed: one tap on the bin deleted an old paper, chapter or syllabus permanently, with no question asked.**
+  - On the SE, a single tap on "Friction" removed it and its file at once: no confirmation, no undo, no message. The bin sits next to the row on a small screen, so a stray tap is easy. Old Tests and Syllabus worked the same way; their uploads were AI-scanned, so putting one back costs another paid scan. Presentations already asked first.
+  - Now all three ask "Delete?", naming the item and saying its file goes too and it can't be undone. Afterwards the app says `Deleted "…"`.
+  - **Seen in the app:** Cancel kept "Force and Pressure" (still in the database); Delete removed it and showed `Deleted "Force and Pressure".`
+  - App: `confirmKnowledgeDelete` in `teacher/screens/database_screen.dart`; `test/widget/knowledge_delete_confirm_test.dart` (3). It doesn't compile against the old code.
+- **Checked fine:** a long chapter name (80 characters) wraps fully on the SE; the list is newest first and shows grade and subject; the upload form fits the screen.
+- **Noted, not changed:** the bottom tab says "Database" but the screen is titled "Knowledge Base".
+- **Cleanup:** test chapters 20–22 deleted through the app or teacher route (files removed with them); school 975 suspended again.

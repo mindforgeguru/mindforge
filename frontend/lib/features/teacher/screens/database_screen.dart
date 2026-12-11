@@ -161,10 +161,17 @@ class _OldTestsTabState extends ConsumerState<_OldTestsTab> {
     }
   }
 
-  Future<void> _delete(int id) async {
+  Future<void> _delete(int id, String label) async {
+    if (!await confirmKnowledgeDelete(context, label)) return;
+    if (!mounted) return;
     try {
       await ref.read(apiClientProvider).deleteOldTestPaper(id);
       ref.invalidate(oldTestPapersProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted "$label".')),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -258,7 +265,7 @@ class _OldTestsTabState extends ConsumerState<_OldTestsTab> {
                     title: p.title,
                     summary: p.aiSummary,
                     onEdit: () => _editDetails(p),
-                    onDelete: () => _delete(p.id),
+                    onDelete: () => _delete(p.id, p.title ?? p.chapter ?? p.originalFilename),
                   );
                 },
               );
@@ -472,10 +479,17 @@ class _ChaptersTabState extends ConsumerState<_ChaptersTab> {
     }
   }
 
-  Future<void> _delete(int id) async {
+  Future<void> _delete(int id, String label) async {
+    if (!await confirmKnowledgeDelete(context, label)) return;
+    if (!mounted) return;
     try {
       await ref.read(apiClientProvider).deleteChapterDocument(id);
       ref.invalidate(chapterDocumentsProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted "$label".')),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -610,7 +624,7 @@ class _ChaptersTabState extends ConsumerState<_ChaptersTab> {
                     grade: c.grade,
                     subject: c.subject,
                     chapterName: c.chapterName,
-                    onDelete: () => _delete(c.id),
+                    onDelete: () => _delete(c.id, c.chapterName),
                   ),
                 )).toList(),
               );
@@ -749,10 +763,17 @@ class _SyllabusTabState extends ConsumerState<_SyllabusTab> {
     }
   }
 
-  Future<void> _delete(int id) async {
+  Future<void> _delete(int id, String label) async {
+    if (!await confirmKnowledgeDelete(context, label)) return;
+    if (!mounted) return;
     try {
       await ref.read(apiClientProvider).deleteSyllabus(id);
       ref.invalidate(syllabusProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted "$label".')),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -889,7 +910,7 @@ class _SyllabusTabState extends ConsumerState<_SyllabusTab> {
                     subject: s.subject,
                     chapters: s.chapters,
                     originalFilename: s.originalFilename,
-                    onDelete: () => _delete(s.id),
+                    onDelete: () => _delete(s.id, 'Grade ${s.grade} ${s.subject} syllabus'),
                   ),
                 )).toList(),
               );
@@ -1611,4 +1632,31 @@ class _GroupHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks before an old paper, chapter or syllabus is deleted. A single tap on
+/// the bin used to delete at once, file and all, with no undo; old papers and
+/// syllabi were AI-scanned on upload, so re-adding one costs another scan.
+/// Presentations already asked; this matches them.
+Future<bool> confirmKnowledgeDelete(BuildContext context, String label) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Delete?'),
+      content: Text('"$label" will be permanently deleted, along with its '
+          'file. This can\'t be undone.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
 }
