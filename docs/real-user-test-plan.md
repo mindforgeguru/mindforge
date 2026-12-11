@@ -3016,3 +3016,25 @@ Backend 1067; Flutter 412 (no code changes).
   - A school with Grade 8 sees no change.
 - **Checked fine:** the server answers a Grade 8 request at that school with empty lists, not an error, and nothing is saved.
 - **Test data:** new school 1000 "QA Grades 1211" (Grades 9 and 10): admin `qag_admin`, teacher `qag_teach`, student `qag_stu` (Grade 9) and the parent made with it, all with the usual QA MPIN. Nothing else was created. The school is suspended, not deleted. School 975 stayed suspended this round.
+
+### 2026-12-11 (26) — the admin's Fees on an iPhone SE (first time on the phone)
+
+- **Fixed: Add Fee Structure's amounts started as the text "0".**
+  - Typing 25000 into Base Amount read "025000". It saved as ₹25,000, but it looks like a mistake on a money screen. Zero fees also opened as "0" when editing a structure, with the same result.
+  - Now the fields start empty with a grey "0" hint, an empty field counts as ₹0, and a ₹0 fee opens empty when editing. The form also clears after a save.
+- **Fixed: Add Fee Structure could start on a grade that already had one.**
+  - It offered every grade and started on the first. With Grade 9 already set, it started on Grade 9; the admin confirmed "Is this correct?" and then got "Fee structure for this grade/year already exists."
+  - Now it offers only grades still without a structure for that year. Once every grade has one, the button is greyed out with "Every grade has a fee structure for 2026-27. Edit one below to change it."
+- **Seen in the app** (`qag_admin`, school 1000, Grades 9 and 10): empty fields with the hint; Grade 10 the only choice; ₹28,000 saved for it; then the button greyed out with the note; editing Grade 9 showed ₹25000 and empty ₹0 fees.
+- App: `feeFieldText` and `gradesWithoutFee` in `admin/screens/fees_screen.dart`; `test/unit/fee_field_text_test.dart` (4).
+- **Checked fine:**
+  - The admin Home "School Setup" steps.
+  - Add Fee Structure confirms the amounts first and starts on Grade 9 at this school (round 25's fix).
+  - Recording ₹10,000 updated Collected/Balance and the student's card at once.
+  - Editing a payment above what's owed is refused with "Payment exceeds the outstanding balance of ₹25,000.00", and nothing changes.
+  - Rupee signs render correctly; Payment Info shows the three options.
+- **Noted, not changed:**
+  - "Notes (optional)" is cut to "Notes (opti…" next to Amount on the SE.
+  - Recording a payment has no confirmation, unlike a fee structure; it can be edited or deleted afterwards.
+  - Editing a payment can't change its date.
+- **Test data (school 1000, left in place for later rounds):** fee structures for Grades 9 (₹25,000) and 10 (₹28,000) for 2026-27, and one ₹10,000 payment for `qag_stu`. School 1000 is suspended again.

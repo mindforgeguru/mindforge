@@ -161,13 +161,27 @@ class _FeeStructuresTab extends ConsumerStatefulWidget {
 
 class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
   bool _showAddForm = false;
-  int? _newGradeChoice; // null: the school's first grade
-  int get _newGrade =>
-      startingGrade(ref.read(schoolGradesProvider), _newGradeChoice);
-  final _baseCtrl = TextEditingController(text: '0');
-  final _econCtrl = TextEditingController(text: '0');
-  final _compCtrl = TextEditingController(text: '0');
-  final _aiCtrl = TextEditingController(text: '0');
+  int? _newGradeChoice; // null: the first grade that needs one
+
+  /// Grades with no fee structure in the selected year. The form offered
+  /// every grade and started on the first, so it could start on one that
+  /// already had a structure: the admin confirmed "Is this correct?" and
+  /// then got "already exists".
+  List<int> get _openGrades => gradesWithoutFee(
+      ref.read(schoolGradesProvider),
+      ref.read(feeStructuresProvider(widget.selectedYear)).valueOrNull ??
+          const []);
+  int get _newGrade {
+    final open = _openGrades;
+    return startingGrade(
+        open.isEmpty ? ref.read(schoolGradesProvider) : open, _newGradeChoice);
+  }
+  // Empty, with a grey "0" hint: they started as the text "0", so typing
+  // 25000 into one read "025000". An empty field counts as ₹0.
+  final _baseCtrl = TextEditingController();
+  final _econCtrl = TextEditingController();
+  final _compCtrl = TextEditingController();
+  final _aiCtrl = TextEditingController();
 
   @override
   void dispose() {
@@ -181,6 +195,9 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
   @override
   Widget build(BuildContext context) {
     final structuresAsync = ref.watch(feeStructuresProvider(widget.selectedYear));
+    ref.watch(schoolGradesProvider);
+    final allHaveFees =
+        structuresAsync.hasValue && _openGrades.isEmpty;
 
     return RefreshIndicator(
       onRefresh: () async =>
@@ -192,11 +209,24 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ElevatedButton.icon(
-            icon: Icon(_showAddForm ? Icons.close : Icons.add),
-            label: Text(_showAddForm ? 'Cancel' : 'Add Fee Structure'),
-            onPressed: () => setState(() => _showAddForm = !_showAddForm),
+            icon: Icon(_showAddForm && !allHaveFees ? Icons.close : Icons.add),
+            label: Text(_showAddForm && !allHaveFees
+                ? 'Cancel'
+                : 'Add Fee Structure'),
+            onPressed: allHaveFees
+                ? null
+                : () => setState(() => _showAddForm = !_showAddForm),
           ),
-          if (_showAddForm) ...[
+          if (allHaveFees) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Every grade has a fee structure for ${widget.selectedYear}. '
+              'Edit one below to change it.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+          ],
+          if (_showAddForm && !allHaveFees) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
@@ -209,7 +239,7 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
                     key: ValueKey(_newGrade),
                     initialValue: _newGrade,
                     decoration: const InputDecoration(labelText: 'Grade'),
-                    items: pickableGrades(ref.watch(schoolGradesProvider), keep: _newGrade)
+                    items: pickableGrades(_openGrades, keep: _newGrade)
                         .map((g) => DropdownMenuItem(
                             value: g, child: Text('Grade $g')))
                         .toList(),
@@ -284,6 +314,9 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
       ref.invalidate(feeStructuresProvider);
       ref.invalidate(feeSummariesProvider);
       ref.invalidate(adminSetupStatusProvider);
+      for (final c in [_baseCtrl, _econCtrl, _compCtrl, _aiCtrl]) {
+        c.clear();
+      }
       setState(() => _showAddForm = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1258,6 +1291,18 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
 // Shared helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// A fee's text for editing: empty for ₹0, so the "0" hint shows and typing
+/// doesn't land after a leftover 0.
+/// The grades still without a fee structure, in the school's order.
+List<int> gradesWithoutFee(
+        List<int> offered, List<FeeStructureModel> structures) =>
+    [
+      for (final g in offered)
+        if (!structures.any((s) => s.grade == g)) g
+    ];
+
+String feeFieldText(num amount) => amount == 0 ? '' : editableAmount(amount);
+
 class _FeeField extends StatelessWidget {
   final TextEditingController ctrl;
   final String label;
@@ -1269,7 +1314,8 @@ class _FeeField extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: TextField(
         controller: ctrl,
-        decoration: InputDecoration(labelText: label, prefixText: '₹ '),
+        decoration:
+            InputDecoration(labelText: label, prefixText: '₹ ', hintText: '0'),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [DecimalInputFormatter.money()],
       ),
@@ -1297,14 +1343,13 @@ class _FeeStructureTileState extends ConsumerState<_FeeStructureTile> {
   @override
   void initState() {
     super.initState();
-    _baseCtrl = TextEditingController(
-        text: editableAmount(widget.structure.baseAmount));
+    _baseCtrl =
+        TextEditingController(text: feeFieldText(widget.structure.baseAmount));
     _econCtrl = TextEditingController(
-        text: editableAmount(widget.structure.economicsFee));
+        text: feeFieldText(widget.structure.economicsFee));
     _compCtrl = TextEditingController(
-        text: editableAmount(widget.structure.computerFee));
-    _aiCtrl = TextEditingController(
-        text: editableAmount(widget.structure.aiFee));
+        text: feeFieldText(widget.structure.computerFee));
+    _aiCtrl = TextEditingController(text: feeFieldText(widget.structure.aiFee));
   }
 
   @override
