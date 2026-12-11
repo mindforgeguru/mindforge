@@ -280,6 +280,13 @@ class _StudentDashboardScreenState
     // Broadcast badge — select() so this boolean is only recomputed when
     // broadcasts or lastSeen actually change, not on every dashboard rebuild.
     final lastSeenBroadcast = ref.watch(studentBroadcastBadgeNotifier);
+    // See all and each announcement tile: both open the announcements and
+    // clear the new-announcement dot.
+    void openAnnouncements() {
+      ref.read(studentBroadcastBadgeNotifier.notifier).markSeen();
+      context.go('${RouteNames.studentDashboard}/broadcasts');
+    }
+
     final hasBroadcastBadge = ref.watch(
       studentDashboardSummaryProvider(_todayString).select((async) =>
         async.maybeWhen(
@@ -722,10 +729,7 @@ class _StudentDashboardScreenState
               icon: Icons.campaign_outlined,
               title: 'Announcements',
               showBadge: hasBroadcastBadge,
-              onSeeAll: () {
-                ref.read(studentBroadcastBadgeNotifier.notifier).markSeen();
-                context.go('${RouteNames.studentDashboard}/broadcasts');
-              },
+              onSeeAll: openAnnouncements,
             ),
           ),
           SliverToBoxAdapter(
@@ -751,6 +755,7 @@ class _StudentDashboardScreenState
                         children: list.take(2).map((b) => _DashBroadcastTile(
                           broadcast: b,
                           lastSeen: lastSeenBroadcast,
+                          onTap: openAnnouncements,
                         )).toList(),
                       );
               },
@@ -1260,13 +1265,16 @@ class _DashHomeworkTile extends StatelessWidget {
 // ── _DashBroadcastTile ────────────────────────────────────────────
 class _DashBroadcastTile extends StatelessWidget {
   final BroadcastModel broadcast;
+  /// The same as the section's See all: open the announcements and clear
+  /// the new-announcement dot.
+  final VoidCallback onTap;
   final DateTime? lastSeen;
-  const _DashBroadcastTile({required this.broadcast, this.lastSeen});
+  const _DashBroadcastTile({required this.broadcast, this.lastSeen, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => context.go('${RouteNames.studentDashboard}/homework'),
+      onTap: onTap,
       child: _buildTile(context),
     );
   }

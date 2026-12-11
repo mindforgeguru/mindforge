@@ -2911,3 +2911,20 @@ No real-user bug found this round.
 - **Cleanup:** deleted my 4 manual marks (ids 61076–61079; the student has 0 marks again); school 975 suspended.
 
 Backend 1067; Flutter 412 (no code changes).
+
+### 2026-12-11 (18) — a student's XP, Leaderboard, Announcements and Faculty on an iPhone SE
+
+- **Fixed: tapping an announcement on a student's Home opened Homework.**
+  - The two newest announcements on Home are tappable. On the student's Home they went to the Homework screen, which says nothing about announcements. Seen on the SE: tapping "Annual Sports Day…" showed "No homework assigned".
+  - On every role's Home (student, parent, teacher), tapping an announcement also left the red "new" dot and the highlighted tiles in place. Only See all cleared them, so a student who read an announcement from its tile still saw it as new.
+  - Now See all and each tile run the same action: clear the dot and open the announcements (student and teacher: Announcements; parent: the Announcements tab of Homework).
+  - **Seen in the app:** the tile opened Announcements with the full 400-character message wrapped, and back on Home the dot and highlight were gone.
+  - App: `test/unit/dashboard_announcement_tap_test.dart` (9). It fails on the old code.
+- **Checked fine:**
+  - XP & Levels with 0 XP: level 1, "0 / 283 XP to next level", a clear empty Recent Activity, and locked themes showing the level that unlocks them.
+  - The Points Table matches the server's amounts (attendance 5, homework 20 / 10, tests 30 / 50 / 80 / 120).
+  - The class Leaderboard lists only Grade 8 (the Grade 9 sibling is left out) and marks "(You)".
+  - Our Faculty shows the teacher with their subjects.
+  - Taking back XP when a test or homework is deleted, or when marks are re-entered, was already handled in the code (read, not re-tested).
+- **Noted, not changed:** a student who picks a theme and later drops below its level (say, a present period corrected to absent) keeps it. The tile shows ACTIVE and locked at once, and Mind Forge can still be picked. Harmless.
+- **Cleanup:** announcements 268 and 269 deleted through the teacher route; school 975 suspended again.
