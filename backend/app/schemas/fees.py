@@ -7,6 +7,7 @@ from typing import Optional
 
 from pydantic import BaseModel, field_validator, model_validator
 
+from app.core.school_time import SCHOOL_TZ
 from app.schemas.bounds import Money, PositiveMoney, Required, SchoolGrade, Text
 
 
@@ -52,10 +53,13 @@ class FeePaymentCreate(BaseModel):
         # been received into the ledger. Half a day of slack covers time zones.
         if v is None:
             return v
-        aware = v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+        # A time without a zone is the admin's wall clock, which is school
+        # time. It was read as UTC, so a payment received at 11:30 PM on
+        # 10 Dec was stored as 23:30 UTC and shown everywhere as 11 Dec.
+        aware = v if v.tzinfo else v.replace(tzinfo=SCHOOL_TZ)
         if aware > datetime.now(timezone.utc) + timedelta(hours=12):
             raise ValueError("The payment date is in the future. Use the date it was received.")
-        return v
+        return aware.astimezone(timezone.utc)
 
 
 class FeePaymentUpdate(BaseModel):

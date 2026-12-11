@@ -3038,3 +3038,15 @@ Backend 1067; Flutter 412 (no code changes).
   - Recording a payment has no confirmation, unlike a fee structure; it can be edited or deleted afterwards.
   - Editing a payment can't change its date.
 - **Test data (school 1000, left in place for later rounds):** fee structures for Grades 9 (₹25,000) and 10 (₹28,000) for 2026-27, and one ₹10,000 payment for `qag_stu`. School 1000 is suspended again.
+
+### 2026-12-11 (27) — a payment recorded late in the evening
+
+- **Fixed: a payment recorded after 6:30 PM was dated the next day.**
+  - The app sends the payment time as the phone's clock with no time zone. The server read that as UTC, so 11:30 PM IST on 10 Dec was stored as 23:30 UTC, which is 5:00 AM on 11 Dec in India. The admin, student and parent screens all showed 11 Dec.
+  - The same happened in round 26 without anyone noticing: a payment at 2:04 PM was stored as 14:04 UTC (7:34 PM IST); its date only stayed right because it was early afternoon.
+  - Now a time with no zone is read as school time (IST, as elsewhere in `school_time.py`) and stored as UTC. A time that carries a zone is unchanged.
+- **Seen live:** recorded ₹1,000 for `qag_stu` as "10 Dec, 11:30 PM" the way the app sends it. Before the fix it was stored 23:30 UTC and the admin's history showed 11 Dec; after, 18:00 UTC and it shows 10 Dec.
+- Server: `FeePaymentCreate.paid_at` in `app/schemas/fees.py`; two tests in `tests/test_fee_payment_schema.py` (the zone-less one fails on the old code). Backend 1069 passed, 4 skipped.
+- **Prod:** payments already stored are not changed. Ones recorded after 6:30 PM IST are dated a day late; none are rewritten, since nothing marks which ones came from the app.
+- **Noted, not changed:** the admin's payment list didn't refresh on switching tabs after a payment made elsewhere; pull-to-refresh showed it.
+- **Test data:** both ₹1,000 test payments deleted. School 1000 is suspended again.
