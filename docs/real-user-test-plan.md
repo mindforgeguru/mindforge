@@ -2938,3 +2938,21 @@ Backend 1067; Flutter 412 (no code changes).
   - After a change the app keeps the new session the server sends back, for every role (read in the code), so the student isn't signed out.
 - **Simulator quirks, not the app:** typing dropped characters twice ("_stu", "73910"), and the keyboard switched to hardware mode again; `set_keyboard show` fixed it.
 - **Cleanup:** the test photo was removed (both photo fields cleared, and the file deleted through the backend's storage code); school 975 is suspended again.
+
+### 2026-12-11 (20) — a teacher sending an announcement on an iPhone SE
+
+- **Fixed: "Required" and other form errors stayed after the field was filled.**
+  - Send Broadcast with an empty title and message showed "Required" under both. Typing a title and a message left both errors in red until Send was tapped again, so the form looked broken while it was fine.
+  - No form in the app re-checked a field after a failed submit: Send Broadcast, Assign Homework, and the student, parent and teacher Change MPIN forms. Round 19's MPIN form showed the same stale "Enter your 6-digit MPIN".
+  - Now, once a submit has failed, each field re-checks as it is edited, so its error clears when it is fixed (and a still-empty field keeps its error). Nothing is flagged while typing before the first submit. A successful MPIN change starts the form fresh.
+  - **Seen in the app:** after an empty Send, typing the title cleared its error at once while the empty message kept "Required"; typing the message cleared that too.
+  - App: `test/widget/form_error_clears_test.dart` (2): the real Send Broadcast dialog at 375 × 667, and a check that every `Form` in the app has the re-check. Both fail on the old code.
+- **Checked fine:**
+  - The dialog shrinks for the keyboard and keeps Cancel / Send on screen.
+  - Specific Grade lists the school's grades; sending to Grade 8 showed "Broadcast sent!" and the card with its "Grade 8" tag.
+  - Delete asks first ("…Notifications already delivered to phones can't be recalled") and removes it.
+- **Noted, not changed:**
+  - The teacher's screen and dialog say "Broadcast(s)", while Home and every student and parent screen say "Announcements". Same thing, two names.
+  - After Log Out is confirmed, Home stays on screen for about 2 seconds with no sign that anything is happening, then the sign-in screen appears.
+  - A session that was idle while its school was suspended still works after the school is unsuspended. Suspension blocks requests; it doesn't end sessions. Probably as intended.
+- **Cleanup:** the test announcement was deleted in the app (0 rows left in school 975). Stray taps opened Grade 8 attendance, but nothing was submitted (0 rows for today). School 975 is suspended again.

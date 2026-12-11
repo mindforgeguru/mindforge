@@ -25,6 +25,9 @@ class StudentProfileScreen extends ConsumerStatefulWidget {
 class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
   // MPIN form
   final _formKey = GlobalKey<FormState>();
+  // Set by a submit that fails: from then on each field re-checks as it is
+  // edited, so its error clears once fixed instead of staying until Send.
+  bool _showErrors = false;
   final _currentMpinCtrl = TextEditingController();
   final _newMpinCtrl = TextEditingController();
   final _confirmMpinCtrl = TextEditingController();
@@ -74,7 +77,10 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
   }
 
   Future<void> _saveMpin() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _showErrors = true);
+      return;
+    }
     setState(() => _saving = true);
     try {
       final api = ref.read(apiClientProvider);
@@ -83,6 +89,7 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
       _currentMpinCtrl.clear();
       _newMpinCtrl.clear();
       _confirmMpinCtrl.clear();
+      _showErrors = false;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -284,6 +291,9 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
               padding: const EdgeInsets.all(14),
               child: Form(
                 key: _formKey,
+                autovalidateMode: _showErrors
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

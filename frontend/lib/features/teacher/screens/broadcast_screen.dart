@@ -154,6 +154,9 @@ class _SendBroadcastDialog extends ConsumerStatefulWidget {
 
 class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
   final _formKey = GlobalKey<FormState>();
+  // Set by a submit that fails: from then on each field re-checks as it is
+  // edited, so its error clears once fixed instead of staying until Send.
+  bool _showErrors = false;
   String _title = '';
   String _message = '';
   String _targetType = 'all';
@@ -185,6 +188,9 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
         width: dialogWidth,
         child: Form(
           key: _formKey,
+          autovalidateMode: _showErrors
+              ? AutovalidateMode.onUserInteraction
+              : AutovalidateMode.disabled,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -293,7 +299,10 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _showErrors = true);
+      return;
+    }
     setState(() => _loading = true);
     try {
       final api = ref.read(apiClientProvider);

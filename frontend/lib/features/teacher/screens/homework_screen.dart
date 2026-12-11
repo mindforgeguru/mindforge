@@ -354,6 +354,9 @@ class _CreateHomeworkDialog extends ConsumerStatefulWidget {
 
 class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
   final _formKey = GlobalKey<FormState>();
+  // Set by a submit that fails: from then on each field re-checks as it is
+  // edited, so its error clears once fixed instead of staying until Send.
+  bool _showErrors = false;
   late int _grade;
   String _subject = AppConstants.subjects.first;
   String _title = '';
@@ -397,6 +400,9 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
         width: dialogWidth,
         child: Form(
           key: _formKey,
+          autovalidateMode: _showErrors
+              ? AutovalidateMode.onUserInteraction
+              : AutovalidateMode.disabled,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -578,7 +584,10 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _showErrors = true);
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
