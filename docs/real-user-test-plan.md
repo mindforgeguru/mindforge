@@ -2979,5 +2979,5 @@ Backend 1067; Flutter 412 (no code changes).
   - The Homework screen: "Due today" and "Due 12 Dec" highlighted, "Due 21 Dec" plain, "Assigned 11 Dec 2026" on each.
   - A 370-character description shows in full.
   - The Homework Status ring reads "Pending · 4".
-- **Open question for you:** Home and the Homework screen list homework newest-posted first. On student Home, which shows two rows, the homework due today and tomorrow didn't appear at all, and on the Homework screen the one due today was last. Listing by due date, soonest first, would put the urgent ones on top.
+- **Decided (user, 2026-12-11): keep newest-posted first.** Home and the Homework screen list homework newest-posted first. On student Home, which shows two rows, the homework due today and tomorrow didn't appear at all, and on the Homework screen the one due today was last. Listing by due date, soonest first, was offered and declined; the due-date labels above carry the urgency.
 - **Cleanup:** homeworks 1053–1056 deleted through the teacher route; school 975 suspended again.
