@@ -2956,3 +2956,14 @@ Backend 1067; Flutter 412 (no code changes).
   - After Log Out is confirmed, Home stays on screen for about 2 seconds with no sign that anything is happening, then the sign-in screen appears.
   - A session that was idle while its school was suspended still works after the school is unsuspended. Suspension blocks requests; it doesn't end sessions. Probably as intended.
 - **Cleanup:** the test announcement was deleted in the app (0 rows left in school 975). Stray taps opened Grade 8 attendance, but nothing was submitted (0 rows for today). School 975 is suspended again.
+
+### 2026-12-11 (21) — "Report a problem" on an iPhone SE
+
+- **Fixed: problem reports never said which app version they came from.**
+  - The admin's Feedback list is built to show "· v1.0.0" after each report, and the server stores `app_version`, but the app never sent it. The one report in the local database had none.
+  - The dialog now sends the app's version with each report. A test also checks that the version constant matches `pubspec.yaml`, so it can't drift on the next release.
+  - **Seen in the app:** a teacher's report from Home on the SE arrived with version `1.0.0` and route `/teacher`, and the app showed "Thanks — your report was sent."
+  - App: `test/widget/report_problem_dialog_test.dart` (now 4). It fails on the old code.
+- **Checked fine:** the dialog fits the SE with the keyboard up, with Cancel and Send on screen.
+- **Noted, not changed:** the server takes 10 reports a minute per user. Past that it drops a report but still answers "sent", so the user is told it went through. Ten a minute is far beyond normal use.
+- **Cleanup:** my test report (id 79) was deleted; school 975 is suspended again.

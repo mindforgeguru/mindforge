@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/api_client.dart';
+import '../utils/constants.dart';
 
 /// Show a "Report a problem" modal. Submits the message + the user's current
 /// route to /api/feedback so the admin can see where the user was.
@@ -57,7 +58,12 @@ class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
     });
     try {
       final api = ref.read(apiClientProvider);
-      await api.submitFeedback(message: msg, route: widget.route);
+      // The version tells the admin which build the report came from; their
+      // Feedback list shows it, but no report ever carried one.
+      await api.submitFeedback(
+          message: msg,
+          appVersion: AppConstants.appVersion,
+          route: widget.route);
       if (!mounted) return;
       Navigator.of(context).pop();
       widget.messenger?.showSnackBar(

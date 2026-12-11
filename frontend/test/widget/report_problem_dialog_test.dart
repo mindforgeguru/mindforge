@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mindforge/core/api/api_client.dart';
+import 'package:mindforge/core/utils/constants.dart';
 import 'package:mindforge/core/widgets/report_problem_dialog.dart';
 
 // Seen on the simulator, 2026-10-10: Send on "Report a problem" always
@@ -17,7 +20,7 @@ class _FakeApiClient extends Fake implements ApiClient {
   @override
   void Function([String? reason])? onUnauthorized;
 
-  final sent = <({String message, String? route})>[];
+  final sent = <({String message, String? route, String? appVersion})>[];
   Object? failWith;
 
   @override
@@ -27,7 +30,7 @@ class _FakeApiClient extends Fake implements ApiClient {
     String? route,
   }) async {
     if (failWith != null) throw failWith!;
-    sent.add((message: message, route: route));
+    sent.add((message: message, route: route, appVersion: appVersion));
   }
 }
 
@@ -80,6 +83,8 @@ void main() {
     expect(api.sent, hasLength(1));
     expect(api.sent.single.message, 'The quiz would not open');
     expect(api.sent.single.route, '/teacher/tests');
+    // The admin's Feedback list shows the version; reports never had one.
+    expect(api.sent.single.appVersion, AppConstants.appVersion);
     expect(find.text('Report a problem'), findsNothing);
     expect(find.text('Thanks — your report was sent.'), findsOneWidget);
   });
@@ -106,5 +111,12 @@ void main() {
 
     expect(api.sent, isEmpty);
     expect(find.text('Report a problem'), findsOneWidget);
+  });
+
+  test('the version sent matches pubspec.yaml', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final version =
+        RegExp(r'^version:\s*([^+\s]+)', multiLine: true).firstMatch(pubspec)!;
+    expect(AppConstants.appVersion, version.group(1));
   });
 }
