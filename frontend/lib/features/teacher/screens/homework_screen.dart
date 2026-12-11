@@ -358,7 +358,11 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
   // edited, so its error clears once fixed instead of staying until Send.
   bool _showErrors = false;
   late int _grade;
-  String _subject = AppConstants.subjects.first;
+  // No default: it used to start on the first subject in the app
+  // (Mathematics), so a Physics teacher who didn't open the list posted
+  // Mathematics homework. The Tests and Knowledge Base forms already make
+  // the teacher choose.
+  String? _subject;
   String _title = '';
   String _description = '';
   String _type = 'written';
@@ -425,6 +429,7 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
                 DropdownButtonFormField<String>(
                   initialValue: _subject,
                   decoration: const InputDecoration(labelText: 'Subject'),
+                  hint: const Text('Select Subject'),
                   isExpanded: true,
                   items: AppConstants.subjects
                       .map((s) => DropdownMenuItem(
@@ -432,7 +437,8 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
                             child: Text(s, overflow: TextOverflow.ellipsis),
                           ))
                       .toList(),
-                  onChanged: (v) => setState(() => _subject = v!),
+                  onChanged: (v) => setState(() => _subject = v),
+                  validator: (v) => v == null ? 'Choose a subject' : null,
                 ),
                 SizedBox(height: _s(context, 10, min: 8, max: 14)),
                 // Title
@@ -596,7 +602,7 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
       final api = ref.read(apiClientProvider);
       await api.createHomework({
         'grade': _grade,
-        'subject': _subject,
+        'subject': _subject!,
         'title': _title,
         'description': _description.isNotEmpty ? _description : null,
         'homework_type': _type,

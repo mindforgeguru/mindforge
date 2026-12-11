@@ -2992,3 +2992,16 @@ Backend 1067; Flutter 412 (no code changes).
 - **Checked fine:** a long chapter name (80 characters) wraps fully on the SE; the list is newest first and shows grade and subject; the upload form fits the screen.
 - **Noted, not changed:** the bottom tab says "Database" but the screen is titled "Knowledge Base".
 - **Cleanup:** test chapters 20–22 deleted through the app or teacher route (files removed with them); school 975 suspended again.
+
+### 2026-12-11 (24) — a teacher assigning homework on an iPhone SE
+
+- **Fixed: Assign Homework filled in "Mathematics" for every teacher.**
+  - The Subject field started on the first subject in the app, whatever the teacher teaches. qay_teach2 teaches Physics and Chemistry. On the SE I typed only a title and tapped Assign, and it saved Mathematics homework (id 1057). Students would see it under the wrong subject. The Tests and Knowledge Base forms already make the teacher choose.
+  - Now the field starts empty ("Select Subject"). Assign without one shows "Choose a subject" and posts nothing; choosing one clears the error.
+  - **Seen in the app:** "Choose a subject" appeared and nothing was saved; after choosing Physics and 14 Dec, it saved as Physics, due 2026-12-14, and the card read "Physics · Due 14 Dec".
+  - App: `test/widget/homework_subject_required_test.dart` (1), on the real screen at 375 × 667. It fails on the old code.
+- **Checked fine:** the date picker fits the SE, greys out past days and starts on tomorrow; the saved due date matches the day picked.
+- **Noted, not changed:**
+  - The list offers all 12 subjects, not just the teacher's own. `/auth/me` doesn't return a teacher's subjects, so the app can't narrow it yet, and a teacher may cover another subject.
+  - Once set, the due date can't be cleared; Cancel and start again.
+- **Cleanup:** my homeworks 1057 and 1058 deleted through the teacher route; school 975 suspended again.
