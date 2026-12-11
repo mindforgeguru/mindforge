@@ -391,7 +391,10 @@ class TeacherAttendanceScreen extends ConsumerStatefulWidget {
 
 class _TeacherAttendanceScreenState
     extends ConsumerState<TeacherAttendanceScreen> with UnsavedChangesGuard {
-  int _selectedGrade = 8;
+  // null until the teacher picks one; until then the school's first grade.
+  int? _gradeChoice;
+  int get _selectedGrade =>
+      startingGrade(ref.read(schoolGradesProvider), _gradeChoice);
   DateTime _selectedDate = schoolNow();
   int _selectedPeriod = 1;
 
@@ -551,6 +554,7 @@ class _TeacherAttendanceScreenState
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(schoolGradesProvider); // _selectedGrade follows it
     final configAsync = ref.watch(teacherTimetableConfigProvider);
     final periodsPerDay = configAsync.valueOrNull?.periodsPerDay ?? 8;
 
@@ -608,7 +612,7 @@ class _TeacherAttendanceScreenState
             selectedPeriod: _selectedPeriod,
             periodsPerDay: periodsPerDay,
             epoch: _selectorEpoch,
-            onGradeChanged: (g) => _switchTo(() => _selectedGrade = g),
+            onGradeChanged: (g) => _switchTo(() => _gradeChoice = g),
             onDateChanged: (d) => _switchTo(() => _selectedDate = d),
             onPeriodChanged: (p) => _switchTo(() => _selectedPeriod = p),
           ),

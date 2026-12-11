@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/user.dart';
 import '../../../core/theme/app_theme.dart';
@@ -364,8 +365,11 @@ class _PendingUserTile extends ConsumerWidget {
 class _EditUserSheet extends StatefulWidget {
   final UserModel user;
   final Future<void> Function(Map<String, dynamic>) onSave;
+  // The school's grades: the sheet listed a fixed 8, 9 and 10.
+  final List<int> grades;
 
-  const _EditUserSheet({required this.user, required this.onSave});
+  const _EditUserSheet(
+      {required this.user, required this.onSave, required this.grades});
 
   @override
   State<_EditUserSheet> createState() => _EditUserSheetState();
@@ -693,7 +697,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                 _selectedRole = v ?? _selectedRole;
                 if (_selectedRole != 'student') _selectedGrade = null;
                 if (_selectedRole == 'student' && _selectedGrade == null) {
-                  _selectedGrade = 8;
+                  _selectedGrade = widget.grades.first;
                 }
               }),
             ),
@@ -754,10 +758,10 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                   prefixIcon: Icon(Icons.school_outlined),
                   isDense: true,
                 ),
-                items: const [
-                  DropdownMenuItem(value: 8, child: Text('Grade 8')),
-                  DropdownMenuItem(value: 9, child: Text('Grade 9')),
-                  DropdownMenuItem(value: 10, child: Text('Grade 10')),
+                items: [
+                  for (final g
+                      in pickableGrades(widget.grades, keep: _selectedGrade))
+                    DropdownMenuItem(value: g, child: Text('Grade $g')),
                 ],
                 onChanged: (v) => setState(() => _selectedGrade = v),
               ),
@@ -1271,6 +1275,7 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
       backgroundColor: Colors.transparent,
       builder: (_) => _EditUserSheet(
         user: widget.user,
+        grades: ref.read(schoolGradesProvider),
         onSave: (data) async {
           final api = ref.read(apiClientProvider);
           // Extract parent-rename keys — handled separately

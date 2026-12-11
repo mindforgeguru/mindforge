@@ -161,7 +161,9 @@ class _FeeStructuresTab extends ConsumerStatefulWidget {
 
 class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
   bool _showAddForm = false;
-  int _newGrade = 8;
+  int? _newGradeChoice; // null: the school's first grade
+  int get _newGrade =>
+      startingGrade(ref.read(schoolGradesProvider), _newGradeChoice);
   final _baseCtrl = TextEditingController(text: '0');
   final _econCtrl = TextEditingController(text: '0');
   final _compCtrl = TextEditingController(text: '0');
@@ -204,6 +206,7 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   DropdownButtonFormField<int>(
+                    key: ValueKey(_newGrade),
                     initialValue: _newGrade,
                     decoration: const InputDecoration(labelText: 'Grade'),
                     items: pickableGrades(ref.watch(schoolGradesProvider), keep: _newGrade)
@@ -211,7 +214,7 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
                             value: g, child: Text('Grade $g')))
                         .toList(),
                     onChanged: (v) {
-                      if (v != null) setState(() => _newGrade = v);
+                      if (v != null) setState(() => _newGradeChoice = v);
                     },
                   ),
                   const SizedBox(height: 8),

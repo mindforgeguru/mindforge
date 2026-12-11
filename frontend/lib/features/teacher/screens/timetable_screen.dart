@@ -35,7 +35,7 @@ class _TeacherTimetableScreenState
 
   // When teacher taps "Edit" on the View tab, store grade+date here
   // and force-recreate the Create tab via a ValueKey.
-  int _createGrade = 8;
+  int? _createGrade; // null: the school's first grade
   DateTime? _createDate;
   // Key changes each time an edit is requested → _CreateTab rebuilds fresh
   int _createKey = 0;
@@ -99,7 +99,8 @@ class _TeacherTimetableScreenState
           _ViewTab(onEditTimetable: _editTimetable),
           _CreateTab(
             key: ValueKey(_createKey),
-            initialGrade: _createGrade,
+            initialGrade:
+                startingGrade(ref.watch(schoolGradesProvider), _createGrade),
             initialDate: _createDate,
           ),
           _FullTimetableTab(onEditTimetable: _editTimetable),

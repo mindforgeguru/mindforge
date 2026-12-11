@@ -17,6 +17,13 @@ List<int> gradesOffered(Map<String, dynamic>? school) {
   return [for (final g in raw) (g as num).toInt()]..sort();
 }
 
+/// The grade a screen starts on: the one already chosen if the school offers
+/// it, else the school's first grade. Screens used to start on Grade 8, so a
+/// teacher at a school with only Grades 9 and 10 opened Attendance on a
+/// "Grade 8" with no students in it.
+int startingGrade(List<int> offered, int? chosen) =>
+    chosen != null && offered.contains(chosen) ? chosen : offered.first;
+
 /// The grades a picker lists: the school's, plus [keep] when it's already
 /// selected but no longer offered — a dropdown asserts on a value it has no
 /// item for, and old records should still show their grade.

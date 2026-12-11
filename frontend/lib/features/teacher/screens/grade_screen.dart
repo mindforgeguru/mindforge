@@ -432,7 +432,10 @@ class _EnterOfflineMarksTab extends ConsumerStatefulWidget {
 }
 
 class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
-  int _selectedGrade = 8;
+  // null until the teacher picks one; until then the school's first grade.
+  int? _gradeChoice;
+  int get _selectedGrade =>
+      startingGrade(ref.read(schoolGradesProvider), _gradeChoice);
 
   void _openGradeEntry(TestModel test) {
     showModalBottomSheet(
@@ -448,6 +451,7 @@ class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(schoolGradesProvider); // _selectedGrade follows it
     final testsAsync = ref.watch(teacherOfflineTestsProvider(_selectedGrade));
 
     return Column(
@@ -457,13 +461,14 @@ class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: DropdownButtonFormField<int>(
+            key: ValueKey(_selectedGrade),
             initialValue: _selectedGrade,
             decoration: const InputDecoration(labelText: 'Grade', isDense: true),
             items: pickableGrades(ref.watch(schoolGradesProvider), keep: _selectedGrade)
                 .map((g) => DropdownMenuItem(value: g, child: Text('Grade $g')))
                 .toList(),
             onChanged: (v) {
-              if (v != null) setState(() => _selectedGrade = v);
+              if (v != null) setState(() => _gradeChoice = v);
             },
           ),
         ),

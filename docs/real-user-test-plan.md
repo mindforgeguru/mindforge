@@ -3005,3 +3005,14 @@ Backend 1067; Flutter 412 (no code changes).
   - The list offers all 12 subjects, not just the teacher's own. `/auth/me` doesn't return a teacher's subjects, so the app can't narrow it yet, and a teacher may cover another subject.
   - Once set, the due date can't be cleared; Cancel and start again.
 - **Cleanup:** my homeworks 1057 and 1058 deleted through the teacher route; school 975 suspended again.
+
+### 2026-12-11 (25) — a school that doesn't teach Grade 8 (iPhone SE)
+
+- **Fixed: teacher and admin screens started on Grade 8 whatever the school teaches.**
+  - A school can offer only some of Grades 8–10. At a new school with only Grades 9 and 10, the teacher's Attendance opened on "Grade 8" with "No active students found in this grade", and the grade list included a Grade 8 the school doesn't have. Homework, Offline Marks and Timetable "create" also started on 8, and the admin's new-fee form too. The admin's Edit User sheet always listed Grades 8, 9 and 10.
+  - Now each starts on the school's first grade (or the one the user picked), and the Edit User sheet lists the school's grades. Sign-up already did this.
+  - **Seen in the app** (teacher at the 9-and-10 school): Attendance opened on Grade 9 with its student, and its list offered only Grades 9 and 10; Offline Marks and Timetable "create" opened on Grade 9. I didn't open the admin screens on the phone.
+  - App: `startingGrade` in `core/providers/school_grades_provider.dart`; `test/widget/starting_grade_test.dart` (3): the helper, the Homework screen at a 9-and-10 school (opens on Grade 9 and never asks for Grade 8), and a check that no screen hard-codes Grade 8.
+  - A school with Grade 8 sees no change.
+- **Checked fine:** the server answers a Grade 8 request at that school with empty lists, not an error, and nothing is saved.
+- **Test data:** new school 1000 "QA Grades 1211" (Grades 9 and 10): admin `qag_admin`, teacher `qag_teach`, student `qag_stu` (Grade 9) and the parent made with it, all with the usual QA MPIN. Nothing else was created. The school is suspended, not deleted. School 975 stayed suspended this round.

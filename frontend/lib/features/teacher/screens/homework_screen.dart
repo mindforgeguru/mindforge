@@ -77,7 +77,10 @@ class _HomeworkTab extends ConsumerStatefulWidget {
 }
 
 class _HomeworkTabState extends ConsumerState<_HomeworkTab> {
-  int _selectedGrade = 8;
+  // null until the teacher picks one; until then the school's first grade.
+  int? _gradeChoice;
+  int get _selectedGrade =>
+      startingGrade(ref.read(schoolGradesProvider), _gradeChoice);
   _HwFilter _filter = _HwFilter.all;
 
   @override
@@ -85,6 +88,7 @@ class _HomeworkTabState extends ConsumerState<_HomeworkTab> {
     final mq = MediaQuery.of(context);
     final sw = mq.size.width;
     final hPad = _s(context, 14, min: 10, max: 20);
+    ref.watch(schoolGradesProvider); // _selectedGrade follows it
     final hwAsync = ref.watch(teacherHomeworkProvider(_selectedGrade));
 
     return Column(
@@ -96,7 +100,7 @@ class _HomeworkTabState extends ConsumerState<_HomeworkTab> {
               hPad, _s(context, 8, min: 6, max: 12)),
           child: _GradeSelector(
             selected: _selectedGrade,
-            onChanged: (g) => setState(() => _selectedGrade = g),
+            onChanged: (g) => setState(() => _gradeChoice = g),
           ),
         ),
 
