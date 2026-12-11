@@ -3050,3 +3050,10 @@ Backend 1067; Flutter 412 (no code changes).
 - **Prod:** payments already stored are not changed. Ones recorded after 6:30 PM IST are dated a day late; none are rewritten, since nothing marks which ones came from the app.
 - **Noted, not changed:** the admin's payment list didn't refresh on switching tabs after a payment made elsewhere; pull-to-refresh showed it.
 - **Test data:** both ₹1,000 test payments deleted. School 1000 is suspended again.
+
+### 2026-12-11 (28) — a parent with two children on an iPhone SE (no bug found)
+
+- **Sign-in:** `qag_par`, made automatically when `qag_stu` signed up in round 25, was refused with "Your account is pending admin approval." That is by design: a parent account made at a student's sign-up needs its own approval, and it is listed in the admin's pending users. I approved it as `qag_admin`.
+- **One child:** Home, Attendance (December, "No records this month"), Grades (Online/Offline/Analysis empty states) and Fees all load. Fees shows Grade 9: ₹25,000 total, ₹10,000 paid, ₹15,000 due, with the 11 Dec payment. Pay says "Payment details not set up yet. Please contact the admin.", which is right because this school has none.
+- **Two children:** signed up `qag_stu2` (Grade 10) giving `qag_par` and its MPIN as the parent, and approved it. On reopening, a switcher "qag_stu · Grade 9 / qag_stu2 · Grade 10" shows above Home and Fees. Switching to `qag_stu2` showed ₹28,000 due, ₹0 paid, "No payments recorded yet."; switching back showed ₹15,000 due again. Every parent data provider follows the chosen child.
+- **Test data added (school 1000):** `qag_par` approved; student `qag_stu2` (Grade 10, MPIN 739104, linked to `qag_par`). School 1000 is suspended again.
