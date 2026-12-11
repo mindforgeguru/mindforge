@@ -2967,3 +2967,17 @@ Backend 1067; Flutter 412 (no code changes).
 - **Checked fine:** the dialog fits the SE with the keyboard up, with Cancel and Send on screen.
 - **Noted, not changed:** the server takes 10 reports a minute per user. Past that it drops a report but still answers "sent", so the user is told it went through. Ten a minute is far beyond normal use.
 - **Cleanup:** my test report (id 79) was deleted; school 975 is suspended again.
+
+### 2026-12-11 (22) — homework dates on Home (iPhone SE)
+
+- **Fixed: Home's "Recent Homework" rows showed the posted date where the due date belongs.**
+  - Each row ended in a date, unlabeled and in the accent colour, so it read as a due date. It was the day the homework was posted. Four homeworks posted on 11 Dec and due on 11 Dec, 12 Dec, 21 Dec and with no date all showed "11 Dec". A student would read a project due on 21 Dec as due today. The student, parent and teacher Home screens all did this.
+  - Now the rows say "Due today" or "Due 21 Dec", as the Homework screen does. Only homework due within two days keeps the highlight. Homework with no due date says "Set 11 Dec", in grey.
+  - **Seen in the app:** teacher Home showed "Set 11 Dec", "Due 21 Dec" and a highlighted "Due 12 Dec"; student Home showed "Set 11 Dec" and "Due 21 Dec". Parent Home uses the same helper, but I didn't check it on the phone (the parent MPIN isn't known).
+  - App: new `core/utils/homework_row_date.dart`; `test/unit/homework_row_date_test.dart` (5). The row check fails on the old code.
+- **Checked fine:**
+  - The Homework screen: "Due today" and "Due 12 Dec" highlighted, "Due 21 Dec" plain, "Assigned 11 Dec 2026" on each.
+  - A 370-character description shows in full.
+  - The Homework Status ring reads "Pending · 4".
+- **Open question for you:** Home and the Homework screen list homework newest-posted first. On student Home, which shows two rows, the homework due today and tomorrow didn't appear at all, and on the Homework screen the one due today was last. Listing by due date, soonest first, would put the urgent ones on top.
+- **Cleanup:** homeworks 1053–1056 deleted through the teacher route; school 975 suspended again.

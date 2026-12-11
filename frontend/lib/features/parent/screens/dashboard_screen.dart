@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/homework_row_date.dart';
 import '../../../core/utils/school_time.dart';
 import '../../../core/api/websocket_client.dart';
 import '../../../core/models/attendance.dart';
@@ -934,10 +935,12 @@ class _DashHomeworkTile extends StatelessWidget {
               ),
             ),
             Text(
-              _fmtDMon.format(hw.createdAt),
+              homeworkRowDate(hw).label,
               style: GoogleFonts.poppins(
                 fontSize: (w * 0.025).clamp(9.0, 11.0),
-                color: AppColors.accentText,
+                color: homeworkRowDate(hw).dueSoon
+                    ? AppColors.accentText
+                    : AppColors.textMuted,
                 fontWeight: FontWeight.w500,
               ),
             ),

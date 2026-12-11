@@ -12,6 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/utils/marks.dart';
+import '../../../core/utils/homework_row_date.dart';
 import '../../../core/utils/school_time.dart';
 import '../../../core/models/grade.dart';
 
@@ -926,10 +927,12 @@ class _DashHomeworkTile extends StatelessWidget {
               ),
             ),
             Text(
-              _fmtDMon.format(hw.createdAt),
+              homeworkRowDate(hw).label,
               style: GoogleFonts.poppins(
                 fontSize: (sw * 0.025).clamp(9.0, 11.0),
-                color: AppColors.accentText,
+                color: homeworkRowDate(hw).dueSoon
+                    ? AppColors.accentText
+                    : AppColors.textMuted,
                 fontWeight: FontWeight.w500,
               ),
             ),
