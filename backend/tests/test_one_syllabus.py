@@ -33,3 +33,9 @@ def test_upload_locks_then_replaces_every_old_row():
     assert lock < src.index("select(SyllabusEntry)")      # lock before looking
     assert lock > src.index("scan_syllabus")             # but after the slow AI scan
     assert "scalars().all()" in src and "scalar_one_or_none" not in src
+
+
+def test_deleting_a_syllabus_removes_its_file_after_the_commit():
+    src = inspect.getsource(database_router.delete_syllabus)
+    assert "delete_file" in src
+    assert src.index("await db.commit()") < src.index("delete_file")

@@ -596,8 +596,16 @@ async def delete_syllabus(
     record = result.scalar_one_or_none()
     if not record:
         raise HTTPException(status_code=404, detail="Not found.")
+    file_key = record.file_key
     await db.delete(record)
     await db.commit()
+    # The file went with the row only on replace; a plain delete left it in
+    # storage (QA 2026-12-12). Each upload has its own key, so nothing shares it.
+    if file_key:
+        try:
+            await storage_service.delete_file(BUCKET, file_key)
+        except Exception:
+            logger.warning("Syllabus file not removed from storage: %s", file_key)
 
 
 def _syllabus_dict(r: SyllabusEntry) -> dict:
