@@ -22,7 +22,9 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 
 class TeacherTestScreen extends ConsumerStatefulWidget {
-  const TeacherTestScreen({super.key});
+  /// Opens on Offline Tests, for the link from Enter Offline Marks.
+  final bool startOnOffline;
+  const TeacherTestScreen({super.key, this.startOnOffline = false});
 
   @override
   ConsumerState<TeacherTestScreen> createState() => _TeacherTestScreenState();
@@ -35,7 +37,8 @@ class _TeacherTestScreenState extends ConsumerState<TeacherTestScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(
+        length: 2, vsync: this, initialIndex: widget.startOnOffline ? 1 : 0);
   }
 
   @override

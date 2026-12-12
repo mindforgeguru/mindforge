@@ -3079,3 +3079,14 @@ Backend 1067; Flutter 412 (no code changes).
   - The backend is running normally after the Claude-only AI change (`692639e`); no AI was called this round.
 - **Noted, not changed:** the teacher's Home workflow shows Grade 9 attendance as "Not needed today" (grey) even after the teacher marked it. That is by design: with no timetable for the day, attendance is counted as not applicable, whatever was recorded.
 - School 1000 is suspended again.
+
+### 2026-12-12 (31) — Enter Offline Marks with no offline tests yet
+
+- **Fixed: the empty Enter Offline Marks screen was a dead end.** As `qag_teach` (Grades › Enter Offline Marks, Grade 9), it said only "No offline tests for Grade 9 yet." Offline tests are made somewhere else, in Tests › Offline Tests, and nothing said so.
+  - It now adds "Make one in Tests › Offline Tests, then enter its marks here." and a **Go to Offline Tests** button.
+  - The button opens Tests already on its Offline Tests tab, through a new `?tab=offline` on `/teacher/tests`. Tests still opens on Online Tests otherwise.
+- **Seen in the app:** the hint and button show; the button opened Tests on Offline Tests, which loaded "No tests generated yet."
+- App: `teacher/screens/grade_screen.dart`, `teacher/screens/test_screen.dart` (`startOnOffline`), `core/router/app_router.dart`; `test/widget/offline_marks_empty_test.dart` (2). Flutter 447 passed.
+- **Not tested, on purpose:** entering marks end to end. An offline test can only be made with the AI generator, which costs money, so this round stopped before it.
+- **Noted for the user:** a teacher who writes their own paper has no way to record its marks in the app, because offline tests only come from the generator. That would be a feature, not a fix.
+- School 1000 is suspended again.

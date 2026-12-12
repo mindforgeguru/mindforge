@@ -231,7 +231,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'tests',
-            pageBuilder: (_, __) => _slidePage(const teacher.TeacherTestScreen()),
+            pageBuilder: (_, state) => _slidePage(teacher.TeacherTestScreen(
+                startOnOffline: state.uri.queryParameters['tab'] == 'offline')),
           ),
           GoRoute(
             path: 'profile',

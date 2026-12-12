@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/unsaved_guard.dart';
 import '../../../core/providers/school_grades_provider.dart';
@@ -495,6 +496,23 @@ class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
                       Text(
                         'No offline tests for Grade $_selectedGrade yet.',
                         style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                      // It stopped there, and nothing said offline tests are
+                      // made in Tests › Offline Tests.
+                      const SizedBox(height: 6),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 32),
+                        child: Text(
+                          'Make one in Tests › Offline Tests, then enter its marks here.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.quiz_outlined),
+                        label: const Text('Go to Offline Tests'),
+                        onPressed: () => context.go('/teacher/tests?tab=offline'),
                       ),
                     ],
                   ),
