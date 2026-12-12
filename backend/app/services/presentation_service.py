@@ -1,12 +1,12 @@
 """
 Auto-presentation service.
 
-Takes a chapter PDF, asks Gemini for an outline sized to fit in N one-hour
-periods, then asks Gemini to flesh each outline item into a slide
+Takes a chapter PDF, asks Claude for an outline sized to fit in N one-hour
+periods, then asks Claude to flesh each outline item into a slide
 (title + markdown body + speaker notes). Stores the result in the
 chapter_presentations + presentation_slides tables.
 
-Each "period" the school runs is 60 minutes — Gemini is told this so it
+Each "period" the school runs is 60 minutes — Claude is told this so it
 can pick a sensible recommended_periods + default_slides_per_period.
 """
 
@@ -16,7 +16,6 @@ import logging
 import re
 from typing import Optional
 
-from google.genai import types as genai_types
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,14 +29,6 @@ from app.models.presentation import (
 from app.services import ai_service
 from app.services.realtime_service import publish_to_users, school_staff_ids
 
-
-# Outline + slide-fill responses can be huge (80+ slides × multi-line text)
-# and the default 16k cap caused Gemini to truncate JSON mid-string. Gemini
-# 2.5 Flash supports up to 65k output tokens.
-_PRESENTATION_GEN_CONFIG = genai_types.GenerateContentConfig(
-    temperature=0.4,
-    max_output_tokens=65536,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +91,7 @@ JSON:"""
 
 def _build_slide_fill_prompt(grade: int, subject: str, chapter: str,
                              outline_chunk: list) -> str:
-    """Ask Gemini to expand outline items into full slide content."""
+    """Ask Claude to expand outline items into full slide content."""
     chunk_json = json.dumps(outline_chunk, ensure_ascii=False)
     return f"""You are writing slide content for Grade {grade} {subject}, chapter: {chapter!r}.
 
@@ -146,7 +137,7 @@ _JSON_DECODER = json.JSONDecoder()
 
 def _parse_lenient_json(raw: str):
     """Parse the first JSON value in `raw`, ignoring leading prose / code
-    fences and any trailing commentary Gemini sometimes appends after the
+    fences and any trailing commentary the model sometimes appends after the
     JSON document closes (root cause of the "Extra data" parse failures).
     """
     stripped = _strip_json_fences(raw)
@@ -155,23 +146,23 @@ def _parse_lenient_json(raw: str):
         -1,
     )
     if start < 0:
-        raise ValueError("Gemini response contained no JSON object or array.")
+        raise ValueError("The AI response contained no JSON object or array.")
     value, _ = _JSON_DECODER.raw_decode(stripped[start:])
     return value
 
 
-# Extensions Gemini's Files API actually accepts (mirrors ai_service._MIME_MAP).
-_GEMINI_SUPPORTED_EXTS = frozenset(ai_service._MIME_MAP.keys())
+# Extensions Claude's Files API accepts (ai_service._MIME_MAP).
+_SUPPORTED_EXTS = frozenset(ai_service._MIME_MAP.keys())
 
 
 def _sniff_ext(file_bytes: bytes, fallback: str) -> str:
-    """Pick a Gemini-supported file extension from the file's magic bytes.
+    """Pick a Claude-supported file extension from the file's magic bytes.
 
     Chapter documents are stored under a key whose extension comes from the
     original filename — a file uploaded without an extension lands as
     ``.bin``, and a key-derived ``bin`` extension maps to
-    ``application/octet-stream``, which Gemini rejects with
-    ``400 INVALID_ARGUMENT: Unsupported MIME type``. Sniffing the real type
+    ``application/octet-stream``, which the AI can't read ("unsupported
+    MIME type"). Sniffing the real type
     keeps a mislabelled key from hard-failing generation.
     """
     head = file_bytes[:8]
@@ -186,13 +177,13 @@ def _sniff_ext(file_bytes: bytes, fallback: str) -> str:
     if head[:4] == b"RIFF" and file_bytes[8:12] == b"WEBP":
         return "webp"
     fb = (fallback or "").lower()
-    # Trust the key-derived extension only if Gemini supports it; otherwise
+    # Trust the key-derived extension only if Claude supports it; otherwise
     # assume PDF (the overwhelmingly common chapter-document format).
-    return fb if fb in _GEMINI_SUPPORTED_EXTS else "pdf"
+    return fb if fb in _SUPPORTED_EXTS else "pdf"
 
 
 def _friendly_failure_reason(exc: Exception) -> str:
-    """Map a raw Gemini/processing exception to a teacher-readable reason.
+    """Map a raw Claude/processing exception to a teacher-readable reason.
 
     The raw error is still logged in full; this is only what gets stored on
     the row and shown in the UI's "Generation failed" view.
@@ -204,6 +195,19 @@ def _friendly_failure_reason(exc: Exception) -> str:
     if "nosuchkey" in low or "s3 operation" in low:
         return ("The chapter file couldn't be found. Please upload the "
                 "chapter again.")
+    # Setup problems (no key, wrong key, no credit) are for the admin, not
+    # the teacher; claude_error_reason has the details in the log.
+    if ("anthropic_api_key" in low or "out of credit" in low
+            or "credit balance" in low or "isn't allowed to use this model" in low
+            or "doesn't know the model" in low):
+        return ("The AI service isn't set up correctly on the server. "
+                "Please let your school admin know.")
+    if "rate limit" in low or "overloaded" in low:
+        return ("The AI service is busy right now. Please try generating "
+                "again in a few minutes.")
+    if "declined" in low:
+        return ("The AI declined to make slides from this chapter file. "
+                "Try re-uploading the chapter or a different version of it.")
     if "timed out" in low or "time budget" in low:
         return ("The AI took too long to respond. Please try generating "
                 "again in a few minutes.")
@@ -232,70 +236,32 @@ def _clamp(value: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, value))
 
 
-async def _gemini_call(file_bytes: Optional[bytes], ext: Optional[str],
-                       prompt: str, timeout: Optional[float] = None) -> str:
-    """Run a single Gemini call. Uploads the file once if provided."""
-    loop = asyncio.get_running_loop()
-    client = ai_service._get_gemini_client()
-    uploaded = None
-    try:
-        contents: list = []
-        if file_bytes and ext:
-            uploaded = await loop.run_in_executor(
-                None, lambda: ai_service._upload_file_to_gemini(file_bytes, ext)
-            )
-            contents.append(uploaded)
-        contents.append(prompt)
-        response = await loop.run_in_executor(
-            None,
-            lambda: client.models.generate_content(
-                model=settings.GEMINI_MODEL,
-                contents=contents,
-                config=ai_service._gemini_config(_PRESENTATION_GEN_CONFIG, timeout),
-            ),
-        )
-        return response.text
-    finally:
-        if uploaded is not None:
-            try:
-                await loop.run_in_executor(
-                    None, lambda: client.files.delete(name=uploaded.name)
-                )
-            except Exception as exc:
-                logger.warning("Gemini file cleanup failed: %s", exc)
-
-
 async def _generate_text(
     file_bytes: Optional[bytes],
     ext: Optional[str],
     prompt: str,
     *,
     max_tokens: int = 32000,
-    use_thinking: bool = True,
+    effort: str = "high",
 ) -> str:
-    """Run one generation pass: Claude first, Gemini fallback.
-
-    Claude reads the chapter PDF natively (same as Gemini), so no OCR. If
-    ANTHROPIC_API_KEY is unset or the Claude call fails, falls back to the
-    existing Gemini path so deck generation keeps working.
+    """Run one generation pass with Claude, which reads the chapter PDF itself
+    (no OCR). Raises with a plain-words reason (ai_service.claude_error_reason)
+    if the key is missing or the call fails; there is no other provider.
     """
-    clock = ai_service._ChainClock("deck")
-    if settings.ANTHROPIC_API_KEY:
-        try:
-            files = [(file_bytes, ext)] if (file_bytes and ext) else None
-            text = await clock.attempt("claude", lambda t: ai_service.claude_generate(
-                prompt, files=files, max_tokens=max_tokens, use_thinking=use_thinking,
-                timeout=t,
-            ))
-            # Empty text only fails the JSON parse one level up, after the
-            # chance to fall back has passed — so treat it as a failure here.
-            if not (text or "").strip():
-                raise ValueError("Claude returned an empty response.")
-            return text
-        except Exception as exc:
-            logger.warning("Claude presentation gen failed: %s. Falling back to Gemini.", exc)
-    return await clock.attempt(
-        "gemini", lambda t: _gemini_call(file_bytes, ext, prompt, timeout=t))
+    files = [(file_bytes, ext)] if (file_bytes and ext) else None
+    try:
+        text = await ai_service._with_time_limit("deck", lambda t: ai_service.claude_generate(
+            prompt, files=files, max_tokens=max_tokens, effort=effort, timeout=t,
+        ))
+    except Exception as exc:
+        reason = ai_service.claude_error_reason(exc)
+        logger.warning("Claude presentation gen failed: %s", reason)
+        raise RuntimeError(reason) from exc
+    # Empty text would only fail the JSON parse one level up with a vaguer
+    # message, so name it here.
+    if not (text or "").strip():
+        raise ValueError("Claude returned an empty response. Please try again.")
+    return text
 
 
 # ── Public API ───────────────────────────────────────────────────────────────
@@ -308,7 +274,7 @@ async def analyze_chapter(
     subject: str,
     chapter: str,
 ) -> dict:
-    """Ask Gemini for a slide outline sized for {grade}/{subject}/{chapter}.
+    """Ask Claude for a slide outline sized for {grade}/{subject}/{chapter}.
 
     Returns {recommended_periods, slides_per_period, outline:[{title, key_points}]}.
     Clamps the AI's choices to safe ranges. Raises on parse failure so the
@@ -324,7 +290,7 @@ async def analyze_chapter(
                         _MIN_SLIDES_PER_PERIOD, _MAX_SLIDES_PER_PERIOD)
     outline = parsed.get("outline") or []
     if not isinstance(outline, list) or not outline:
-        raise ValueError("Gemini returned an empty outline.")
+        raise ValueError("The AI returned an empty outline. Please try again.")
 
     # Trim or pad the outline to the slot count the AI committed to.
     target = periods * per_period
@@ -346,21 +312,21 @@ async def generate_slides(grade: int, subject: str, chapter: str,
                           outline: list) -> list[dict]:
     """Flesh each outline item into a full slide.
 
-    Splits into chunks of ~8 items per Gemini call to keep responses bounded
-    and runs them sequentially (parallel would race on the same Gemini key
-    quota). Returns a flat list of {title, body_md, speaker_notes}.
+    Splits into chunks of ~8 items per Claude call to keep responses bounded
+    and runs them sequentially (parallel would race on the same API key's
+    rate limit). Returns a flat list of {title, body_md, speaker_notes}.
     """
     CHUNK = 8
     slides: list[dict] = []
     for start in range(0, len(outline), CHUNK):
         chunk = outline[start:start + CHUNK]
         prompt = _build_slide_fill_prompt(grade, subject, chapter, chunk)
-        # Slide expansion is straightforward fill-in work — skip thinking to
-        # keep this fast/cheap (it runs once per 8-slide chunk).
-        raw = await _generate_text(None, None, prompt, use_thinking=False)
+        # Slide expansion is straightforward fill-in work — low effort keeps
+        # it fast and cheap (it runs once per 8-slide chunk).
+        raw = await _generate_text(None, None, prompt, effort="low")
         parsed = _parse_lenient_json(raw)
         if not isinstance(parsed, list):
-            raise ValueError("Gemini slide-fill returned non-array.")
+            raise ValueError("The AI returned unreadable slides. Please try again.")
         for item, source in zip(parsed, chunk):
             slides.append({
                 "title": str(item.get("title") or source.get("title") or "Untitled slide")[:300],
@@ -374,7 +340,7 @@ async def run_generation(db: AsyncSession, presentation_id: int) -> None:
     """Background job that takes a PROCESSING row to READY (or FAILED).
 
     Reads the source PDF off the row's source_pdf_key via storage_service,
-    runs the two Gemini passes, persists the slides, then publishes a
+    runs the two Claude passes, persists the slides, then publishes a
     WebSocket event for the uploader.
     """
     from app.services import storage_service  # local import to avoid cycles
@@ -398,7 +364,7 @@ async def run_generation(db: AsyncSession, presentation_id: int) -> None:
         file_bytes = await storage_service.download_file(bucket, key)
         key_ext = key.rsplit(".", 1)[-1].lower() if "." in key else "pdf"
         # Sniff the real type so a mislabelled key (e.g. a '.bin' chapter doc)
-        # doesn't upload as an unsupported MIME and trip Gemini's 400.
+        # doesn't upload as an unsupported MIME type and get rejected.
         ext = _sniff_ext(file_bytes, key_ext)
 
         plan = await analyze_chapter(

@@ -223,7 +223,7 @@ class _ProcessingView extends StatelessWidget {
             const CircularProgressIndicator(),
             const SizedBox(height: 18),
             Text(
-              'Gemini is generating slides for ${chapter ?? "this chapter"}…',
+              'AI is generating slides for ${chapter ?? "this chapter"}…',
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 13, fontWeight: FontWeight.w600,
@@ -908,7 +908,7 @@ class _SlideBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Gemini's body_md is "- bullet\n- bullet\n…" markdown. Render it as a
+    // The AI's body_md is "- bullet\n- bullet\n…" markdown. Render it as a
     // proper bullet column instead of dumping raw markdown into a Text() —
     // a single long unwrapped line was painting Flutter's yellow-and-black
     // overflow indicator over the slide.

@@ -52,18 +52,11 @@ class Settings(BaseSettings):
     JWT_REFRESH_EXPIRE_DAYS: int = 30      # 30 day refresh token
 
     # ── Anthropic Claude AI ───────────────────────────────────────────────────
-    # Primary provider for test + presentation generation. Falls back to
-    # Gemini, then Groq, if unset or if a call fails.
+    # The only AI provider: tests, auto-quizzes, slide decks and document
+    # scans all use Claude. With no key, AI features report that they're off
+    # (see docs/anthropic-setup.md). Old GEMINI_*/GROQ_* variables are ignored.
     ANTHROPIC_API_KEY: str = ""
-    ANTHROPIC_MODEL: str = "claude-opus-4-8"
-
-    # ── Google Gemini AI ──────────────────────────────────────────────────────
-    GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
-
-    # ── Groq AI ───────────────────────────────────────────────────────────────
-    GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    ANTHROPIC_MODEL: str = "claude-opus-5-5"
 
     # ── Firebase Admin (push notifications) ──────────────────────────────────
     # Paste the full service-account JSON as a single-line string in Railway.

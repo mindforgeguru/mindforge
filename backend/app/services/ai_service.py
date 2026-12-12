@@ -1,27 +1,29 @@
 """
-AI Pipeline Service for MIND FORGE.
+AI service for MIND FORGE.
 
-Pipeline:
-1. Try Claude first (native PDF/image reading via the Files API)
-2. Fall back to Gemini (native PDF/image reading via its Files API)
-3. Fall back to Groq (text extracted from files via PyMuPDF/Pillow + pytesseract)
-4. If all fail, the caller surfaces the error (stubs only on explicit request)
+Every AI feature uses Anthropic's Claude, and nothing else:
+
+  generate_test_questions   a teacher builds a test from uploaded files
+  generate_mcqs_from_text   the auto-quiz after a teacher logs taught slides
+  claude_generate           slide decks (presentation_service)
+  scan_document_metadata    guesses grade/subject/chapter for a database upload
+  scan_syllabus             reads the chapter list out of a syllabus PDF
+
+Claude reads uploaded PDFs and images itself (Files API), so there is no OCR.
+There is no second provider to fall back to: when ANTHROPIC_API_KEY is unset or
+a call fails, the caller gets an error that says why in plain words (see
+claude_error_reason), and the scans return empty results.
 """
 
 import asyncio
+import io
 import json
 import math
 import logging
-import os
 import re
-import tempfile
-import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import anthropic
-from google import genai
-from google.genai import types as genai_types
-from groq import Groq
 
 from app.core.config import settings
 from app.core.question_sources import effective_source_mix, honest_source_category
@@ -29,73 +31,53 @@ from app.core.mcq_key import options_as_dict, resolve_mcq_key
 
 logger = logging.getLogger(__name__)
 
-# Singleton Gemini client. The new google-genai SDK (replaces the deprecated
-# google-generativeai package) doesn't have a stateful "model" object — the
-# model name is passed to every generate_content call instead, so we keep one
-# Client and one reusable GenerateContentConfig.
-_gemini_client: Optional["genai.Client"] = None
-_GEMINI_GENERATION_CONFIG = genai_types.GenerateContentConfig(
-    temperature=0.4,
-    max_output_tokens=16384,
-)
-
-_groq_client = None
-
 _anthropic_client: Optional["anthropic.Anthropic"] = None
 
-# ─── Time budgets ─────────────────────────────────────────────────────────────
-# Seconds. `budget` is the whole chain; each provider attempt gets its own cap,
-# clamped to whatever budget is left. Without these a provider that stalls
-# instead of erroring holds the call for the SDK default (10 min for Anthropic)
-# and the fallback never runs.
-_TIME_BUDGETS: Dict[str, Dict[str, float]] = {
+# ─── Time limits ──────────────────────────────────────────────────────────────
+# Seconds per Claude call. The same limit is handed to the SDK so the request
+# itself stops, not just our wait for it; without one a stalled call holds on
+# for the SDK default (10 minutes).
+_TIME_LIMITS: Dict[str, float] = {
     # A teacher waits on this request; the app gives up at 180s.
-    "test": {"budget": 170, "claude": 110, "gemini": 45, "groq": 25},
+    "test": 170,
     # Auto-quiz after a period log — background, nobody waits on it.
-    "quiz": {"budget": 480, "claude": 240, "gemini": 150, "groq": 60},
+    "quiz": 480,
     # Per uploaded file, inside a request the app gives up on at 120s.
-    "scan": {"budget": 40, "gemini": 25, "groq": 12},
+    "scan": 40,
     # Deck generation, per call (outline, then each slide chunk) — background.
-    "deck": {"budget": 900, "claude": 600, "gemini": 300},
+    "deck": 900,
 }
 
 
-class _ChainClock:
-    """Deadline for one pass down a fallback chain."""
+async def _with_time_limit(task: str, make_call):
+    """Run `make_call(timeout)` under the time limit for `task`.
 
-    def __init__(self, chain: str):
-        self.limits = _TIME_BUDGETS[chain]
-        self.deadline = time.monotonic() + self.limits["budget"]
-
-    async def attempt(self, provider: str, make_call):
-        """Run `make_call(timeout)` under this provider's share of the budget.
-
-        The timeout is also handed to the call so the SDK request stops too:
-        cancelling the await can't stop a worker thread that is still streaming.
-        """
-        cap = self.limits[provider]
-        timeout = min(cap, self.deadline - time.monotonic())
-        # A sliver of budget can't produce an answer anyone will receive.
-        if timeout < 0.1 * cap:
-            raise TimeoutError("skipped, the chain's time budget is spent")
-        try:
-            return await asyncio.wait_for(make_call(timeout), timeout)
-        except TimeoutError:
-            raise TimeoutError(f"timed out after {timeout:.0f}s") from None
+    The timeout is also handed to the call so the SDK request stops too:
+    cancelling the await can't stop a worker thread that is still streaming.
+    """
+    limit = _TIME_LIMITS[task]
+    try:
+        return await asyncio.wait_for(make_call(limit), limit)
+    except asyncio.TimeoutError:
+        raise TimeoutError(f"timed out after {limit:.0f}s") from None
 
 
-def _gemini_config(base: "genai_types.GenerateContentConfig", timeout: Optional[float]):
-    """`base` with a request timeout (the SDK takes milliseconds)."""
-    if timeout is None:
-        return base
-    return base.model_copy(
-        update={"http_options": genai_types.HttpOptions(timeout=int(timeout * 1000))}
-    )
+# ─── Request settings ─────────────────────────────────────────────────────────
 
 # Beta header required to reference uploaded files by file_id in a message.
 _CLAUDE_FILES_BETA = "files-api-2025-04-14"
 
-# MIME types Gemini Files API accepts
+# If Claude's safety filter declines a request, Anthropic re-runs it on another
+# Claude model it recommends for that case, instead of returning the refusal.
+# Still Anthropic only. Sent only for models that support it.
+_CLAUDE_FALLBACK_BETA = "server-side-fallback-2026-07-01"
+_MODELS_WITH_SERVER_FALLBACK = frozenset({
+    "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
+    "claude-fable-5-1", "claude-fable-5-2",
+})
+
+# File types Claude reads: PDFs as documents, these images with vision. Uploads
+# are validated to a subset of these before they get here (database_router).
 _MIME_MAP = {
     "pdf": "application/pdf",
     "jpg": "image/jpeg",
@@ -103,24 +85,12 @@ _MIME_MAP = {
     "png": "image/png",
     "gif": "image/gif",
     "webp": "image/webp",
-    "bmp": "image/bmp",
-    "tiff": "image/tiff",
-    "tif": "image/tiff",
 }
 
-
-def _get_gemini_client() -> "genai.Client":
-    global _gemini_client
-    if _gemini_client is None:
-        _gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    return _gemini_client
-
-
-def _get_groq_client():
-    global _groq_client
-    if _groq_client is None:
-        _groq_client = Groq(api_key=settings.GROQ_API_KEY)
-    return _groq_client
+ANTHROPIC_KEY_MISSING = (
+    "ANTHROPIC_API_KEY is not set, so AI features are off. Add it to "
+    ".env.local (local) or to the backend's Variables on Railway."
+)
 
 
 def _get_anthropic_client() -> "anthropic.Anthropic":
@@ -128,6 +98,53 @@ def _get_anthropic_client() -> "anthropic.Anthropic":
     if _anthropic_client is None:
         _anthropic_client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
     return _anthropic_client
+
+
+def _is(exc: BaseException, name: str) -> bool:
+    """isinstance against an anthropic error class, by name.
+
+    By name so this still works where the SDK is stubbed (the test suite):
+    a missing class simply never matches.
+    """
+    cls = getattr(anthropic, name, None)
+    return isinstance(cls, type) and isinstance(exc, cls)
+
+
+def claude_error_reason(exc: BaseException) -> str:
+    """A plain-words reason a Claude call failed, for logs and error messages.
+
+    Says what to do where there is something to do (a wrong key, no credit),
+    so whoever reads the log doesn't have to decode an HTTP error.
+    """
+    detail = str(exc) or type(exc).__name__
+    if _is(exc, "AuthenticationError"):
+        return ("the Anthropic API key was rejected (wrong, revoked, or "
+                "mistyped). Check ANTHROPIC_API_KEY")
+    if _is(exc, "PermissionDeniedError"):
+        return ("the Anthropic API key isn't allowed to use this model. "
+                "Check the key's workspace in console.anthropic.com")
+    if _is(exc, "NotFoundError"):
+        return (f"Anthropic doesn't know the model '{settings.ANTHROPIC_MODEL}'. "
+                "Check ANTHROPIC_MODEL")
+    if _is(exc, "RateLimitError"):
+        return ("too many AI requests at once (Anthropic rate limit). "
+                "Try again in a minute")
+    if _is(exc, "BadRequestError"):
+        if "credit balance" in detail.lower():
+            return ("the Anthropic account is out of credit. Add credit at "
+                    "console.anthropic.com → Billing")
+        return f"Anthropic rejected the request: {detail}"
+    if _is(exc, "APITimeoutError"):
+        return "the request to Anthropic timed out"
+    if _is(exc, "APIConnectionError"):
+        return ("couldn't reach Anthropic over the network. Check the "
+                "server's internet connection and DNS")
+    if _is(exc, "APIStatusError") and getattr(exc, "status_code", 0) >= 500:
+        return ("Anthropic's servers are overloaded or down. Try again in a "
+                "few minutes")
+    if isinstance(exc, TimeoutError):
+        return f"Claude {detail}"
+    return detail
 
 
 # ─── Claude (Anthropic) low-level helpers ─────────────────────────────────────
@@ -139,60 +156,90 @@ def _upload_file_to_claude(file_bytes: bytes, ext: str) -> Tuple[str, Dict[str, 
     PDFs become a `document` block; images become an `image` block — both read
     natively by Claude (vision + text), so there's no client-side OCR.
     """
-    import io
+    ext = ext.lower()
+    if ext not in _MIME_MAP:
+        raise ValueError(f"Claude can't read .{ext} files (unsupported MIME type).")
     client = _get_anthropic_client()
-    mime = _MIME_MAP.get(ext.lower(), "application/octet-stream")
     uploaded = client.beta.files.upload(
-        file=(f"source.{ext.lower()}", io.BytesIO(file_bytes), mime),
+        file=(f"source.{ext}", io.BytesIO(file_bytes), _MIME_MAP[ext]),
     )
-    block_type = "document" if ext.lower() == "pdf" else "image"
+    block_type = "document" if ext == "pdf" else "image"
     block = {"type": block_type, "source": {"type": "file", "file_id": uploaded.id}}
     logger.info(f"Uploaded file to Claude: {uploaded.id}, size={len(file_bytes)} bytes")
     return uploaded.id, block
 
 
+def _final_text(msg: Any) -> str:
+    """The answer's text. Thinking blocks are skipped.
+
+    If the safety filter declined partway and Anthropic finished the answer on
+    a fallback model, a `fallback` block marks the switch; only the text after
+    the last one is the answer (the declined part is incomplete).
+    """
+    parts: List[str] = []
+    for block in msg.content:
+        if block.type == "fallback":
+            parts = []
+        elif block.type == "text":
+            parts.append(block.text)
+    return "".join(parts)
+
+
 def _claude_stream_text(
     content_blocks: List[Any],
     max_tokens: int,
-    use_thinking: bool,
+    effort: str,
     timeout: Optional[float] = None,
 ) -> str:
-    """Synchronous streaming Messages call → concatenated text.
+    """Synchronous streaming Messages call → the answer's text.
 
     Streaming is required for the large max_tokens we use (the SDK refuses
-    long non-streaming requests). Thinking blocks, if any, are skipped — we
-    only want the final text (the JSON the prompt asks for).
+    long non-streaming requests). `effort` (low/medium/high) sets how hard
+    Claude thinks: "high" for writing tests and outlines, "low" for simple
+    fill-in work and scans.
     """
     client = _get_anthropic_client()
+    model = settings.ANTHROPIC_MODEL
+    betas = [_CLAUDE_FILES_BETA]
     kwargs: Dict[str, Any] = dict(
-        model=settings.ANTHROPIC_MODEL,
+        model=model,
         max_tokens=max_tokens,
-        betas=[_CLAUDE_FILES_BETA],
+        thinking={"type": "adaptive"},
+        output_config={"effort": effort},
         messages=[{"role": "user", "content": content_blocks}],
     )
-    if use_thinking:
-        kwargs["thinking"] = {"type": "adaptive"}
+    if model in _MODELS_WITH_SERVER_FALLBACK:
+        betas.append(_CLAUDE_FALLBACK_BETA)
+        kwargs["fallbacks"] = "default"
+    kwargs["betas"] = betas
     if timeout is not None:
         kwargs["timeout"] = timeout
     with client.beta.messages.stream(**kwargs) as stream:
         msg = stream.get_final_message()
-    return "".join(b.text for b in msg.content if b.type == "text")
+    if msg.stop_reason == "refusal":
+        raise ValueError("Claude declined this request (its safety filter "
+                         "stopped it). Try different source material.")
+    if msg.stop_reason == "max_tokens":
+        raise ValueError(f"Claude's answer was cut off at the {max_tokens}-token "
+                         "limit. Ask for fewer questions or slides.")
+    return _final_text(msg)
 
 
 async def claude_generate(
     prompt: str,
     files: Optional[List[Tuple[bytes, str]]] = None,
     max_tokens: int = 16000,
-    use_thinking: bool = True,
+    effort: str = "high",
     timeout: Optional[float] = None,
 ) -> str:
     """One Claude call: upload any files, append the prompt, stream, return text.
 
-    Generic entry point reused by the presentation pipeline. Uploaded files are
-    deleted afterward. Raises if ANTHROPIC_API_KEY is unset.
+    Generic entry point for the presentation pipeline, the auto-quiz and the
+    scans. Uploaded files are deleted afterward. Raises if ANTHROPIC_API_KEY
+    is unset.
     """
     if not settings.ANTHROPIC_API_KEY:
-        raise RuntimeError("ANTHROPIC_API_KEY not configured")
+        raise RuntimeError(ANTHROPIC_KEY_MISSING)
     loop = asyncio.get_running_loop()
     client = _get_anthropic_client()
     uploaded_ids: List[str] = []
@@ -208,7 +255,7 @@ async def claude_generate(
             content.append(block)
         content.append({"type": "text", "text": prompt})
         return await loop.run_in_executor(
-            None, lambda: _claude_stream_text(content, max_tokens, use_thinking, timeout)
+            None, lambda: _claude_stream_text(content, max_tokens, effort, timeout)
         )
     finally:
         for fid in uploaded_ids:
@@ -220,45 +267,10 @@ async def claude_generate(
                 pass
 
 
-# ─── Text extraction from files (for Groq) ───────────────────────────────────
-
-def _extract_text_from_file(file_bytes: bytes, ext: str) -> str:
-    """Extract plain text from PDF or image for use with Groq."""
-    try:
-        if ext.lower() == "pdf":
-            import fitz  # PyMuPDF
-            import pytesseract
-            from PIL import Image
-            import io
-
-            doc = fitz.open(stream=file_bytes, filetype="pdf")
-            all_parts = []
-
-            for page in doc:
-                page_text = page.get_text().strip()
-                pix = page.get_pixmap(dpi=150)
-                img = Image.open(io.BytesIO(pix.tobytes("png")))
-                ocr_text = pytesseract.image_to_string(img).strip()
-                best = ocr_text if len(ocr_text) > len(page_text) else page_text
-                if best:
-                    all_parts.append(best)
-
-            doc.close()
-            text = "\n".join(all_parts)
-            logger.info(f"PDF extraction (hybrid): {len(text)} chars from {len(all_parts)} pages")
-            return text[:40000]
-
-        elif ext.lower() in ("jpg", "jpeg", "png", "bmp", "tiff", "tif", "webp"):
-            import pytesseract
-            from PIL import Image
-            import io
-            img = Image.open(io.BytesIO(file_bytes))
-            text = pytesseract.image_to_string(img)
-            logger.info(f"Image OCR extracted {len(text)} chars")
-            return text[:40000]
-    except Exception as e:
-        logger.warning(f"Text extraction failed for .{ext}: {e}")
-    return ""
+def _strip_fences(raw: str) -> str:
+    raw = raw.strip()
+    raw = re.sub(r"^```(?:json)?\s*", "", raw)
+    return re.sub(r"\s*```$", "", raw)
 
 
 # ─── Paper metadata scanning ─────────────────────────────────────────────────
@@ -287,36 +299,12 @@ Respond ONLY with a valid JSON object — no markdown, no explanation.
 JSON:"""
 
 
-async def _delete_gemini_upload(loop, uploaded) -> None:
-    """Delete a scan's uploaded file whether or not the call using it worked.
-
-    The school's document is already in Google's storage by then; a failed
-    generation is no reason to leave it there.
-    """
-    if uploaded is None:
-        return
-    try:
-        client = _get_gemini_client()
-        await loop.run_in_executor(None, lambda: client.files.delete(name=uploaded.name))
-    except Exception as exc:
-        logger.warning("Gemini scan upload cleanup failed: %s", exc)
-
-
-async def _gemini_scan(loop, file_bytes: bytes, ext: str, prompt: str,
-                       timeout: float, uploaded: list):
-    """Upload + one Gemini call for a scan. The upload is appended to `uploaded`
-    as soon as it exists, so the caller can delete it even after a timeout."""
-    file = await loop.run_in_executor(None, lambda: _upload_file_to_gemini(file_bytes, ext))
-    uploaded.append(file)
-    client = _get_gemini_client()
-    return await loop.run_in_executor(
-        None,
-        lambda: client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=[file, prompt],
-            config=_gemini_config(_GEMINI_GENERATION_CONFIG, timeout),
-        ),
-    )
+async def _claude_scan(file_bytes: bytes, ext: str, prompt: str, max_tokens: int) -> str:
+    """One quick Claude read of an uploaded file, under the scan time limit."""
+    return await _with_time_limit("scan", lambda t: claude_generate(
+        prompt, files=[(file_bytes, ext)], max_tokens=max_tokens,
+        effort="low", timeout=t,
+    ))
 
 
 async def scan_document_metadata(
@@ -324,52 +312,23 @@ async def scan_document_metadata(
     ext: str,
 ) -> Dict[str, Any]:
     """
-    Use AI to extract grade/subject/chapter/title from an uploaded document.
-    Falls back to empty metadata if AI is unavailable.
+    Use Claude to extract grade/subject/chapter/title from an uploaded document.
+    Returns empty metadata if Claude is unavailable or fails — the teacher can
+    still fill the fields in by hand.
     """
-    loop = asyncio.get_running_loop()
-    clock = _ChainClock("scan")
-
-    if settings.GEMINI_API_KEY:
-        uploaded: list = []
-        try:
-            response = await clock.attempt(
-                "gemini", lambda t: _gemini_scan(loop, file_bytes, ext, _build_scan_prompt(), t, uploaded))
-            raw = response.text.strip()
-            raw = re.sub(r"^```(?:json)?\s*", "", raw)
-            raw = re.sub(r"\s*```$", "", raw)
-            return json.loads(raw)
-        except Exception as e:
-            logger.warning(f"Gemini scan failed: {e}")
-        finally:
-            await _delete_gemini_upload(loop, uploaded[0] if uploaded else None)
-
-    if settings.GROQ_API_KEY:
-        try:
-            source_text = await loop.run_in_executor(
-                None, lambda: _extract_text_from_file(file_bytes, ext)
-            )
-            prompt = _build_scan_prompt()
-            full_prompt = f"SOURCE TEXT:\n---\n{source_text[:8000]}\n---\n\n{prompt}"
-            client = _get_groq_client()
-            response = await clock.attempt("groq", lambda t: loop.run_in_executor(
-                None,
-                lambda: client.chat.completions.create(
-                    model=settings.GROQ_MODEL,
-                    messages=[{"role": "user", "content": full_prompt}],
-                    temperature=0.2,
-                    max_tokens=512,
-                    timeout=t,
-                )
-            ))
-            raw = response.choices[0].message.content.strip()
-            raw = re.sub(r"^```(?:json)?\s*", "", raw)
-            raw = re.sub(r"\s*```$", "", raw)
-            return json.loads(raw)
-        except Exception as e:
-            logger.warning(f"Groq scan failed: {e}")
-
-    return {"grade": None, "subject": None, "chapter": None, "title": None, "summary": None}
+    empty = {"grade": None, "subject": None, "chapter": None, "title": None, "summary": None}
+    if not settings.ANTHROPIC_API_KEY:
+        logger.warning("Document scan skipped: %s", ANTHROPIC_KEY_MISSING)
+        return empty
+    try:
+        raw = await _claude_scan(file_bytes, ext, _build_scan_prompt(), 2048)
+        result = json.loads(_strip_fences(raw))
+        if isinstance(result, dict):
+            return result
+        logger.warning("Claude document scan returned a non-object")
+    except Exception as e:
+        logger.warning("Claude document scan failed: %s", claude_error_reason(e))
+    return empty
 
 
 # ─── Syllabus scanning ────────────────────────────────────────────────────────
@@ -396,55 +355,20 @@ async def scan_syllabus(
     subject: str,
 ) -> List[str]:
     """
-    Use AI to extract the chapter list from a syllabus PDF for a given grade+subject.
-    Returns a list of chapter name strings.
+    Use Claude to extract the chapter list from a syllabus PDF for a given
+    grade+subject. Returns a list of chapter name strings (empty on failure).
     """
-    loop = asyncio.get_running_loop()
-    prompt = _build_syllabus_prompt(grade, subject)
-    clock = _ChainClock("scan")
-
-    if settings.GEMINI_API_KEY:
-        uploaded: list = []
-        try:
-            response = await clock.attempt(
-                "gemini", lambda t: _gemini_scan(loop, file_bytes, ext, prompt, t, uploaded))
-            raw = response.text.strip()
-            raw = re.sub(r"^```(?:json)?\s*", "", raw)
-            raw = re.sub(r"\s*```$", "", raw)
-            result = json.loads(raw)
-            if isinstance(result, list):
-                return [str(c) for c in result if c]
-        except Exception as e:
-            logger.warning(f"Gemini syllabus scan failed: {e}")
-        finally:
-            await _delete_gemini_upload(loop, uploaded[0] if uploaded else None)
-
-    if settings.GROQ_API_KEY:
-        try:
-            source_text = await loop.run_in_executor(
-                None, lambda: _extract_text_from_file(file_bytes, ext)
-            )
-            full_prompt = f"SOURCE TEXT:\n---\n{source_text[:8000]}\n---\n\n{prompt}"
-            client = _get_groq_client()
-            response = await clock.attempt("groq", lambda t: loop.run_in_executor(
-                None,
-                lambda: client.chat.completions.create(
-                    model=settings.GROQ_MODEL,
-                    messages=[{"role": "user", "content": full_prompt}],
-                    temperature=0.1,
-                    max_tokens=1024,
-                    timeout=t,
-                )
-            ))
-            raw = response.choices[0].message.content.strip()
-            raw = re.sub(r"^```(?:json)?\s*", "", raw)
-            raw = re.sub(r"\s*```$", "", raw)
-            result = json.loads(raw)
-            if isinstance(result, list):
-                return [str(c) for c in result if c]
-        except Exception as e:
-            logger.warning(f"Groq syllabus scan failed: {e}")
-
+    if not settings.ANTHROPIC_API_KEY:
+        logger.warning("Syllabus scan skipped: %s", ANTHROPIC_KEY_MISSING)
+        return []
+    try:
+        raw = await _claude_scan(file_bytes, ext, _build_syllabus_prompt(grade, subject), 4096)
+        result = json.loads(_strip_fences(raw))
+        if isinstance(result, list):
+            return [str(c) for c in result if c]
+        logger.warning("Claude syllabus scan returned a non-array")
+    except Exception as e:
+        logger.warning("Claude syllabus scan failed: %s", claude_error_reason(e))
     return []
 
 
@@ -460,7 +384,7 @@ def _build_prompt(
     has_old_papers: Optional[bool] = None,
     from_slides: bool = False,
 ) -> str:
-    # Files sent as attachments (Claude/Gemini) arrive with no text here, so
+    # Files sent to Claude as attachments arrive with no text here, so
     # those callers say which sources exist. A missing source's share of the
     # mix goes to [5] rather than inviting the model to invent it (#15).
     if has_chapter is None:
@@ -828,10 +752,10 @@ async def _generate_with_claude(
 ) -> List[Dict[str, Any]]:
     """Generate test questions with Claude.
 
-    Mirrors the Gemini path: uploads chapter + old-paper files and interleaves
-    them with role-labelling text blocks so Claude knows which source is which,
-    then appends the same `_build_prompt` instructions and parses the JSON array
-    via the shared `_parse_questions`.
+    Uploads chapter + old-paper files and interleaves them with role-labelling
+    text blocks so Claude knows which source is which, then appends the
+    `_build_prompt` instructions and parses the JSON array via
+    `_parse_questions`.
     """
     loop = asyncio.get_running_loop()
     client = _get_anthropic_client()
@@ -896,7 +820,7 @@ async def _generate_with_claude(
                                               has_old_papers=has_old_papers)})
 
         raw_text = await loop.run_in_executor(
-            None, lambda: _claude_stream_text(content, 16000, True, timeout)
+            None, lambda: _claude_stream_text(content, 32000, "high", timeout)
         )
         if not raw_text:
             raise ValueError("Claude returned an empty response.")
@@ -918,208 +842,23 @@ async def _generate_with_claude(
                 pass
 
 
-# ─── Gemini generation ────────────────────────────────────────────────────────
-
-def _upload_file_to_gemini(file_bytes: bytes, ext: str):
-    mime_type = _MIME_MAP.get(ext.lower(), "application/octet-stream")
-    tmp_path = None
-    try:
-        with tempfile.NamedTemporaryFile(suffix=f".{ext.lower()}", delete=False) as tmp:
-            tmp.write(file_bytes)
-            tmp_path = tmp.name
-        client = _get_gemini_client()
-        uploaded = client.files.upload(
-            file=tmp_path,
-            config=genai_types.UploadFileConfig(mime_type=mime_type),
-        )
-        logger.info(f"Uploaded file to Gemini: {uploaded.name}, size={len(file_bytes)} bytes")
-        return uploaded
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            os.unlink(tmp_path)
-
-
-async def _generate_with_gemini(
-    chapter_files: List[Tuple[bytes, str]],
-    old_paper_files: List[Tuple[bytes, str]],
-    syllabus_chapters: List[str],
-    params: Any,
-    timeout: Optional[float] = None,
-) -> List[Dict[str, Any]]:
-    loop = asyncio.get_running_loop()
-    all_uploaded: List[Any] = []
-    try:
-        # Upload chapter files
-        chapter_uploaded = []
-        for file_bytes, ext in chapter_files:
-            if not file_bytes:
-                continue
-            uf = await loop.run_in_executor(
-                None, lambda fb=file_bytes, e=ext: _upload_file_to_gemini(fb, e)
-            )
-            chapter_uploaded.append(uf)
-            all_uploaded.append(uf)
-
-        # Upload old paper files
-        old_paper_uploaded = []
-        for file_bytes, ext in old_paper_files:
-            if not file_bytes:
-                continue
-            uf = await loop.run_in_executor(
-                None, lambda fb=file_bytes, e=ext: _upload_file_to_gemini(fb, e)
-            )
-            old_paper_uploaded.append(uf)
-            all_uploaded.append(uf)
-
-        # Build interleaved content parts so Gemini understands source roles
-        content_parts: List[Any] = []
-
-        if chapter_uploaded:
-            content_parts.append(
-                f"━━━ CHAPTER PDF ━━━\n"
-                f"Document(s) for chapter '{params.chapter}' ({params.subject}, Grade {params.grade} ICSE).\n"
-                f"Read the ENTIRE document. You need TWO things from it:\n"
-                f"  [BACK EXERCISES] Sections near the END labelled 'Exercises', 'Questions',\n"
-                f"    'Review Questions', 'Self Assessment', 'Think and Answer', 'Practice Questions',\n"
-                f"    or any numbered Q.1, Q.2... list — the source for categories [2] (exact)\n"
-                f"    and [4] (same style).\n"
-                f"  [THEORY] Definitions, laws, concepts from the main chapter body —\n"
-                f"    used for category [5], fully AI-generated."
-            )
-            content_parts.extend(chapter_uploaded)
-
-        if old_paper_uploaded:
-            content_parts.append(
-                f"━━━ OLD TEST PAPERS ━━━\n"
-                f"Old/past test papers for {params.subject} Grade {params.grade}.\n"
-                f"⚠️  These contain questions from MULTIPLE chapters.\n"
-                f"    ONLY use questions specifically about '{params.chapter}' — ignore all others.\n"
-                f"The source for categories [1] (exact copies of old-paper questions about\n"
-                f"'{params.chapter}') and [3] (same style)."
-            )
-            content_parts.extend(old_paper_uploaded)
-
-        if syllabus_chapters:
-            content_parts.append(
-                f"━━━ SYLLABUS SCOPE (reference only) ━━━\n"
-                f"All chapters in {params.subject} Grade {params.grade}: "
-                f"{', '.join(syllabus_chapters)}\n"
-                f"The test is for: '{params.chapter}' ONLY."
-            )
-
-        # Append the generation prompt
-        prompt = _build_prompt(params, syllabus_chapters=syllabus_chapters,
-                               has_chapter=bool(chapter_uploaded),
-                               has_old_papers=bool(old_paper_uploaded))
-        content_parts.append(prompt)
-
-        client = _get_gemini_client()
-        response = await loop.run_in_executor(
-            None,
-            lambda: client.models.generate_content(
-                model=settings.GEMINI_MODEL,
-                contents=content_parts,
-                config=_gemini_config(_GEMINI_GENERATION_CONFIG, timeout),
-            ),
-        )
-        # response.text raises ValueError if the response was blocked by safety
-        # filters. Catch that and surface a useful message.
-        try:
-            raw_text = response.text
-        except ValueError as ve:
-            finish = (
-                response.candidates[0].finish_reason
-                if response.candidates else "unknown"
-            )
-            raise ValueError(f"Gemini response blocked (finish_reason={finish}): {ve}") from ve
-        if not raw_text:
-            raise ValueError("Gemini returned an empty response.")
-        questions = _parse_questions(raw_text, params,
-                                     has_chapter=bool(chapter_uploaded),
-                                     has_old_papers=bool(old_paper_uploaded))
-        logger.info(
-            f"Gemini generated {len(questions)} questions "
-            f"(chapter files: {len(chapter_uploaded)}, old papers: {len(old_paper_uploaded)})"
-        )
-        return questions
-    finally:
-        client = _get_gemini_client()
-        for uf in all_uploaded:
-            try:
-                await loop.run_in_executor(
-                    None, lambda f=uf: client.files.delete(name=f.name)
-                )
-            except Exception:
-                pass
-
-
-# ─── Groq generation ──────────────────────────────────────────────────────────
-
-async def _generate_with_groq(
-    chapter_files: List[Tuple[bytes, str]],
-    old_paper_files: List[Tuple[bytes, str]],
-    syllabus_chapters: List[str],
-    params: Any,
-    timeout: Optional[float] = None,
-) -> List[Dict[str, Any]]:
-    loop = asyncio.get_running_loop()
-
-    # Extract text from chapter files
-    chapter_text = ""
-    for file_bytes, ext in chapter_files:
-        if file_bytes:
-            text = await loop.run_in_executor(
-                None, lambda fb=file_bytes, e=ext: _extract_text_from_file(fb, e)
-            )
-            chapter_text += text + "\n"
-
-    # Extract text from old paper files
-    old_paper_text = ""
-    for file_bytes, ext in old_paper_files:
-        if file_bytes:
-            text = await loop.run_in_executor(
-                None, lambda fb=file_bytes, e=ext: _extract_text_from_file(fb, e)
-            )
-            old_paper_text += text + "\n"
-
-    prompt = _build_prompt(
-        params,
-        chapter_text=chapter_text,
-        old_paper_text=old_paper_text,
-        syllabus_chapters=syllabus_chapters,
-    )
-    client = _get_groq_client()
-
-    response = await loop.run_in_executor(
-        None,
-        lambda: client.chat.completions.create(
-            model=settings.GROQ_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.4,
-            max_tokens=16384,
-            timeout=timeout,
-        )
-    )
-    raw = response.choices[0].message.content
-    questions = _parse_questions(raw, params,
-                                 has_chapter=bool(chapter_text.strip()),
-                                 has_old_papers=bool(old_paper_text.strip()))
-    logger.info(f"Groq generated {len(questions)} questions")
-    return questions
-
-
-# ─── Main entry point ─────────────────────────────────────────────────────────
+# ─── Main entry points ────────────────────────────────────────────────────────
 
 def _require_questions(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Treat an answer with nothing usable in it as a provider failure.
+    """Treat an answer with nothing usable in it as a failure.
 
-    `_parse_questions` drops blank and link-bearing questions, so a provider can
-    return well-formed JSON that yields none. Raising here lets the chain try the
-    next provider instead of saving a test with no questions.
+    `_parse_questions` drops blank and link-bearing questions, so Claude can
+    return well-formed JSON that yields none. Raising here stops the app from
+    saving a test with no questions.
     """
     if not questions:
         raise ValueError("returned no usable questions")
     return questions
+
+
+def _generation_failed(exc: Exception) -> RuntimeError:
+    """The one error both generators raise, with Claude's reason in plain words."""
+    return RuntimeError("AI question generation failed. Claude: " + claude_error_reason(exc))
 
 
 async def generate_test_questions(
@@ -1129,49 +868,21 @@ async def generate_test_questions(
     params: Any,
 ) -> List[Dict[str, Any]]:
     """
-    Generate test questions. Tries Claude first, then Gemini, then Groq.
-    Raises RuntimeError with the actual error message if all fail — the
-    router surfaces this as a 500 so the teacher sees what went wrong instead
-    of silently receiving stub questions.
+    Generate test questions with Claude.
+    Raises RuntimeError with the reason in plain words if it fails or no key
+    is set — the router logs it and tells the teacher the AI is unavailable,
+    instead of silently handing them stub questions.
     """
-    errors: List[str] = []
-    clock = _ChainClock("test")
+    if not settings.ANTHROPIC_API_KEY:
+        raise RuntimeError("AI question generation failed. " + ANTHROPIC_KEY_MISSING)
     sources = (chapter_files, old_paper_files, syllabus_chapters, params)
-
-    if settings.ANTHROPIC_API_KEY:
-        try:
-            return _require_questions(await clock.attempt(
-                "claude", lambda t: _generate_with_claude(*sources, timeout=t)))
-        except Exception as e:
-            msg = f"Claude: {e}"
-            logger.warning(f"{msg}. Trying Gemini...")
-            errors.append(msg)
-    else:
-        errors.append("Claude: ANTHROPIC_API_KEY not configured")
-
-    if settings.GEMINI_API_KEY:
-        try:
-            return _require_questions(await clock.attempt(
-                "gemini", lambda t: _generate_with_gemini(*sources, timeout=t)))
-        except Exception as e:
-            msg = f"Gemini: {e}"
-            logger.warning(f"{msg}. Trying Groq...")
-            errors.append(msg)
-    else:
-        errors.append("Gemini: GEMINI_API_KEY not configured")
-
-    if settings.GROQ_API_KEY:
-        try:
-            return _require_questions(await clock.attempt(
-                "groq", lambda t: _generate_with_groq(*sources, timeout=t)))
-        except Exception as e:
-            msg = f"Groq: {e}"
-            logger.error(msg)
-            errors.append(msg)
-    else:
-        errors.append("Groq: GROQ_API_KEY not configured")
-
-    raise RuntimeError("AI question generation failed. " + " | ".join(errors))
+    try:
+        return _require_questions(await _with_time_limit(
+            "test", lambda t: _generate_with_claude(*sources, timeout=t)))
+    except Exception as e:
+        err = _generation_failed(e)
+        logger.error(str(err))
+        raise err from e
 
 
 async def generate_mcqs_from_text(
@@ -1182,92 +893,28 @@ async def generate_mcqs_from_text(
     rather than uploaded files.
 
     Used by the auto-quiz pipeline: when a teacher logs the slides they
-    taught this period, the covered slides' text is the only source. Tries
-    Gemini first, then Groq; raises RuntimeError if both fail.
+    taught this period, the covered slides' text is the only source. Raises
+    RuntimeError with the reason in plain words if Claude fails.
     """
+    if not settings.ANTHROPIC_API_KEY:
+        raise RuntimeError("AI question generation failed. " + ANTHROPIC_KEY_MISSING)
     prompt = _build_prompt(params, chapter_text=chapter_text, from_slides=True)
-    errors: List[str] = []
-    loop = asyncio.get_running_loop()
-    clock = _ChainClock("quiz")
-
-    if settings.ANTHROPIC_API_KEY:
-        try:
-            raw_text = await clock.attempt(
-                "claude", lambda t: claude_generate(prompt, max_tokens=16000, timeout=t))
-            if not raw_text:
-                raise ValueError("Claude returned an empty response.")
-            questions = _parse_questions(raw_text, params, has_chapter=False, has_old_papers=False)
-            logger.info(f"Claude generated {len(questions)} questions from text")
-            return _require_questions(questions)
-        except Exception as e:
-            msg = f"Claude: {e}"
-            logger.warning(f"{msg}. Trying Gemini...")
-            errors.append(msg)
-    else:
-        errors.append("Claude: ANTHROPIC_API_KEY not configured")
-
-    if settings.GEMINI_API_KEY:
-        try:
-            client = _get_gemini_client()
-            response = await clock.attempt("gemini", lambda t: loop.run_in_executor(
-                None,
-                lambda: client.models.generate_content(
-                    model=settings.GEMINI_MODEL,
-                    contents=[prompt],
-                    config=_gemini_config(_GEMINI_GENERATION_CONFIG, t),
-                ),
-            ))
-            try:
-                raw_text = response.text
-            except ValueError as ve:
-                finish = (
-                    response.candidates[0].finish_reason
-                    if response.candidates else "unknown"
-                )
-                raise ValueError(
-                    f"Gemini response blocked (finish_reason={finish}): {ve}"
-                ) from ve
-            if not raw_text:
-                raise ValueError("Gemini returned an empty response.")
-            questions = _parse_questions(raw_text, params, has_chapter=False, has_old_papers=False)
-            logger.info(f"Gemini generated {len(questions)} questions from text")
-            return _require_questions(questions)
-        except Exception as e:
-            msg = f"Gemini: {e}"
-            logger.warning(f"{msg}. Trying Groq...")
-            errors.append(msg)
-    else:
-        errors.append("Gemini: GEMINI_API_KEY not configured")
-
-    if settings.GROQ_API_KEY:
-        try:
-            client = _get_groq_client()
-            response = await clock.attempt("groq", lambda t: loop.run_in_executor(
-                None,
-                lambda: client.chat.completions.create(
-                    model=settings.GROQ_MODEL,
-                    messages=[{"role": "user", "content": prompt}],
-                    temperature=0.4,
-                    max_tokens=16384,
-                    timeout=t,
-                ),
-            ))
-            raw = response.choices[0].message.content
-            questions = _parse_questions(raw, params, has_chapter=False, has_old_papers=False)
-            logger.info(f"Groq generated {len(questions)} questions from text")
-            return _require_questions(questions)
-        except Exception as e:
-            msg = f"Groq: {e}"
-            logger.error(msg)
-            errors.append(msg)
-    else:
-        errors.append("Groq: GROQ_API_KEY not configured")
-
-    raise RuntimeError("AI question generation failed. " + " | ".join(errors))
+    try:
+        raw_text = await _with_time_limit(
+            "quiz", lambda t: claude_generate(prompt, max_tokens=32000, timeout=t))
+        if not raw_text:
+            raise ValueError("Claude returned an empty response.")
+        questions = _parse_questions(raw_text, params, has_chapter=False, has_old_papers=False)
+        logger.info(f"Claude generated {len(questions)} questions from text")
+        return _require_questions(questions)
+    except Exception as e:
+        err = _generation_failed(e)
+        logger.error(str(err))
+        raise err from e
 
 
 def _generate_stub_questions(params: Any) -> List[Dict[str, Any]]:
-    """Fallback stub questions when all AI providers are unavailable."""
+    """Placeholder questions, for callers that explicitly ask for stubs (not used as a fallback)."""
     questions = []
     q_id = 1
     subject = params.subject

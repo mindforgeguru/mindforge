@@ -1569,7 +1569,7 @@ class ApiClient {
 
   // ── Auto-presentations ───────────────────────────────────────────────────
 
-  /// Upload a chapter PDF. Backend kicks off Gemini in the background and
+  /// Upload a chapter PDF. Backend kicks off Claude in the background and
   /// returns immediately with status=PROCESSING. Poll getPresentation(id)
   /// or listen on WebSocket `presentation_ready` for completion.
   Future<Map<String, dynamic>> uploadChapterPresentation({

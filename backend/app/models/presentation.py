@@ -46,7 +46,7 @@ class ChapterPresentation(TenantMixin, Base):
     # Optional FK to ChapterDocument when the presentation was created from
     # an existing chapter PDF in the school-wide chapter database. NULL when
     # the teacher uploaded a fresh PDF via /upload. Used as the dedupe key
-    # by POST /from-chapter so two teachers don't trigger Gemini twice for
+    # by POST /from-chapter so two teachers don't trigger Claude twice for
     # the same chapter.
     source_chapter_document_id: Mapped[Optional[int]] = mapped_column(
         Integer,

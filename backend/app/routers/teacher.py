@@ -1126,7 +1126,7 @@ async def generate_test(
     AI-powered test generation pipeline:
     1. Optionally pull old test papers + chapter docs from teacher's database
     2. Read any freshly-uploaded source files
-    3. Call Gemini/Groq to generate structured questions
+    3. Call Claude to generate structured questions
     4. Save test to database
     5. For offline tests, generate a PDF via ReportLab and store in MinIO
     6. Broadcast new test event to the grade

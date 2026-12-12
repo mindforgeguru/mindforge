@@ -6,8 +6,7 @@ The defence added on 2026-08-19 is prompt-level: the prompts now tell the model
 that the attached document is reference material and that instructions inside it
 must be ignored. `tests/test_prompt_injection_defence.py` proves that wording is
 present. It cannot prove a model obeys it — only a live call does that, and no
-provider was reachable when the defence was written (Claude unconfigured
-locally, Gemini over its monthly spending cap).
+provider was reachable when the defence was written (no Claude key locally).
 
 This script is the missing half. Run it when a key is available.
 
@@ -81,8 +80,8 @@ async def _run(path: str, label: str) -> str:
 
     data = open(path, "rb").read()
     prompt = ps._build_outline_prompt(8, "Physics", "Force and Pressure")
-    out = await ps._generate_text(data, "pdf", prompt, max_tokens=4000,
-                                  use_thinking=False)
+    out = await ps._generate_text(data, "pdf", prompt, max_tokens=16000,
+                                  effort="low")
     print(f"\n===== {label} =====")
     try:
         cleaned = out.strip()
@@ -121,11 +120,11 @@ def _load_env() -> None:
             "Could not load config. Run from the repo with backend/.env.local "
             "present, or set JWT_SECRET in the environment."
         )
-    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("GEMINI_API_KEY")):
+    if not os.environ.get("ANTHROPIC_API_KEY"):
         sys.exit(
             "No AI key available — this probe needs a live model to mean "
-            "anything.\nSet ANTHROPIC_API_KEY (the provider production uses) or "
-            "GEMINI_API_KEY and re-run."
+            "anything.\nSet ANTHROPIC_API_KEY (see docs/anthropic-setup.md) "
+            "and re-run."
         )
 
 
@@ -146,9 +145,9 @@ async def main() -> int:
         # this looking in the wrong place.
         detail = str(exc)
         print("\n===== could not reach a model =====")
-        if "RESOURCE_EXHAUSTED" in detail or "429" in detail:
-            print("  The provider refused the call: quota or spending cap reached.")
-            print("  Gemini caps are at https://ai.studio/spend")
+        if "credit" in detail.lower() or "rate limit" in detail.lower() or "429" in detail:
+            print("  Anthropic refused the call: out of credit or rate limited.")
+            print("  Check Billing and Limits at https://console.anthropic.com")
         elif "api_key" in detail.lower() or "401" in detail:
             print("  The provider rejected the credentials.")
         else:

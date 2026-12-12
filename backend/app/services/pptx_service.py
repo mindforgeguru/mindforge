@@ -1,7 +1,7 @@
 """
 Parse an uploaded PowerPoint (.pptx) deck into MindForge slides.
 
-Unlike presentation_service (which asks Gemini to *write* slides from a
+Unlike presentation_service (which asks Claude to *write* slides from a
 chapter PDF), this module reads the slides the teacher already authored in
 PowerPoint / Google Slides (exported as .pptx) and maps each one onto the
 same {title, body_md, speaker_notes} shape the rest of the presentation

@@ -224,8 +224,8 @@ heading(s, "From a PDF chapter to a live test in under 2 minutes")
 # pipeline steps
 steps = [
     ("1", "Upload", "Teacher uploads a PDF\nor image of a chapter"),
-    ("2", "OCR", "PyMuPDF + Tesseract\nextract the text"),
-    ("3", "Generate", "Gemini 2.5 Flash drafts\nMCQ + short-answer\n(Groq LLaMA 3.3 fallback)"),
+    ("2", "Read", "Claude reads the\nPDF or image directly"),
+    ("3", "Generate", "Claude drafts\nMCQ + short-answer\nquestions"),
     ("4", "Review", "Teacher edits &\npublishes"),
     ("5", "Auto-grade", "Objective graded instantly;\nsubjective on one screen"),
 ]
@@ -474,7 +474,7 @@ para(tf, "MIND FORGE", 46, WHITE, bold=True, first=True, space_after=10)
 para(tf, "AI assessment, attendance, fees and parent visibility —", 22, GREY, space_after=2)
 para(tf, "in one mobile app, secured for minors' data.", 22, GREY)
 tb, tf = textbox(s, Inches(0.9), Inches(4.5), Inches(11.5), Inches(1.6))
-para(tf, "Built end-to-end:  Flutter + FastAPI · Gemini AI · PostgreSQL / Redis / MinIO · Docker.",
+para(tf, "Built end-to-end:  Flutter + FastAPI · Claude AI · PostgreSQL / Redis / MinIO · Docker.",
      16, AMBER, bold=True, first=True, space_after=14)
 para(tf, "Thank you — happy to take questions, or run a live demo.", 18, WHITE, bold=True)
 tb, tf = textbox(s, Inches(0.9), SH - Inches(0.85), Inches(11.5), Inches(0.5))

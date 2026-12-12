@@ -1,9 +1,7 @@
 FROM python:3.11-slim
 
-# Install system dependencies for Tesseract OCR and other tools
+# Install system dependencies (PDF tools, fonts, build tools)
 RUN apt-get update && apt-get install -y \
-    tesseract-ocr \
-    tesseract-ocr-eng \
     libpoppler-cpp-dev \
     poppler-utils \
     fonts-dejavu-core \

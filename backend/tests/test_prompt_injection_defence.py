@@ -18,7 +18,7 @@ as data, no instruction to ignore directions found inside it.
 **What these tests do and do not prove.** They check the defensive framing is
 present and survives edits. They do NOT prove a model obeys it — that needs a
 live call, and no provider was reachable when this was written (Claude
-unconfigured locally, Gemini over its spending cap). `scripts/probe_prompt_injection.py`
+unconfigured locally). `scripts/probe_prompt_injection.py`
 runs the empirical half when a key is available. Until it has been run, treat
 this as a mitigation with unverified efficacy, not a solved problem.
 """

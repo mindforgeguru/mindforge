@@ -127,8 +127,8 @@ Do these in order. Stop if any fails.
      Optionally `OWNER_SEED_USERNAME`.
    - **Confirm** the rest are present and production values:
      `APP_ENV=production`, `BACKEND_PUBLIC_URL=https://api.mindforge.guru`,
-     `SENTRY_DSN`, the AI keys (Claude is the primary provider, then Gemini,
-     then Groq), the MinIO and Redis settings, `FIREBASE_CREDENTIALS_JSON`.
+     `SENTRY_DSN`, `ANTHROPIC_API_KEY` (on `create_school` Claude is the only AI provider;
+     `GEMINI_*`/`GROQ_*` are no longer read, see `docs/anthropic-setup.md`), the MinIO and Redis settings, `FIREBASE_CREDENTIALS_JSON`.
      `backend/app/core/config.py` has the same settings fields on both branches;
      the new requirement is only the owner seed.
 

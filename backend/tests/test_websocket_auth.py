@@ -73,7 +73,7 @@ _stub("app.core.redis_client", redis_manager=redis_mock)
 # evict the stubs and let Python re-import the real ones lazily on first
 # `from … import …`.
 for _stale in [k for k in list(sys.modules) if k.split(".")[0] in {
-    "groq", "google", "pytesseract", "reportlab", "firebase_admin",
+    "reportlab", "firebase_admin",
     "fitz", "PIL",
 }]:
     sys.modules.pop(_stale, None)

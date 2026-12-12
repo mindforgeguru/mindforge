@@ -107,7 +107,7 @@ def _require_teacher_or_admin(user: User) -> None:
 
 
 # Slide/quiz generation is the only paid-AI path in this router. Cap it
-# per-user so an accidental or abusive burst can't run up Gemini costs —
+# per-user so an accidental or abusive burst can't run up Claude costs —
 # nginx's general 120 r/m limit is far too loose for a paid endpoint.
 _AI_GEN_MAX_PER_HOUR = 20
 
@@ -409,7 +409,7 @@ async def upload_chapter(
     current_user: User = Depends(get_current_user),
 ) -> PresentationCreateResponse:
     """Upload a chapter PDF. Returns immediately with status=PROCESSING.
-    Gemini analysis + slide generation runs in the background; the client
+    Claude analysis + slide generation runs in the background; the client
     can poll GET /{id} or listen for the `presentation_ready` WebSocket
     event."""
     _require_teacher_or_admin(current_user)
@@ -490,7 +490,7 @@ async def upload_deck(
 ) -> PresentationCreateResponse:
     """Upload an existing PowerPoint (.pptx) deck to teach as-is.
 
-    Unlike /upload (chapter PDF → Gemini writes the slides), this reads the
+    Unlike /upload (chapter PDF → Claude writes the slides), this reads the
     slides the teacher already authored and stores them verbatim — no AI, so
     it returns status=READY synchronously. The deck is paced at a fixed 8
     slides per period and recommended_periods is computed as
@@ -713,7 +713,7 @@ async def create_from_chapter(
     If a presentation already exists for the chapter doc, just adopt it
     (create the caller's teacher_progress row) and return its id. If not,
     create a new ChapterPresentation pointing at the chapter doc's
-    file_key and kick off Gemini generation in the background. Either
+    file_key and kick off Claude generation in the background. Either
     way, the caller ends up with a teacher_progress row pointing at the
     deck.
     """
@@ -766,7 +766,7 @@ async def create_from_chapter(
             presentation_id=existing.id, status=existing.status.value
         )
 
-    # No existing deck → this path kicks off a paid Gemini generation, so
+    # No existing deck → this path kicks off a paid Claude generation, so
     # enforce the per-user quota here (cache-hit adoptions above are free and
     # intentionally not counted).
     await _enforce_ai_generation_quota(current_user)

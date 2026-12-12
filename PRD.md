@@ -49,7 +49,7 @@ There is no single, affordable platform that ties AI-driven assessment, attendan
 ### 4.1 AI Test Generation (Differentiator)
 
 - Teacher uploads a PDF or image of chapter content.
-- The system runs OCR (PyMuPDF + Tesseract), then uses **Google Gemini 2.5 Flash** (with a **Groq LLaMA 3.3-70B** fallback) to generate structured multiple-choice and short-answer questions.
+- **Anthropic Claude** reads the uploaded file directly (no OCR step) and generates structured multiple-choice and short-answer questions.
 - Teacher reviews, edits, and publishes. The whole loop is < 2 minutes.
 
 ### 4.2 Strict Single-Attempt Online Tests
@@ -147,8 +147,8 @@ Authentication is **MPIN-based** (4-digit PIN over JWT) — chosen because the t
 - **MinIO** (S3-compatible) for object storage — 4 buckets: tests, profiles, PDFs, database files
 - **Firebase Admin SDK** for FCM
 - **ReportLab** for PDF generation
-- **PyMuPDF + Tesseract** for OCR
-- **Google Gemini 2.5 Flash** + **Groq LLaMA 3.3-70B** for AI question generation
+- **PyMuPDF** for PDF checks
+- **Anthropic Claude** (the only AI provider) for question, quiz and slide generation
 - WebSocket endpoint at `/ws/{user_id}` for real-time updates
 
 ### 6.3 Deployment
@@ -213,7 +213,7 @@ User, StudentProfile, TeacherProfile, Homework, Test, TestSubmission, Grade, Att
 
 **Mobile:** Flutter, Riverpod, go_router, Dio, Firebase Messaging
 **Backend:** FastAPI, SQLAlchemy 2.0 async, PostgreSQL, Redis, MinIO
-**AI:** Google Gemini 2.5 Flash + Groq LLaMA 3.3-70B fallback
-**OCR/PDF:** PyMuPDF, Tesseract, ReportLab
+**AI:** Anthropic Claude (only provider)
+**PDF:** PyMuPDF, ReportLab
 **Notifications:** Firebase Cloud Messaging
 **Infra:** Docker Compose, Nginx
