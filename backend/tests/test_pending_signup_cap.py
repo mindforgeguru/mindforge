@@ -23,20 +23,21 @@ def _db(pending, parent_exists):
         r.scalar_one_or_none.return_value = value
         return r
     db = MagicMock()
-    db.execute = AsyncMock(side_effect=[result(None), result(pending),
+    db.execute = AsyncMock(side_effect=[result([8, 9, 10]), result(pending),
                                         result(1 if parent_exists else None)])
     return db
 
 
 def _run(pending, role="teacher", parent_exists=False, cap=100):
-    payload = SimpleNamespace(role=role, parent_username="p" if role == "student" else None)
+    payload = SimpleNamespace(role=role, grade=9 if role == "student" else None,
+                              parent_username="p" if role == "student" else None)
     # Models are stubs in unit tests, so the query itself is mocked; the live
     # check (QA log) covers the SQL.
     with patch.object(auth.settings, "PENDING_SIGNUPS_CAP", cap), \
          patch.object(auth, "select", MagicMock()), \
          patch.object(auth, "sa_func", MagicMock()):
         asyncio.run(auth._refuse_when_pending_full(
-            _db(pending, parent_exists), SimpleNamespace(id=1), payload))
+            _db(pending, parent_exists), SimpleNamespace(id=1, name="S"), payload))
 
 
 def test_room_left_is_allowed():

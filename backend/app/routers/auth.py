@@ -213,7 +213,17 @@ async def _refuse_when_pending_full(db: AsyncSession, school, payload) -> None:
     accounts. The school row is locked so sign-ups arriving together can't
     all pass the count; it is released when the sign-up commits.
     """
-    await db.execute(select(School.id).where(School.id == school.id).with_for_update())
+    offered = (await db.execute(
+        select(School.grades_offered).where(School.id == school.id).with_for_update()
+    )).scalar_one()
+    # Re-checked under the lock: the admin may have just dropped this grade
+    # (they take the same lock), which would leave the student in no grade.
+    if (payload.role == "student" and payload.grade is not None
+            and offered is not None and payload.grade not in offered):
+        raise HTTPException(
+            status_code=422,
+            detail=f"{school.name} doesn't have a Grade {payload.grade}.",
+        )
     pending = (await db.execute(
         select(sa_func.count()).select_from(User).where(
             User.school_id == school.id,

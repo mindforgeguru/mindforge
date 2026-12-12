@@ -7,6 +7,7 @@ import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/providers/school_logo_provider.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/error_view.dart';
 import '../providers/admin_provider.dart';
 import '../widgets/admin_scaffold.dart';
@@ -507,6 +508,19 @@ class _GradesTaughtCardState extends ConsumerState<_GradesTaughtCard> {
     final next = current.contains(grade)
         ? (current.where((g) => g != grade).toList())
         : ([...current, grade]..sort());
+    // Removing a grade deletes its timetable from today on (server side), and
+    // these chips save on tap, so a slip must not cost a built timetable.
+    if (current.contains(grade)) {
+      final ok = await showConfirmDialog(
+        context,
+        title: 'Stop teaching Grade $grade?',
+        message: 'Grade $grade will disappear from grade pickers and '
+            'registration, and its timetable from today onwards will be '
+            'deleted. Past periods, homework, tests and fees are kept.',
+        confirmLabel: 'Remove Grade $grade',
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() => _saving = true);
     try {
       await ref.read(apiClientProvider).setSchoolGrades(next);

@@ -144,7 +144,13 @@ async def update_school_grades(
     current_admin: User = Depends(get_current_admin),
 ):
     """Set which grades this school teaches (#5). A grade that still has
-    students can't be dropped."""
+    students can't be dropped. A dropped grade's timetable from today on is
+    removed; its past periods, homework, tests and fees stay as history."""
+    # Lock the school first: sign-up locks it too, so a student can't register
+    # into a grade between the count below and the change.
+    school = (await db.execute(
+        select(School).where(School.id == current_admin.school_id).with_for_update()
+    )).scalar_one()
     counts = dict((await db.execute(
         select(StudentProfile.grade, sqlfunc.count(User.id))
         .join(User, User.id == StudentProfile.user_id)
@@ -157,14 +163,31 @@ async def update_school_grades(
         grades = checked_grades_offered(payload.grades, counts)
     except GradesOfferedError as e:
         raise HTTPException(status_code=422, detail=str(e))
-    school = (await db.execute(
-        select(School).where(School.id == current_admin.school_id)
-    )).scalar_one()
     before = list(school.grades_offered or [])
     school.grades_offered = grades
+    dropped = sorted(set(before) - set(grades))
+    cut_rows = 0
+    if dropped:
+        # QA 2026-12-12: a dropped grade's future periods stayed, still blocked
+        # their teachers ("already has Grade 10 in period 1"), and couldn't be
+        # cleared because the timetable screen no longer offers that grade.
+        # Same rule as cutting periods per day: past days keep theirs.
+        cut = await db.execute(
+            delete(TimetableSlot).where(
+                TimetableSlot.school_id == current_admin.school_id,
+                TimetableSlot.grade.in_(dropped),
+                TimetableSlot.slot_date >= school_today(),
+            )
+        )
+        cut_rows = cut.rowcount or 0
     await _audit(db, current_admin.id, "update_school_grades", "school", school.id,
-                 {"before": before, "after": grades})
+                 {"before": before, "after": grades, "future_slots_removed": cut_rows})
     await db.commit()
+    if cut_rows:
+        for g in dropped:
+            await publish_to_grade(
+                db, school_id=current_admin.school_id, grade=g, include_staff=True,
+                payload={"event": "timetable_updated", "grade": g, "deleted": True})
     return {"grades_offered": grades}
 
 
