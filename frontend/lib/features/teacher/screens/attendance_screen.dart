@@ -666,7 +666,7 @@ class _TeacherAttendanceScreenState
 
                         // ── Already-submitted banner ───────────────
                         if (alreadySubmitted)
-                          _SubmittedBanner(dateStr: _dateStr, period: _selectedPeriod),
+                          _SubmittedBanner(date: _selectedDate, period: _selectedPeriod),
 
                         // ── Student list + action buttons at bottom ─
                         Expanded(
@@ -1033,10 +1033,17 @@ class _StudentTile extends StatelessWidget {
 
 // ── Already-submitted banner ───────────────────────────────────────────────
 
+/// The note over attendance that was already taken. The date reads like the
+/// picker above it, which showed "12 Dec 2026" over "… on 2026-12-12".
+String submittedNote(int period, DateTime date) =>
+    'Attendance already submitted for Period $period on '
+    '${DateFormat('dd MMM yyyy').format(date)}. '
+    'Make changes below and tap Update to save.';
+
 class _SubmittedBanner extends StatelessWidget {
-  final String dateStr;
+  final DateTime date;
   final int period;
-  const _SubmittedBanner({required this.dateStr, required this.period});
+  const _SubmittedBanner({required this.date, required this.period});
 
   @override
   Widget build(BuildContext context) {
@@ -1061,8 +1068,7 @@ class _SubmittedBanner extends StatelessWidget {
           SizedBox(width: R.sp(context, 8, min: 6, max: 10)),
           Expanded(
             child: Text(
-              'Attendance already submitted for Period $period on $dateStr. '
-              'Make changes below and tap Update to save.',
+              submittedNote(period, date),
               style: GoogleFonts.poppins(
                   fontSize: _fs(context, 12, min: 10, max: 13),
                   color: AppColors.accentText,

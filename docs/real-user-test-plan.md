@@ -3057,3 +3057,14 @@ Backend 1067; Flutter 412 (no code changes).
 - **One child:** Home, Attendance (December, "No records this month"), Grades (Online/Offline/Analysis empty states) and Fees all load. Fees shows Grade 9: ₹25,000 total, ₹10,000 paid, ₹15,000 due, with the 11 Dec payment. Pay says "Payment details not set up yet. Please contact the admin.", which is right because this school has none.
 - **Two children:** signed up `qag_stu2` (Grade 10) giving `qag_par` and its MPIN as the parent, and approved it. On reopening, a switcher "qag_stu · Grade 9 / qag_stu2 · Grade 10" shows above Home and Fees. Switching to `qag_stu2` showed ₹28,000 due, ₹0 paid, "No payments recorded yet."; switching back showed ₹15,000 due again. Every parent data provider follows the chosen child.
 - **Test data added (school 1000):** `qag_par` approved; student `qag_stu2` (Grade 10, MPIN 739104, linked to `qag_par`). School 1000 is suspended again.
+
+### 2026-12-12 (29) — the teacher marks attendance, the parent sees it
+
+- **Fixed (small): the "already submitted" note gave the date as "2026-12-12".** It sat right under the date picker showing "12 Dec 2026". It now reads "Attendance already submitted for Period 1 on 12 Dec 2026." App: `submittedNote` in `teacher/screens/attendance_screen.dart`; `test/unit/attendance_submitted_note_test.dart` (1). Flutter 441 passed.
+- **Checked fine:**
+  - As `qag_teach`, Attendance opened on Grade 9, today, P1, with `qag_stu` listed as Present by default. Marking them Absent and submitting showed "Attendance submitted successfully!", and the screen switched to "Update Attendance".
+  - The parent's data shows it straight away: one record (12 Dec, period 1, absent) and a summary of 1 class, 0 present, 0%.
+- **Noted, not changed:**
+  - Attendance can be marked on a Saturday at a school with no timetable at all. That may be right for schools that teach Saturdays, so I left it.
+  - The "already submitted" note is coloured like a warning (orange-red) though it is confirming something was saved.
+- **Test data (school 1000):** one attendance record, `qag_stu` absent, 12 Dec, period 1. School 1000 is suspended again.
