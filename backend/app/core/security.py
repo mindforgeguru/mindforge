@@ -37,8 +37,23 @@ def hash_mpin(mpin: str) -> str:
 
 
 def verify_mpin(plain_mpin: str, hashed_mpin: str) -> bool:
-    """Verify a plain MPIN against its bcrypt hash."""
-    return bcrypt.checkpw(plain_mpin.encode(), hashed_mpin.encode())
+    """Verify a plain MPIN against its bcrypt hash.
+
+    A stored value that isn't a bcrypt hash (hand-edited row, a blank) made
+    bcrypt raise "Invalid salt" and the sign-in a 500 (pentest 2026-12-12).
+    It can never match, so it's a wrong MPIN — after the same bcrypt work, so
+    the account's state doesn't show in the timing.
+    """
+    try:
+        return bcrypt.checkpw(plain_mpin.encode(), hashed_mpin.encode())
+    except BaseException as exc:
+        # bcrypt is Rust: a truncated "$2b$12$..." panics with pyo3's
+        # PanicException, a BaseException, so ValueError alone misses it.
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        logging.getLogger(__name__).warning("Stored MPIN hash is not a bcrypt hash")
+        bcrypt.checkpw(plain_mpin.encode(), _DUMMY_MPIN_HASH.encode())
+        return False
 
 
 # Hash of a value nobody knows, used purely to spend the same time on a login
