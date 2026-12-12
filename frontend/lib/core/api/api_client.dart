@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:meta/meta.dart';
 
 import '../security/ssl_pinning.dart';
+import '../services/notification_service.dart';
 import '../utils/constants.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
@@ -130,6 +131,14 @@ class ApiClient {
       if (refresh != null) {
         await _storage.write(key: AppConstants.refreshTokenStorageKey, value: refresh);
       }
+    } catch (_) {}
+    // Ending every session also takes the phone's push token off the account
+    // (a lost or signed-in-elsewhere phone kept getting notifications). This
+    // phone stays signed in, so put its token back. Best effort: no Firebase
+    // (tests, web without a token) only means no pushes.
+    try {
+      final push = await NotificationService.getToken();
+      if (push != null) await updateFcmToken(push);
     } catch (_) {}
   }
 

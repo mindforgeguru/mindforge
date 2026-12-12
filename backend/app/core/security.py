@@ -144,6 +144,11 @@ def revoke_all_sessions(user) -> None:
     must not outlive the MPIN.
     """
     user.tokens_valid_after = datetime.now(timezone.utc)
+    # The push token too: after an admin's MPIN reset or a stolen refresh
+    # token, the old phone's sign-in died but it kept getting the account's
+    # notifications (absences, tests, fees) (QA 2026-12-12). The phone that
+    # stays signed in re-registers its token (the app's reissued-session path).
+    user.fcm_token = None
 
 
 def issue_session(user) -> dict:
