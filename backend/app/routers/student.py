@@ -51,7 +51,7 @@ from app.models.homework import Homework, HomeworkCompletion, Broadcast
 from app.models.fees import FeeStructure, FeePayment, PaymentInfo
 from app.schemas.fees import FeePaymentResponse, PaymentInfoResponse
 from app.services import storage_service, xp_service
-from app.services.realtime_service import publish_to_school
+from app.services.realtime_service import publish_to_grade
 from app.core.cache import (
     get_student_profile_cached,
     get_timetable_config_cached,
@@ -650,11 +650,13 @@ async def _finalize_submission(
     if expected and expected <= finalized_ids:
         test.is_graded = True
         await db.commit()
-        # Same event the teacher-side grading path emits — scoped to the
-        # school so it doesn't wake every tenant on the instance.
-        await publish_to_school(
+        # Same event the teacher-side grading path emits, to the same people:
+        # the test's grade (students and parents) and staff.
+        await publish_to_grade(
             db,
             school_id=test.school_id,
+            grade=test.grade,
+            include_staff=True,
             payload={"event": "test_completed", "test_id": test.id},
         )
 

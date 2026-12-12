@@ -1872,7 +1872,8 @@ async def save_offline_grades(
     )).scalar_one() > 0
     # Plain values from here on: the XP calls below commit, and on a racing
     # duplicate award they roll back, which expires every loaded row.
-    school_id, subject, total_marks = test.school_id, test.subject, test.total_marks
+    school_id, subject, total_marks, test_grade = (
+        test.school_id, test.subject, test.total_marks, test.grade)
     saved = [(e.student_id, e.marks_obtained) for e in payload.grades]
     await db.commit()
 
@@ -1917,11 +1918,14 @@ async def save_offline_grades(
                 "payload": {"event": "child_grade_deleted", "test_id": test_id},
             })
 
-    # Broadcast completed status to this school's clients (teachers, students,
-    # parents). Scoped to the school so other tenants aren't woken up.
-    await publish_to_school(
+    # Tell the test's grade (students and parents) and staff. Every marks
+    # save sent this to the whole school (QA 2026-12-12), so each correction
+    # made every phone in every grade refetch its tests.
+    await publish_to_grade(
         db,
         school_id=school_id,
+        grade=test_grade,
+        include_staff=True,
         payload={
             "event": "test_completed",
             "test_id": test_id,
