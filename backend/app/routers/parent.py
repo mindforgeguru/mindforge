@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 
+from app.core.fee_math import balance_due
 from app.core.payment_details import payable
 from app.core.optional_subjects import hide_untaken
 from app.core.database import get_db
@@ -379,7 +380,7 @@ async def get_child_fees(
         .order_by(FeePayment.paid_at.desc())
     )
     payments = payments_result.scalars().all()
-    total_paid = sum(p.amount for p in payments)
+    total_paid = round(sum(p.amount for p in payments), 2)
 
     # Fetch all payment options and resolve QR presigned URLs
     pi_result = await db.execute(
@@ -403,7 +404,7 @@ async def get_child_fees(
         grade=profile.grade,
         total_fee=total_fee,
         total_paid=total_paid,
-        balance_due=max(0.0, total_fee - total_paid),
+        balance_due=balance_due(total_fee, total_paid),
         fee_set=structure is not None,
         base_amount=base_amount,
         economics_fee=economics_fee,
@@ -689,10 +690,10 @@ async def get_parent_dashboard_summary(
     payments = (await db.execute(
         select(FeePayment).where(FeePayment.student_id == profile.user_id).order_by(FeePayment.paid_at.desc())
     )).scalars().all()
-    total_paid = sum(p.amount for p in payments)
+    total_paid = round(sum(p.amount for p in payments), 2)
     child_fees = StudentFeeSummary(
         student_id=profile.user_id, academic_year=academic_year, grade=profile.grade,
-        total_fee=total_fee, total_paid=total_paid, balance_due=max(0.0, total_fee - total_paid),
+        total_fee=total_fee, total_paid=total_paid, balance_due=balance_due(total_fee, total_paid),
         fee_set=structure is not None,
         base_amount=base_amount, economics_fee=economics_fee,
         computer_fee=computer_fee, ai_fee=ai_fee,

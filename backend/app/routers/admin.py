@@ -1301,7 +1301,7 @@ async def get_all_fee_summaries(
             total_fee = 0.0
 
         payments = payments_by_student.get(user.id, [])
-        total_paid = sum(float(p.amount) for p in payments)
+        total_paid = round(sum(float(p.amount) for p in payments), 2)
 
         summaries.append({
             "student_id": user.id,
@@ -1578,6 +1578,7 @@ async def _refuse_overpayment(db: AsyncSession, school_id: int, profile,
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
+                "This fee is already paid in full." if outstanding <= 0 else
                 f"Payment exceeds the outstanding balance of "
                 f"₹{inr(outstanding)}. Enter ₹{inr(outstanding)} or less."
             ),
@@ -2289,7 +2290,7 @@ async def download_pending_fees_report(
             total_fee = 0.0
 
         payments = payments_by_student.get(user.id, [])
-        total_paid = sum(float(p.amount) for p in payments)
+        total_paid = round(sum(float(p.amount) for p in payments), 2)
 
         summaries.append({
             "student_id": user.id,
@@ -2297,7 +2298,7 @@ async def download_pending_fees_report(
             "grade": profile.grade,
             "total_fee": total_fee,
             "total_paid": total_paid,
-            "balance_due": max(0.0, total_fee - total_paid),
+            "balance_due": balance_due(total_fee, total_paid),
             "fee_set": fs is not None,
         })
 
@@ -2361,7 +2362,7 @@ async def download_student_ledger(
         select(FeePayment).where(FeePayment.student_id == user.id).order_by(FeePayment.paid_at)
     )
     payments = payments_result.scalars().all()
-    total_paid = sum(float(p.amount) for p in payments)
+    total_paid = round(sum(float(p.amount) for p in payments), 2)
 
     # Build fee breakdown
     fee_breakdown = []
@@ -2380,7 +2381,7 @@ async def download_student_ledger(
         "grade": profile.grade,
         "total_fee": total_fee,
         "total_paid": total_paid,
-        "balance_due": max(0.0, total_fee - total_paid),
+        "balance_due": balance_due(total_fee, total_paid),
         "refund_due": refund_due(total_fee, total_paid, fee_set=fs is not None),
         "fee_set": fs is not None,
         "fee_breakdown": fee_breakdown,

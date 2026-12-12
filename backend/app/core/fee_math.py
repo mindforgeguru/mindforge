@@ -57,14 +57,15 @@ def refund_due(total_fee: float, total_paid: float, *, fee_set: bool = True) -> 
 
 
 def would_overpay(
-    total_fee: float, total_paid: float, new_amount, *, tolerance: float = 0.01
+    total_fee: float, total_paid: float, new_amount, *, tolerance: float = 0.005
 ) -> bool:
     """True when adding new_amount would push total paid past the total fee.
 
     Only meaningful when a fee structure exists (total_fee > 0); with no
     structure the total is 0 and there is no balance to exceed, so this
     returns False and the payment is allowed. `tolerance` absorbs float/paise
-    rounding so paying the exact balance is never rejected.
+    rounding so paying the exact balance is never rejected; half a paisa, so
+    one more paisa on a paid fee is refused (it was 0.01, QA 2026-12-13).
     """
     if total_fee <= 0:
         return False
@@ -74,7 +75,7 @@ def would_overpay(
 
 def overpaid_under(
     fee: dict, students: Iterable[tuple[str, Optional[Iterable[str]], float]],
-    *, tolerance: float = 0.01,
+    *, tolerance: float = 0.005,
 ) -> list[tuple[str, float, float]]:
     """Students who have already paid more than `fee` would charge them.
 

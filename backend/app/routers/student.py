@@ -15,6 +15,7 @@ from sqlalchemy.orm import aliased
 
 from app.core.payment_details import payable
 from app.core.numeric_answer import numeric_answer_is_correct
+from app.core.fee_math import balance_due
 from app.core.answer_text import key_alternatives, normalize_answer, true_false_value
 from app.core.mcq_key import resolve_mcq_key
 from app.core.ranking import competition_rank
@@ -1715,7 +1716,7 @@ async def get_my_fees(
         .order_by(FeePayment.paid_at.desc())
     )
     payments = payments_result.scalars().all()
-    total_paid = sum(p.amount for p in payments)
+    total_paid = round(sum(p.amount for p in payments), 2)
 
     pi_result = await db.execute(
         select(PaymentInfo)
@@ -1735,7 +1736,7 @@ async def get_my_fees(
         grade=profile.grade,
         total_fee=total_fee,
         total_paid=total_paid,
-        balance_due=max(0.0, total_fee - total_paid),
+        balance_due=balance_due(total_fee, total_paid),
         fee_set=structure is not None,
         base_amount=base_amount,
         economics_fee=economics_fee,
@@ -1916,10 +1917,10 @@ async def get_student_dashboard_summary(
     payments = (await db.execute(
         select(FeePayment).where(FeePayment.student_id == current_student.id).order_by(FeePayment.paid_at.desc())
     )).scalars().all()
-    total_paid = sum(p.amount for p in payments)
+    total_paid = round(sum(p.amount for p in payments), 2)
     fees = StudentFeeSummary(
         student_id=current_student.id, academic_year=academic_year, grade=profile.grade,
-        total_fee=total_fee, total_paid=total_paid, balance_due=max(0.0, total_fee - total_paid),
+        total_fee=total_fee, total_paid=total_paid, balance_due=balance_due(total_fee, total_paid),
         fee_set=structure is not None,
         base_amount=base_amount, economics_fee=economics_fee,
         computer_fee=computer_fee, ai_fee=ai_fee,
