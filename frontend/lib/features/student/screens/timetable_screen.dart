@@ -14,6 +14,7 @@ import '../providers/student_provider.dart';
 import '../widgets/student_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/a11y.dart';
+import '../../../core/utils/unassigned_classes.dart';
 
 class StudentTimetableScreen extends ConsumerStatefulWidget {
   const StudentTimetableScreen({super.key});
@@ -488,19 +489,21 @@ class _PeriodTile extends StatelessWidget {
                       fontSize: R.fs(context, 14, min: 12, max: 16)),
                 ),
                 if (!slot.isHoliday) ...[
-                  if (slot.teacherUsername != null) ...[
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        const Icon(Icons.person_outline,
-                            size: 13, color: AppColors.textMuted),
-                        const SizedBox(width: 4),
-                        Text(slot.teacherUsername!,
-                            style: const TextStyle(
-                                fontSize: 12, color: AppColors.textMuted)),
-                      ],
-                    ),
-                  ],
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      const Icon(Icons.person_outline,
+                          size: 13, color: AppColors.textMuted),
+                      const SizedBox(width: 4),
+                      Text(slot.teacherUsername ?? noTeacherLabel,
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                              fontStyle: isUnassignedSlot(slot)
+                                  ? FontStyle.italic
+                                  : FontStyle.normal)),
+                    ],
+                  ),
                   if (hasTime) ...[
                     const SizedBox(height: 3),
                     Row(

@@ -1085,6 +1085,13 @@ class ApiClient {
     return res.data as Map<String, dynamic>;
   }
 
+  /// A teacher's classes today or later (0 for anyone else), for the warning
+  /// before deactivating or removing them.
+  Future<int> upcomingClassCount(int userId) async {
+    final res = await _dio.get('/admin/users/$userId/upcoming-classes');
+    return ((res.data as Map<String, dynamic>)['count'] as num?)?.toInt() ?? 0;
+  }
+
   Future<void> revokeUser(int userId) async {
     await _dio.delete('/admin/users/$userId/revoke');
   }

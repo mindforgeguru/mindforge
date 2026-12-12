@@ -962,6 +962,33 @@ async def delete_all_pending_users(
     return {"deleted": deleted}
 
 
+@router.get("/users/{user_id}/upcoming-classes")
+async def upcoming_classes(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    """How many of a teacher's classes are today or later, so the app can warn
+    before deactivating or removing them: those classes stay on the timetable
+    with no teacher until someone is assigned (QA 2026-12-12)."""
+    teacher = (await db.execute(
+        select(User.id).where(User.id == user_id,
+                              User.school_id == current_admin.school_id,
+                              User.role == UserRole.teacher)
+    )).scalar_one_or_none()
+    if teacher is None:
+        return {"count": 0}
+    count = (await db.execute(
+        select(sqlfunc.count()).select_from(TimetableSlot).where(
+            TimetableSlot.school_id == current_admin.school_id,
+            TimetableSlot.teacher_id == user_id,
+            TimetableSlot.slot_date >= school_today(),
+            TimetableSlot.is_holiday.is_(False),
+        )
+    )).scalar_one()
+    return {"count": count}
+
+
 @router.delete("/users/{user_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_user(
     user_id: int,

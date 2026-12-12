@@ -37,6 +37,7 @@ import '../widgets/level_up_dialog.dart';
 import '../widgets/student_scaffold.dart';
 import '../widgets/xp_progress_bar.dart';
 import '../../../core/widgets/school_logo.dart';
+import '../../../core/utils/unassigned_classes.dart';
 
 // File-level DateFormat cache — avoids repeated object allocations in build().
 final _fmtYMD     = DateFormat('yyyy-MM-dd');
@@ -1093,7 +1094,7 @@ class _TimetableCard extends StatelessWidget {
             slot.isHoliday
                 ? (slot.comment ?? '')
                 : slot.subject?.isNotEmpty == true
-                    ? (slot.teacherUsername ?? 'Grade ${slot.grade}')
+                    ? (slot.teacherUsername ?? noTeacherLabel)
                     : '',
             style: GoogleFonts.poppins(
               fontSize: (sw * 0.024).clamp(8.5, 10.5),

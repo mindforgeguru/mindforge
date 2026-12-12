@@ -19,6 +19,7 @@ import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/a11y.dart';
+import '../../../core/utils/unassigned_classes.dart';
 
 class TeacherTimetableScreen extends ConsumerStatefulWidget {
   const TeacherTimetableScreen({super.key});
@@ -1316,15 +1317,18 @@ class _GradeSectionState extends ConsumerState<_GradeSection> {
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (slot.teacherUsername != null)
+                          if (!slot.isHoliday)
                             Row(children: [
                               const Icon(Icons.person_outline,
                                   size: 11, color: AppColors.textMuted),
                               const SizedBox(width: 3),
-                              Text(slot.teacherUsername!,
-                                  style: const TextStyle(
+                              Text(slot.teacherUsername ?? noTeacherLabel,
+                                  style: TextStyle(
                                       fontSize: 11,
-                                      color: AppColors.textMuted)),
+                                      color: AppColors.textMuted,
+                                      fontStyle: isUnassignedSlot(slot)
+                                          ? FontStyle.italic
+                                          : FontStyle.normal)),
                             ]),
                           if (times != null)
                             Row(children: [

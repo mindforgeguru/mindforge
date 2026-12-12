@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/user.dart';
+import '../../../core/utils/unassigned_classes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/widgets/error_view.dart';
@@ -1245,6 +1246,35 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
       if (confirmed != true) return;
     }
 
+    // A teacher's upcoming classes stay on the timetable with no teacher.
+    if (!newValue && widget.user.role == 'teacher') {
+      final warning = upcomingClassesWarning(
+          widget.user.username, await _upcomingClasses());
+      if (!mounted) return;
+      if (warning != null) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          useRootNavigator: false,
+          builder: (_) => AlertDialog(
+            title: const Text('Deactivate Teacher'),
+            content: Text(warning),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel')),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.error),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Deactivate'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
+    }
+
     setState(() => _toggling = true);
     try {
       final api = ref.read(apiClientProvider);
@@ -1384,14 +1414,28 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
     }
   }
 
+  /// The warning is a courtesy: if the count can't be fetched, carry on.
+  Future<int> _upcomingClasses() async {
+    try {
+      return await ref.read(apiClientProvider).upcomingClassCount(widget.user.id);
+    } catch (_) {
+      return 0;
+    }
+  }
+
   Future<void> _confirmRevoke() async {
+    final warning = widget.user.role == 'teacher'
+        ? upcomingClassesWarning(widget.user.username, await _upcomingClasses())
+        : null;
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       useRootNavigator: false,
       builder: (_) => AlertDialog(
         title: const Text('Revoke Access'),
         content: Text(
-            'Are you sure you want to permanently revoke access for "${widget.user.username}"?'),
+            'Are you sure you want to permanently revoke access for "${widget.user.username}"?'
+            '${warning == null ? '' : '\n\n$warning'}'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
