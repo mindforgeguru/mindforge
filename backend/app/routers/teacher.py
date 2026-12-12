@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, delete, func, literal_column, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.core.downloads import attachment
 from app.core.paper_marks import paper_total
 from app.core.mcq_key import clean_edited_mcq
 from app.core.attempt_policy import is_missed
@@ -1660,7 +1661,7 @@ async def download_test_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": attachment(filename)},
     )
 
 
@@ -1690,7 +1691,7 @@ async def download_answer_key_pdf(
     return Response(
         content=ak_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": attachment(filename)},
     )
 
 

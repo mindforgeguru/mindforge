@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from sqlalchemy import func as sqlfunc
 
+from app.core.downloads import attachment
 from app.core.year_label import make_year_label, next_year_label
 from app.core.grades_offered import GradesOfferedError, checked_grades_offered
 from app.core.username_guard import approved_lookalike, username_taken
@@ -2244,7 +2245,7 @@ async def download_pending_fees_report(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": attachment(filename)},
     )
 
 
@@ -2333,7 +2334,7 @@ async def download_student_ledger(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": attachment(filename)},
     )
 
 
@@ -2412,7 +2413,7 @@ def _pdf_response(pdf_bytes: bytes, filename: str) -> Response:
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": attachment(filename)},
     )
 
 
