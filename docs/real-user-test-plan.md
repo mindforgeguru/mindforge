@@ -3090,3 +3090,15 @@ Backend 1067; Flutter 412 (no code changes).
 - **Not tested, on purpose:** entering marks end to end. An offline test can only be made with the AI generator, which costs money, so this round stopped before it.
 - **Noted for the user:** a teacher who writes their own paper has no way to record its marks in the app, because offline tests only come from the generator. That would be a feature, not a fix.
 - School 1000 is suspended again.
+
+### 2026-12-12 (32) — the admin's Reports and Users on an iPhone SE
+
+- **Fixed: the Users › Active Users grade filter offered Grade 8** at a school teaching only Grades 9 and 10. It was a fixed list that round 25's school-grades fix missed. It now lists the school's grades, keeping a chosen grade if the school later stops teaching it. App: `admin/screens/users_screen.dart`; `test/widget/users_grade_filter_test.dart` (1, fails on the old code). Flutter 448 passed.
+- **Seen in the app:** the filter now shows All Grades, Grade 9 and Grade 10 only.
+- **Checked fine:**
+  - Reports (as `qag_admin`): the Pending Fees PDF lists Grade 9 `qag_stu` (₹25,000 total, ₹10,000 paid, ₹15,000 due) and Grade 10 `qag_stu2` (₹28,000 due), with a grand total of Rs.43,000.
+  - The Student Ledger PDF for `qag_stu` shows the base fee, the 11 Dec ₹10,000 payment and ₹15,000 due.
+  - The Grade 9 Attendance PDF shows 11–12 Dec with `qag_stu` 0 present, 1 absent, 0.0%, shaded as below 75%.
+  - Users: no pending approvals. Students show their grade and "Parent: qag_par". The Parent card says "Students: qag_stu, qag_stu2". Parent + Grade 10 still lists `qag_par`.
+- **Left alone:** the Timetable setting lists Grades 8, 9 and 10 on purpose, because that is where the admin chooses which grades the school teaches. The teacher's old-paper upload dialog also uses the fixed list; not changed this round.
+- School 1000 is suspended again.

@@ -1113,11 +1113,15 @@ class _ActiveUsersTabState extends ConsumerState<_ActiveUsersTab> {
                     prefixIcon: Icon(Icons.school_outlined),
                     isDense: true,
                   ),
-                  items: const [
-                    DropdownMenuItem(value: null, child: Text('All Grades')),
-                    DropdownMenuItem(value: 8, child: Text('Grade 8')),
-                    DropdownMenuItem(value: 9, child: Text('Grade 9')),
-                    DropdownMenuItem(value: 10, child: Text('Grade 10')),
+                  // The school's grades: it listed 8, 9 and 10 at a school
+                  // teaching only 9 and 10.
+                  items: [
+                    const DropdownMenuItem(
+                        value: null, child: Text('All Grades')),
+                    for (final g in pickableGrades(
+                        ref.watch(schoolGradesProvider),
+                        keep: _selectedGrade))
+                      DropdownMenuItem(value: g, child: Text('Grade $g')),
                   ],
                   onChanged: (v) => setState(() => _selectedGrade = v),
                 ),
