@@ -525,7 +525,13 @@ async def upload_syllabus(
         logger.warning(f"Syllabus AI scan failed: {e}")
         chapter_list = []
 
-    # Upsert: delete old entry for same grade+subject, then insert new
+    # Upsert: delete old entries for same grade+subject, then insert new.
+    # Taken after the AI scan, so the lock is short. Two uploads at once both
+    # inserted (QA 2026-12-12) and the next upload then failed on two rows;
+    # the teacher's row lock makes them take turns (migration 047 adds the rule).
+    await db.execute(
+        select(User.id).where(User.id == current_user.id).with_for_update()
+    )
     existing = await db.execute(
         select(SyllabusEntry).where(
             SyllabusEntry.teacher_id == current_user.id,
@@ -533,8 +539,7 @@ async def upload_syllabus(
             SyllabusEntry.subject == subject,
         )
     )
-    old = existing.scalar_one_or_none()
-    if old:
+    for old in existing.scalars().all():
         # Delete old MinIO file if present
         if old.file_key:
             try:
@@ -542,6 +547,7 @@ async def upload_syllabus(
             except Exception:
                 pass
         await db.delete(old)
+    await db.flush()  # the old row goes before the new one meets the unique rule
 
     record = SyllabusEntry(
         teacher_id=current_user.id,
