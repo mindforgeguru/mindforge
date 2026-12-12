@@ -19,6 +19,7 @@ instead of becoming spaces: a zero-width space split "mito​chondria" in two,
 and a keyboard's joiner split Hindi conjuncts ("क्‍ष" vs "क्ष"), so correct
 answers scored 0. The review now shows the server's own verdict per question.
 """
+import re
 import unicodedata
 
 _APOSTROPHES = {"'", "’", "‘", "`"}
@@ -52,3 +53,19 @@ def true_false_value(text) -> "bool | None":
     if norm in _FALSE:
         return False
     return None
+
+
+# A blank's key that lists accepted answers (QA 2026-12-13): "Delhi / New
+# Delhi" or "mitochondria or mitochondrion" scored "Delhi" 0. Split on " or "
+# and on "/" between words; "1/2" stays one answer.
+_ALT_SPLIT = re.compile(r"\s+or\s+|\s*/\s*", re.IGNORECASE)
+
+
+def key_alternatives(key) -> list:
+    """The key itself, plus each alternative it lists, all normalised."""
+    whole = normalize_answer(key)
+    out = [whole] if whole else []
+    parts = _ALT_SPLIT.split(str(key or ""))
+    if len(parts) > 1 and all(re.search(r"[^\W\d_]", p) for p in parts):
+        out += [n for n in (normalize_answer(p) for p in parts) if n]
+    return out

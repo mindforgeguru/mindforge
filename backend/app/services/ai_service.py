@@ -411,7 +411,8 @@ def _build_prompt(
     if params.fill_blank_count > 0:
         question_spec_lines.append(
             f"- {params.fill_blank_count} Fill-in-the-Blank questions — 1 mark each. "
-            "Provide the exact word(s) as the answer."
+            "Provide the exact word(s) as the answer, one blank per question; "
+            "if more than one answer is right, separate them with ' / '."
         )
     if params.match_following_count > 0:
         question_spec_lines.append(

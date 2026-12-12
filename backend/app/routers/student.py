@@ -15,7 +15,7 @@ from sqlalchemy.orm import aliased
 
 from app.core.payment_details import payable
 from app.core.numeric_answer import numeric_answer_is_correct
-from app.core.answer_text import normalize_answer, true_false_value
+from app.core.answer_text import key_alternatives, normalize_answer, true_false_value
 from app.core.mcq_key import resolve_mcq_key
 from app.core.ranking import competition_rank
 from app.core.optional_subjects import OPTIONAL_SUBJECTS, hide_untaken, takes_subject, takes_subject_clause
@@ -512,7 +512,7 @@ def _question_results(
             results[q_id] = true_false_value(student_answer) == true_false_value(correct_answer)
         elif q_type in ("true_false", "fill_blank"):
             typed = normalize_answer(student_answer)
-            if typed and typed == normalize_answer(correct_answer):
+            if typed and typed in key_alternatives(correct_answer):
                 results[q_id] = True
         elif q_type == "numerical" and numeric_answer_is_correct(
                 student_answer, correct_answer) is not None:

@@ -3358,3 +3358,10 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Fixed:** an answer with more than three times the key's content words (or the key's words + 6, whichever is larger) isn't marked right automatically. Both dumps now score 0; full-sentence answers still count ("Mitochondria is known as the powerhouse of the cell" for "Mitochondria"; a 12-word answer for a 4-word key; an 18-word answer for a 5-word key). The review shows the same verdict, since it now comes from the server.
 - **Not changed (noted):** "not mitochondria" is still right for "Mitochondria" (keyword marking can't see a negation), and "glucose" alone is wrong for "Glucose and oxygen" ("and" isn't a stop word). There is no way for a teacher to change an online test's automatic score, so a wrong verdict stands.
 - `test_vsa_keyword_dump.py` (2).
+
+### 2026-12-13 — races and mark bounds (checked, no bug)
+- Attendance, submissions, timetable slots and XP have unique indexes; marks and fee payments take an `X-Idempotency-Key`; offline marks are saved one test at a time under an advisory lock; offline marks are capped at the test's total and manual marks at their maximum. Questions can't be edited once marks exist.
+
+### 2026-12-13 — fill-in-the-blank keys listing alternatives (one fix)
+- **Found:** a blank's key such as "Delhi / New Delhi" or "mitochondria or mitochondrion" was compared as one string, so "Delhi" or "mitochondrion" scored 0. The generator's prompt didn't say how to give more than one accepted answer.
+- **Fixed:** `key_alternatives` (answer_text.py): the whole key, plus each part split on " or " or on "/" when every part has a letter ("1/2" stays one answer, so "1" is still wrong). The prompt now asks for one blank per question and alternatives separated by " / ". 10 cases checked. `test_blank_alternatives.py` (2). Backend 1,180.
