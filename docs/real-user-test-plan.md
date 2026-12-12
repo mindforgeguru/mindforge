@@ -3289,3 +3289,9 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Paging:** every list's `limit` has a ceiling (20–500). `skip`/`offset` mostly have none, so each list got 10⁸, the largest 64-bit number and one past it: 200 with an empty page, or a clean 422 "A value is too long or out of range." past 64 bits (a shared handler). No 500s.
 - **Offline marks (test 478, out of 2):** 3 → 400 "must be between 0 and 2.0"; −1 and NaN → 422; a grade-10 student, a School B student or the teacher's own id → 404 "One or more students were not found."; the same student twice → 422. 1.255 is stored as 1.26 (two decimals), fine. The mark was cleared through the app's clear path, and student_a's XP is back to 280 (equal to the sum of transactions).
 - **Skipped as already covered:** image uploads (fake images, SVG with script, decompression bomb), MPIN change and reset, live connections after a session ends, emoji, Hindi and RTL text.
+
+### 2026-12-12 — what students see after a teacher leaves (one open decision)
+- **Setup:** a temporary School A teacher (qa_leaver) took a grade-9 Maths class on Monday 14 Dec (period 2), set homework and posted a grade-9 announcement; then admin_a revoked them.
+- **PASS:** the student and parent faculty lists drop the teacher at once. Their homework and announcement stay (the work was set; it shouldn't vanish). No screen errors for any role.
+- **Open (decision needed): their future classes stay on the timetable with nobody to teach them, and nobody is told.** Revoking or deactivating doesn't touch timetable slots. Monday's period 2 still shows "Mathematics" to students and parents (the name is just missing, so it looks like any other class), and other teachers see the departed teacher's id. There is no missing-attendance report, so nothing breaks, but the school may not notice until the period arrives.
+- Temporary teacher and content removed.
