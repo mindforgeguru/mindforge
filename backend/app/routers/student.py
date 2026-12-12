@@ -913,7 +913,10 @@ def _personalize_questions(
     for q in questions or []:
         c = dict(q)
         c.pop("answer", None)
-        if (c.get("type") == "mcq"
+        # Lower-cased like the marker: older generated tests may say "MCQ",
+        # and options shown unshuffled were then marked as if shuffled, so
+        # most right answers scored 0 (QA 2026-12-13).
+        if (str(c.get("type") or "").lower() == "mcq"
                 and isinstance(c.get("options"), dict) and c["options"]):
             original = c["options"]
             order = _mcq_display_order(
@@ -943,7 +946,10 @@ def _personalize_questions_for_review(
     prepared: List[Dict[str, Any]] = []
     for q in questions or []:
         c = dict(q)
-        if (c.get("type") == "mcq"
+        # Lower-cased like the marker: older generated tests may say "MCQ",
+        # and options shown unshuffled were then marked as if shuffled, so
+        # most right answers scored 0 (QA 2026-12-13).
+        if (str(c.get("type") or "").lower() == "mcq"
                 and isinstance(c.get("options"), dict) and c["options"]):
             original = c["options"]
             order = _mcq_display_order(

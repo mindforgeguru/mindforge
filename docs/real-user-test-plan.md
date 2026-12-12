@@ -3342,3 +3342,8 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Fixed (server and the app's review copy):** a digit group ending in three digits, with two-digit (Indian) or three-digit (Western) groups before it, is one number; "3,45" and "1,2,3" stay lists. A leading point reads as 0.5; −, –, ‒, ﹣ and － count as minus. Checked 15 cases on the server; the older tests still pass.
 - **Question for the user (not changed):** the rule that two numbers agree "to the less precise one" means a whole-number key of 10 accepts 9.6 or 10.4. That was deliberate (so 9.81 matches 9.8), but it is generous for integer keys.
 - `test_numeric_grouping.py` (2), Dart +1.
+
+### 2026-12-13 — MCQ option shuffle against the stored type (one fix; also live on prod)
+- **Found:** the attempt and review shuffle an MCQ's options only when its type is exactly `"mcq"`, but marking lower-cases the type and always undoes the shuffle. Prod's generator (main) stores the type as the AI wrote it, so a test whose MCQs say `"MCQ"` is shown in the original order and marked as if shuffled. Simulated 200 students tapping the right option: **152 marked wrong**; with `"mcq"`, 0. Local data is all lower-case (this branch canonicalises since a989919); prod data was not checked (no Railway access).
+- **Fixed:** both shuffles lower-case the type like the marker. "mcq", "MCQ", "Mcq": 0 of 200 wrong, and the review's key points at the right option. `test_mcq_type_case.py`.
+- **Note for deploy:** scores already saved on prod for such tests stay as they are; if prod has `"MCQ"` tests, those students may have been under-marked. Worth a query during the prod rehearsal: `select id from tests, json_array_elements(questions) q where q->>'type' <> lower(q->>'type')`.
