@@ -7,7 +7,9 @@ import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/broadcast_card.dart';
+import '../../../core/utils/broadcast_paging.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/load_more_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../providers/teacher_provider.dart';
@@ -33,6 +35,7 @@ class TeacherBroadcastScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hPad = _s(context, 14, min: 10, max: 20);
     final bcAsync = ref.watch(teacherBroadcastsProvider);
+    final pages = ref.watch(teacherBroadcastPagesProvider);
     final myUserId = ref.watch(authProvider).userId;
 
     return TeacherScaffold(
@@ -80,6 +83,8 @@ class TeacherBroadcastScreen extends ConsumerWidget {
           // ── Broadcast list ─────────────────────────────────────────────
           Expanded(
             child: bcAsync.when(
+              // "Load more" re-runs the provider; keep the list on screen.
+              skipLoadingOnReload: true,
               loading: () => const ShimmerList(showAvatar: false),
               error: (e, _) => ErrorView(
                 error: e,
@@ -95,10 +100,19 @@ class TeacherBroadcastScreen extends ConsumerWidget {
                           hPad, _s(context, 4, min: 2, max: 8),
                           hPad, _s(context, 24, min: 16, max: 32),
                         ),
-                        itemCount: list.length,
+                        itemCount: list.length +
+                            (broadcastsMayHaveMore(list.length, pages) ? 1 : 0),
                         separatorBuilder: (_, __) =>
                             SizedBox(height: _s(context, 8, min: 6, max: 12)),
                         itemBuilder: (_, i) {
+                          if (i == list.length) {
+                            return LoadMoreButton(
+                              loading: bcAsync.isLoading,
+                              onPressed: () => ref
+                                  .read(teacherBroadcastPagesProvider.notifier)
+                                  .state = pages + 1,
+                            );
+                          }
                           final bc = list[i];
                           // Only the sender can delete it here; the admin
                           // can remove any from the admin app.

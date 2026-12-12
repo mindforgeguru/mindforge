@@ -10,6 +10,9 @@ from app.models.homework import Broadcast
 from app.models.user import User
 from app.services.realtime_service import publish_to_grade, publish_to_school
 
+# Teacher and admin broadcast lists send this many per page (newest first).
+BROADCAST_PAGE_SIZE = 200
+
 _audit = logging.getLogger("security.audit")
 
 

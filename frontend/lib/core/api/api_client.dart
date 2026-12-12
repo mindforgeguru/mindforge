@@ -1389,8 +1389,10 @@ class ApiClient {
     return res.data as Map<String, dynamic>;
   }
 
-  Future<List<dynamic>> getTeacherBroadcasts() async {
-    final res = await _dio.get('/teacher/broadcast');
+  Future<List<dynamic>> getTeacherBroadcasts(
+      {int skip = 0, int limit = 200}) async {
+    final res = await _dio.get('/teacher/broadcast',
+        queryParameters: {'skip': skip, 'limit': limit});
     return res.data as List<dynamic>;
   }
 
@@ -1401,8 +1403,10 @@ class ApiClient {
 
   // ── Broadcasts (Admin) ────────────────────────────────────────────────────
 
-  Future<List<dynamic>> getAdminBroadcasts() async {
-    final res = await _dio.get('/admin/broadcasts');
+  Future<List<dynamic>> getAdminBroadcasts(
+      {int skip = 0, int limit = 200}) async {
+    final res = await _dio.get('/admin/broadcasts',
+        queryParameters: {'skip': skip, 'limit': limit});
     return res.data as List<dynamic>;
   }
 

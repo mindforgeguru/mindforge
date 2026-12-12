@@ -7,6 +7,7 @@ import '../../../core/models/timetable.dart';
 import '../../../core/models/user.dart';
 import '../../../core/providers/school_logo_provider.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/utils/broadcast_paging.dart';
 
 final adminTeachersProvider =
     FutureProvider<List<Map<String, dynamic>>>((ref) async {
@@ -171,10 +172,16 @@ final adminSetupStatusProvider = FutureProvider<AdminSetupStatus>((ref) async {
 });
 
 /// Every broadcast in the school (admin can delete any).
+/// How many pages of broadcasts the admin has loaded ("Load more" adds one).
+final adminBroadcastPagesProvider = StateProvider<int>((ref) => 1);
+
 final adminBroadcastsProvider =
     FutureProvider<List<BroadcastModel>>((ref) async {
   final api = ref.watch(apiClientProvider);
-  final raw = await api.getAdminBroadcasts();
+  final pages = ref.watch(adminBroadcastPagesProvider);
+  final raw = await fetchBroadcastPages(
+      (skip, limit) => api.getAdminBroadcasts(skip: skip, limit: limit),
+      pages);
   return raw
       .map((e) => BroadcastModel.fromJson(e as Map<String, dynamic>))
       .toList();

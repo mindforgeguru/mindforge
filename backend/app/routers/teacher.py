@@ -65,6 +65,7 @@ from app.core.test_timing import (
     auto_quiz_time_limit_minutes,
 )
 from app.core.mpin_guard import mpin_matches
+from app.services.broadcast_service import BROADCAST_PAGE_SIZE
 from app.services.realtime_service import (
     announce_test_to_students, publish_to_grade, publish_to_school,
 )
@@ -3026,6 +3027,10 @@ async def send_broadcast(
 async def list_teacher_broadcasts(
     db: AsyncSession = Depends(get_db),
     current_teacher: User = Depends(get_current_teacher),
+    # Newest first, a page at a time: the whole history (every year) was sent
+    # on each open — 16 MB for 15,000 broadcasts (load test 2026-12-12).
+    skip: int = Query(0, ge=0, le=1_000_000),
+    limit: int = Query(BROADCAST_PAGE_SIZE, ge=1, le=BROADCAST_PAGE_SIZE),
 ):
     """List all broadcasts school-wide.
 
@@ -3036,7 +3041,8 @@ async def list_teacher_broadcasts(
         select(Broadcast, User.username)
         .join(User, User.id == Broadcast.sender_id)
         .where(Broadcast.school_id == current_teacher.school_id)
-        .order_by(Broadcast.created_at.desc())
+        .order_by(Broadcast.created_at.desc(), Broadcast.id.desc())
+        .offset(skip).limit(limit)
     )
     return [
         BroadcastResponse(

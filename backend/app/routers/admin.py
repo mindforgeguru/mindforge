@@ -58,6 +58,7 @@ from app.schemas.user import (
 from app.services import storage_service
 from app.services import pdf_service
 from fastapi.responses import Response
+from app.services.broadcast_service import BROADCAST_PAGE_SIZE
 
 
 # A year this new can't be closed: guards a double-tapped "start new year".
@@ -2535,6 +2536,10 @@ async def resolve_feedback(
 async def admin_list_broadcasts(
     db: AsyncSession = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
+    # Newest first, a page at a time: the whole history (every year) was sent
+    # on each open — 16 MB for 15,000 broadcasts (load test 2026-12-12).
+    skip: int = Query(0, ge=0, le=1_000_000),
+    limit: int = Query(BROADCAST_PAGE_SIZE, ge=1, le=BROADCAST_PAGE_SIZE),
 ):
     """Every broadcast in the school, newest first, with its sender."""
     from app.models.homework import Broadcast
@@ -2543,7 +2548,8 @@ async def admin_list_broadcasts(
         select(Broadcast, User.username)
         .join(User, User.id == Broadcast.sender_id)
         .where(Broadcast.school_id == current_admin.school_id)
-        .order_by(Broadcast.created_at.desc())
+        .order_by(Broadcast.created_at.desc(), Broadcast.id.desc())
+        .offset(skip).limit(limit)
     )).all()
     return [
         BroadcastResponse(

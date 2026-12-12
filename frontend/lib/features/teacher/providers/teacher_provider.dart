@@ -7,6 +7,7 @@ import '../../../core/models/homework.dart';
 import '../../../core/models/test.dart';
 import '../../../core/models/timetable.dart';
 import '../../../core/models/user.dart';
+import '../../../core/utils/broadcast_paging.dart';
 
 // ── Attendance ─────────────────────────────────────────────────────────────
 // Using a Dart record (int grade, String date) instead of Map so that
@@ -174,10 +175,16 @@ final teacherHomeworkCompletionsProvider =
 
 // ── Broadcasts ─────────────────────────────────────────────────────────────
 
+/// How many pages of broadcasts the teacher has loaded ("Load more" adds one).
+final teacherBroadcastPagesProvider = StateProvider<int>((ref) => 1);
+
 final teacherBroadcastsProvider =
     FutureProvider<List<BroadcastModel>>((ref) async {
   final api = ref.watch(apiClientProvider);
-  final raw = await api.getTeacherBroadcasts();
+  final pages = ref.watch(teacherBroadcastPagesProvider);
+  final raw = await fetchBroadcastPages(
+      (skip, limit) => api.getTeacherBroadcasts(skip: skip, limit: limit),
+      pages);
   return raw
       .map((e) => BroadcastModel.fromJson(e as Map<String, dynamic>))
       .toList();
