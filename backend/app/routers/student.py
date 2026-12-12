@@ -1100,7 +1100,10 @@ async def start_test_attempt(
       - Submission already finalized: returns the finalized response so
         the client can show the result.
     """
-    test_result = await db.execute(select(Test).where(Test.id == test_id))
+    # FOR SHARE: holds off a question edit (FOR UPDATE, teacher.py) until
+    # this attempt is saved, so the edit then sees it and refuses.
+    test_result = await db.execute(
+        select(Test).where(Test.id == test_id).with_for_update(read=True))
     test = test_result.scalar_one_or_none()
     if not test:
         raise HTTPException(status_code=404, detail="Test not found.")
@@ -1293,7 +1296,10 @@ async def submit_test(
     skipped /start) a new finalized submission is created. Submitting after
     the attempt's deadline is treated as auto-submitted.
     """
-    test_result = await db.execute(select(Test).where(Test.id == test_id))
+    # FOR SHARE: holds off a question edit (FOR UPDATE, teacher.py) until
+    # this attempt is saved, so the edit then sees it and refuses.
+    test_result = await db.execute(
+        select(Test).where(Test.id == test_id).with_for_update(read=True))
     test = test_result.scalar_one_or_none()
     if not test:
         raise HTTPException(status_code=404, detail="Test not found.")

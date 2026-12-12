@@ -1479,8 +1479,13 @@ async def update_test_questions(
     current_teacher: User = Depends(get_current_teacher),
 ):
     """Replace the questions list for a test and recalculate total marks and time limit."""
+    # FOR UPDATE: a student's start (FOR SHARE, student.py) and this edit
+    # used to interleave — both saw no attempt, both succeeded, and the student
+    # was shown the old questions but graded against the new key (10 of 10
+    # races, QA 2026-12-12). Now one waits for the other.
     result = await db.execute(
         select(Test).where(Test.id == test_id, Test.school_id == current_teacher.school_id)
+        .with_for_update()
     )
     test = result.scalar_one_or_none()
     if not test:
