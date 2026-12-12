@@ -3176,3 +3176,11 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Double-booking race — PASS:** the same teacher saved into period 5 for grades 8, 9 and 10 at once, 15 rounds, each starting from an empty day. Every time one 200 and two 409, and exactly one row saved; the winner varied (8×7, 9×5, 10×3).
 - Lowering periods per day removes future slots in the cut periods and keeps past ones, which attendance refers to (`admin.update_timetable_config`, read).
 - Note for scripts: the day delete is `POST /api/teacher/timetable/delete?grade=&date=`. An earlier run that sent `slot_date` got 422 and silently tested nothing, so it was redone.
+
+### 2026-12-12 — XP: flipping things on and off (no bugs)
+- Watched student_a's `total_xp` against the sum of their `xp_transactions` after every step: they always matched.
+- **Homework:** completion on/off ×4 → net 0. On → +20, then on again → +0.
+- **Attendance:** present/absent/present… → +5 then −5 each time (`late` isn't a status, 422).
+- **Offline marks** re-saved 2 → 1 → 2 → 0 → 2 → 1.5 → 2 on a 2-mark test: XP followed the latest mark each time (120 / 30 / 0 / 50). Always one grade row and one XP row.
+- **Admin adjust:** ±10,000 cap holds (100,000, −100,000 and −50,000 → 422); +500 and −5 stack as intended.
+- **Leftover found and removed:** student_a had 2,000,000,280 XP from the October Strix "overflow probe", a 2,000,000,000 manual adjustment made before the cap existed. That row and this round's changes were removed; XP is back to 280, matching its records. Not a live bug: with the cap, reaching the integer limit would take about 14,700 adjustments.
