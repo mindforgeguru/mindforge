@@ -70,3 +70,50 @@ def test_payment_below_one_paisa_refused(amount):
 
 def test_one_paisa_payment_allowed():
     assert FeePaymentCreate(student_id=1, amount=0.01).amount == 0.01
+
+
+# ── Global throttle: signed-out callers keyed by the real client ─────────────
+# Pentest 2026-12-12: the global 300/min throttle keyed signed-out requests by
+# request.client.host. Behind Railway's edge that is the proxy, so 300 avatar
+# loads from 250 different users 429'd every sign-in and the school list.
+
+import asyncio  # noqa: E402
+from unittest.mock import AsyncMock  # noqa: E402
+
+
+def _import_main():
+    from app.core.config import settings
+    settings.SENTRY_DSN = ""
+    settings.BACKEND_CORS_ORIGINS = ["http://localhost"]
+    import main
+    return main
+
+
+def _throttle_key(peer, xff=None, cidrs=PRIVATE):
+    main = _import_main()
+    keys = []
+
+    async def rate_limit(key, *a, **k):
+        keys.append(key)
+        return False
+
+    req = Request({"type": "http", "method": "GET", "path": "/api/schools",
+                   "headers": [(b"x-forwarded-for", xff.encode())] if xff else [],
+                   "client": (peer, 5000), "query_string": b""})
+    mw = main.GlobalThrottleMiddleware(app=None)
+    with patch("app.core.mpin_guard.settings.TRUSTED_PROXY_CIDRS", cidrs), \
+         patch.object(main.redis_manager, "rate_limit", side_effect=rate_limit):
+        asyncio.run(mw.dispatch(req, AsyncMock(return_value="ok")))
+    return keys[0]
+
+
+def test_signed_out_users_behind_proxy_get_their_own_bucket():
+    a = _throttle_key("100.64.0.2", "203.0.113.5")
+    b = _throttle_key("100.64.0.2", "203.0.113.6")
+    assert a != b
+    assert a.endswith("203.0.113.5")
+
+
+def test_direct_caller_cannot_spread_over_buckets():
+    assert _throttle_key("198.51.100.9", "203.0.113.5") == \
+        _throttle_key("198.51.100.9", "203.0.113.6")

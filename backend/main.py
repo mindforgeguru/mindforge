@@ -21,6 +21,7 @@ from fastapi.exceptions import RequestValidationError
 from app.core.error_handlers import db_value_error, internal_error, validation_error
 from app.core.database import engine, Base
 from app.core.redis_client import redis_manager
+from app.core.mpin_guard import client_ip
 from app.core.security import decode_access_token
 from app.core.throttle import (
     GLOBAL_MAX_PER_MINUTE, GLOBAL_WINDOW_SECONDS, is_exempt, throttle_identity,
@@ -282,9 +283,11 @@ class GlobalThrottleMiddleware(BaseHTTPMiddleware):
             except Exception:
                 user_id = None
 
-        key = throttle_identity(
-            user_id, request.client.host if request.client else None
-        )
+        # client_ip, not request.client.host: behind Railway's edge the TCP
+        # peer is the proxy, so every signed-out request on the platform
+        # (sign-ins, the school list, every avatar) shared one 300/min bucket.
+        ip = client_ip(request)
+        key = throttle_identity(user_id, None if ip == "unknown" else ip)
         if await redis_manager.rate_limit(
             key, GLOBAL_MAX_PER_MINUTE, GLOBAL_WINDOW_SECONDS
         ):
