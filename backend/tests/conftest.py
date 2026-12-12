@@ -69,5 +69,10 @@ settings_mock.JWT_EXPIRE_MINUTES = 30
 settings_mock.JWT_REFRESH_EXPIRE_DAYS = 30
 settings_mock.DATABASE_URL = "postgresql+asyncpg://x:x@localhost/x"
 settings_mock.REDIS_URL = "redis://localhost"
+# A real value, not a MagicMock child: monkeypatch.setattr(..., raising=False)
+# on a never-read mock attribute *deletes* it on undo, so every later test that
+# read settings.ANTHROPIC_MODEL raised AttributeError (order-dependent failures
+# in test_ai_claude_only.py).
+settings_mock.ANTHROPIC_MODEL = "claude-opus-5-5"
 
 _stub("app.core.config", settings=settings_mock)
