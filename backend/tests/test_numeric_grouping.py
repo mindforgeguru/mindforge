@@ -15,3 +15,11 @@ def test_indian_and_western_grouping():
 def test_leading_point_and_minus_sign():
     assert c(".5", "0.5") and c("0.5", ".5")
     assert c("−5", "-5") and c("-5", "5") is False
+
+
+def test_unit_powers_are_not_numbers_to_match():
+    assert c("9.8", "9.8 m/s^2") and c("9.8 m/s²", "9.8 m/s^2") and c("9.8", "9.8 m/s2")
+    assert c("5", "5 cm^2") and c("9.8", "9.8 m s^-2")
+    assert c("21 m/s^2", "20 m/s^2") is False
+    assert c("6.02", "6.02 × 10^23") is False   # a power of ten still counts
+    assert c("Rs5", "5")                         # currency isn't a unit power

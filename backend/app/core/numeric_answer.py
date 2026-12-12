@@ -14,7 +14,10 @@ matches 0.333. The app's review screen mirrors this
 
 2026-12-13: Indian grouping is read as one number ("1,00,000" was 1, so a
 correct answer in lakhs scored 0), a leading point is kept (".5" was 5), and
-a typed minus sign (−, U+2212) or dash counts as minus.
+a typed minus sign (−, U+2212) or dash counts as minus. A unit's power is
+not a number to match: "9.8" was wrong against a key of "9.8 m/s^2" (but right
+against "9.8 m/s²"), so "^2" after a letter, and a bare 1-3 right after m, cm,
+mm, km, s, g or kg ("cm2", "m/s2"), are dropped. "10^23" is kept.
 """
 import re
 from typing import List, Optional, Tuple
@@ -23,13 +26,17 @@ from typing import List, Optional, Tuple
 # three, each before it two (Indian) or three (Western). "1,2,3" stays a list.
 _GROUPED = re.compile(r"(?<![\d,])\d{1,3}(?:,\d{2})*(?:,\d{3})+(?![\d]|,\d)")
 _NUMBER = re.compile(r"-?(?:\d+(?:\.\d+)?|(?<![\w.])\.\d+)")
+_CARET_POWER = re.compile(r"(?<=[^\W\d_])\s*\^\s*-?\d+")
+_BARE_POWER = re.compile(r"(?<![^\W\d_])(km|cm|mm|kg|m|s|g)-?[1-3](?![\d.])")
 _MINUS = str.maketrans({"\u2212": "-", "\u2013": "-", "\u2012": "-", "\ufe63": "-", "\uff0d": "-"})
 
 
 def _numbers(text: str) -> List[Tuple[float, int]]:
     """(value, decimal places) for each number, with grouping commas removed."""
     out = []
-    text = _GROUPED.sub(lambda m: m.group().replace(",", ""), (text or "").translate(_MINUS))
+    text = (text or "").translate(_MINUS)
+    text = _BARE_POWER.sub(r"\1", _CARET_POWER.sub("", text))
+    text = _GROUPED.sub(lambda m: m.group().replace(",", ""), text)
     for m in _NUMBER.finditer(text):
         s = m.group()
         if s.startswith(".") or s.startswith("-."):

@@ -10,11 +10,16 @@
 // Grouping as on the server: 1,200 / 1,000,000 / Indian 1,00,000 (2026-12-13).
 final _grouped = RegExp(r'(?<![\d,])\d{1,3}(?:,\d{2})*(?:,\d{3})+(?!\d|,\d)');
 final _number = RegExp(r'-?(?:\d+(?:\.\d+)?|(?<![\w.])\.\d+)');
+// A unit's power isn't a number to match ("9.8 m/s^2", "cm2"); "10^23" is.
+final _caretPower = RegExp(r'(?<=[^\W\d_])\s*\^\s*-?\d+', unicode: true);
+final _barePower = RegExp(r'(?<![^\W\d_])(km|cm|mm|kg|m|s|g)-?[1-3](?![\d.])', unicode: true);
 final _minus = RegExp('[\u2212\u2013\u2012\uFE63\uFF0D]');
 
 List<(double, int)> _numbers(String text) => _number
     .allMatches(text
         .replaceAll(_minus, '-')
+        .replaceAll(_caretPower, '')
+        .replaceAllMapped(_barePower, (m) => m.group(1)!)
         .replaceAllMapped(_grouped, (m) => m.group(0)!.replaceAll(',', '')))
     .map((m) {
       var s = m.group(0)!;

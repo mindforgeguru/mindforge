@@ -36,4 +36,12 @@ void main() {
     expect(numericAnswerIsCorrect('\u22125', '-5'), isTrue);
     expect(numericAnswerIsCorrect('-5', '5'), isFalse);
   });
+
+  test('a unit power is not a number to match (2026-12-13)', () {
+    expect(numericAnswerIsCorrect('9.8', '9.8 m/s^2'), isTrue);
+    expect(numericAnswerIsCorrect('9.8', '9.8 m/s2'), isTrue);
+    expect(numericAnswerIsCorrect('5', '5 cm^2'), isTrue);
+    expect(numericAnswerIsCorrect('6.02', '6.02 × 10^23'), isFalse);
+    expect(numericAnswerIsCorrect('Rs5', '5'), isTrue);
+  });
 }
