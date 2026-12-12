@@ -20,6 +20,7 @@ from app.core.attempt_policy import is_missed
 from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
 from app.core.test_publishing import empty_paper_error
 from app.core.timetable_alerts import timetable_alert
+from app.core.text_clean import clean_text
 from app.core.absence_alerts import (
     newly_absent, no_longer_absent, parent_absence_body, parent_correction_body,
     student_correction_body,
@@ -1143,6 +1144,21 @@ async def generate_test(
     from app.models.database_models import OldTestPaper, ChapterDocument
 
     await require_grade_offered(db, current_teacher.school_id, grade)
+    # Title and chapter are checked before anything is charged (QA 2026-12-13):
+    # neither had a limit, so a title over the 300-character column failed only
+    # after the paid AI call, and the chapter, quoted about eight times in the
+    # prompt, could make that call as large as the request. Invisible
+    # characters are dropped, as in every typed title.
+    title = clean_text(title).strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="Give the test a title.")
+    if len(title) > 300:
+        raise HTTPException(status_code=422,
+                            detail="The test title must be at most 300 characters.")
+    chapter = clean_text(chapter).strip()
+    if len(chapter) > 300:
+        raise HTTPException(status_code=422,
+                            detail="The chapter name must be at most 300 characters.")
     # Counts were unbounded: 100,000 MCQs went straight into the AI prompt
     # (and its retries across providers). Per-type limits are on the form
     # fields; this caps the whole paper.

@@ -246,7 +246,10 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
                   )),
           const SizedBox(height: 12),
 
+          // The server stores at most 300 characters (and checks it before
+          // the AI call); the title also names the chapter by default.
           TextField(controller: _titleCtrl,
+              maxLength: 300,
               decoration: const InputDecoration(labelText: 'Test Title')),
           const SizedBox(height: 8),
 
