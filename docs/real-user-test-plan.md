@@ -3382,3 +3382,8 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 
 ### 2026-12-13 — leaderboards and double-booking (checked, no bug)
 - XP leaderboard: own school only, active and not-deleted students, competition ranks for ties (then by name). Attendance class board: own grade and school, live accounts, current year, top 7 only. Timetable: the only write path refuses a teacher already teaching another grade that period, under an advisory lock. Flutter: analyze 34 (unchanged), 466 tests pass.
+
+### 2026-12-13 — midnight dates, account deletion, saved answers (checked, no bug)
+- Every server "today" goes through `school_today()` (India time); no date is taken from UTC, so 00:00–05:30 IST is the right day.
+- Self-delete: admins, students and the owner are refused; a parent's deletion takes their one linked child with them and is refused for two or more; tokens are revoked; a deleted username can be used again (the unique index covers live accounts only).
+- A test attempt's saved answers: at most 200, keys of 20 and answers of 5,000 characters.
