@@ -23,3 +23,10 @@ def test_unit_powers_are_not_numbers_to_match():
     assert c("21 m/s^2", "20 m/s^2") is False
     assert c("6.02", "6.02 × 10^23") is False   # a power of ten still counts
     assert c("Rs5", "5")                         # currency isn't a unit power
+
+
+def test_fractions_are_read_by_value():
+    assert c("0.5", "1/2") and c("2/4", "1/2") and c("0.33", "1/3")
+    assert c("2 1/2", "5/2") and c("2.5", "2 1/2") and c("-1/2", "-0.5")
+    assert c("3/4", "1/2") is False and c("1/2", "-0.5") is False
+    assert c("20 m/s", "20 m/s")              # a unit's slash isn't a fraction

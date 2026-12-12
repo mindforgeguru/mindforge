@@ -3387,3 +3387,9 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - Every server "today" goes through `school_today()` (India time); no date is taken from UTC, so 00:00–05:30 IST is the right day.
 - Self-delete: admins, students and the owner are refused; a parent's deletion takes their one linked child with them and is refused for two or more; tokens are revoked; a deleted username can be used again (the unique index covers live accounts only).
 - A test attempt's saved answers: at most 200, keys of 20 and answers of 5,000 characters.
+
+### 2026-12-13 — MCQ keys (checked) and fractions in numeric answers (one fix)
+- **MCQ keys:** `resolve_mcq_key` reads 20 spellings correctly ("b", "(B)", "Option B", "Answer: B", "B - New Delhi", the option's text, "Both A and C") and refuses "BC", "E", "A or B" and "B) Rome" when B isn't Rome.
+- **Found:** a fraction was read as two numbers. Against a key of "1/2", "0.5" and "2/4" were wrong; "2 1/2" was wrong against "5/2", "2.5" against "2 1/2", "0.33" against "1/3".
+- **Fixed (server and the app's copy):** a fraction of whole numbers, and a mixed number like "2 1/2", is read as its exact value before matching; "/0" and a unit's slash ("m/s") are left alone. 16 cases checked; tests on both sides.
+- **Still open, for the user:** the "less precise of the two" rule means "1" is right against a key of 0.5 or 0.6, and 9.6 against 10 (already noted above).

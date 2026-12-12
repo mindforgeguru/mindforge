@@ -44,4 +44,12 @@ void main() {
     expect(numericAnswerIsCorrect('6.02', '6.02 × 10^23'), isFalse);
     expect(numericAnswerIsCorrect('Rs5', '5'), isTrue);
   });
+
+  test('fractions are read by value (2026-12-13)', () {
+    expect(numericAnswerIsCorrect('0.5', '1/2'), isTrue);
+    expect(numericAnswerIsCorrect('2/4', '1/2'), isTrue);
+    expect(numericAnswerIsCorrect('2 1/2', '5/2'), isTrue);
+    expect(numericAnswerIsCorrect('3/4', '1/2'), isFalse);
+    expect(numericAnswerIsCorrect('20 m/s', '20 m/s'), isTrue);
+  });
 }
