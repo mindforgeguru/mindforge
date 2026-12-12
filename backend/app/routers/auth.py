@@ -1106,14 +1106,27 @@ async def mfa_disable(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect MPIN.",
         )
 
-    satisfied = bool(payload.code) and verify_totp(current_user.mfa_secret, payload.code)
+    # Same rules as the code at sign-in (QA 2026-12-12): here a wrong code
+    # wasn't counted, so someone holding an unlocked session and the MPIN could
+    # guess all million codes, and a code already used to sign in worked again.
+    satisfied = False
+    if payload.code:
+        step = matched_step(current_user.mfa_secret, payload.code)
+        satisfied = step is not None and await redis_manager.consume_idempotency_key(
+            f"mfa_step:{current_user.id}:{step}",
+            ttl_seconds=(2 * ALLOWED_DRIFT_STEPS + 1) * STEP_SECONDS,
+        )
     if not satisfied and payload.recovery_code:
+        await db.refresh(current_user, attribute_names=["mfa_recovery_codes"],
+                         with_for_update=True)
         satisfied, remaining = consume_recovery_code(
             payload.recovery_code, current_user.mfa_recovery_codes
         )
         if satisfied:
             current_user.mfa_recovery_codes = remaining
     if not satisfied:
+        # Counts towards the lockout, which mpin_matches enforces above.
+        await redis_manager.record_failed_login(current_user.id, client_ip(request))
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="A valid authentication code or recovery code is required.",
