@@ -14,11 +14,13 @@ import 'core/router/app_router.dart';
 import 'core/services/analytics.dart';
 import 'core/services/crash_reporter.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/pending_route.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/constants.dart';
 import 'core/utils/fresh_install.dart';
 import 'core/providers/badge_provider.dart';
 import 'core/widgets/realtime_sync.dart';
+import 'features/auth/providers/auth_provider.dart';
 import 'features/student/providers/xp_provider.dart';
 
 /// Makes every scroll view respond to trackpad and mouse wheel gestures,
@@ -95,24 +97,34 @@ class MindForgeApp extends ConsumerStatefulWidget {
 }
 
 class _MindForgeAppState extends ConsumerState<MindForgeApp> {
+  final _pendingRoute = PendingRoute();
+
+  void _openNotificationRoute(String route) {
+    final now = _pendingRoute.offer(
+        route, signedIn: ref.read(authProvider).token != null);
+    if (now != null) ref.read(appRouterProvider).go(now);
+  }
+
   @override
   void initState() {
     super.initState();
 
-    // Listen for notification taps that happen while the app is running.
-    NotificationService.routeStream.listen((route) {
-      final router = ref.read(appRouterProvider);
-      router.go(route);
+    // A tapped notification's screen waits until the saved sign-in is back:
+    // on a cold start it is restored after the first frame, and opening the
+    // screen before that bounced the user to login and then home.
+    ref.listenManual<AuthState>(authProvider, (_, next) {
+      final route = _pendingRoute.onAuthChanged(signedIn: next.token != null);
+      if (route != null) ref.read(appRouterProvider).go(route);
     });
+
+    // Listen for notification taps that happen while the app is running.
+    NotificationService.routeStream.listen(_openNotificationRoute);
 
     // If the app was launched from a killed state by a notification tap,
     // navigate once the router is ready (after the first frame).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final launchRoute = NotificationService.consumeLaunchRoute();
-      if (launchRoute != null) {
-        final router = ref.read(appRouterProvider);
-        router.go(launchRoute);
-      }
+      if (launchRoute != null) _openNotificationRoute(launchRoute);
     });
   }
 
