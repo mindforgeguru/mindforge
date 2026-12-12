@@ -22,8 +22,27 @@ final parentChildrenProvider =
   return raw.cast<Map<String, dynamic>>();
 });
 
+/// The child the parent tapped in the switcher; null = the first.
+final chosenChildIdProvider = StateProvider<int?>((ref) => null);
+
 /// The child the parent screens are showing; null = the first.
-final selectedChildIdProvider = StateProvider<int?>((ref) => null);
+///
+/// The parent's choice, unless that child is no longer linked to them (an
+/// admin moved them to another parent): then the first child, instead of every
+/// screen failing with "No child account is linked" behind a switcher that has
+/// disappeared because only one child is left.
+final selectedChildIdProvider = Provider<int?>((ref) {
+  final chosen = ref.watch(chosenChildIdProvider);
+  if (chosen == null) return null;
+  final children = ref.watch(parentChildrenProvider).valueOrNull;
+  return effectiveChildId(chosen, children);
+});
+
+/// [chosen] if it is among [children] (or the list isn't loaded yet), else null.
+int? effectiveChildId(int? chosen, List<Map<String, dynamic>>? children) {
+  if (chosen == null || children == null) return chosen;
+  return children.any((c) => c['student_id'] == chosen) ? chosen : null;
+}
 
 final parentChildAttendanceProvider =
     FutureProvider<List<AttendanceModel>>((ref) async {

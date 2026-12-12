@@ -50,7 +50,7 @@ class ChildSwitcher extends ConsumerWidget {
                 ),
                 selected: child['student_id'] == selected,
                 onSelected: (_) => ref
-                    .read(selectedChildIdProvider.notifier)
+                    .read(chosenChildIdProvider.notifier)
                     .state = child['student_id'] as int,
               ),
               const SizedBox(width: 8),

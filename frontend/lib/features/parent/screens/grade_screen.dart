@@ -98,6 +98,8 @@ class _OnlineGradesTabState extends ConsumerState<_OnlineGradesTab> {
       final raw = await api.getChildGrades(
         subject: _filterSubject,
         gradeType: 'online',
+        // Without this a second child's list would page in the first child's.
+        childId: ref.read(selectedChildIdProvider),
         skip: _allGrades.length,
       );
       final newGrades = raw
@@ -175,6 +177,8 @@ class _OfflineGradesTabState extends ConsumerState<_OfflineGradesTab> {
       final raw = await api.getChildGrades(
         subject: _filterSubject,
         gradeType: 'offline',
+        // Without this a second child's list would page in the first child's.
+        childId: ref.read(selectedChildIdProvider),
         skip: _allGrades.length,
       );
       final newGrades = raw

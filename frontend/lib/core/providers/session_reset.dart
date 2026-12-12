@@ -53,6 +53,7 @@ final List<ProviderOrFamily> sessionScopedProviders = <ProviderOrFamily>[
   parentDashboardSummaryProvider,
   parentChildPresentationsProvider,
   parentChildrenProvider,
+  chosenChildIdProvider,
   selectedChildIdProvider,
 
   // ── Student ────────────────────────────────────────────────────────────
