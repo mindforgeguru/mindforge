@@ -86,6 +86,12 @@ class Settings(BaseSettings):
     # writes that header themselves, and believing it let them pick a fresh
     # "IP" per guess and skip the per-address MPIN lock. Set to [] where no
     # proxy sits in front (local dev), so the header is never read.
+    # Most sign-ups a school can have waiting for approval. One address could
+    # add ~7,200 pending accounts an hour (QA 2026-12-12), crowding out real
+    # requests and taking real students' usernames. 100 while schools are
+    # small; the owner plans 2,000 once the app grows.
+    PENDING_SIGNUPS_CAP: int = 100
+
     TRUSTED_PROXY_CIDRS: List[str] = [
         "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
         "127.0.0.0/8", "::1/128", "fc00::/7",

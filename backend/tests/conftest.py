@@ -74,5 +74,6 @@ settings_mock.REDIS_URL = "redis://localhost"
 # read settings.ANTHROPIC_MODEL raised AttributeError (order-dependent failures
 # in test_ai_claude_only.py).
 settings_mock.ANTHROPIC_MODEL = "claude-opus-5-5"
+settings_mock.PENDING_SIGNUPS_CAP = 100
 
 _stub("app.core.config", settings=settings_mock)

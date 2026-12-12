@@ -13,7 +13,7 @@ from typing import Optional
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from jwt import PyJWTError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import update as sa_update, select
+from sqlalchemy import func as sa_func, update as sa_update, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.database import get_db
@@ -200,6 +200,46 @@ async def register_user(
         raise
 
 
+PENDING_FULL_DETAIL = (
+    "This school has too many sign-up requests waiting for approval. "
+    "Please ask the school to review them, then try again."
+)
+
+
+async def _refuse_when_pending_full(db: AsyncSession, school, payload) -> None:
+    """409 when this sign-up would take the school past PENDING_SIGNUPS_CAP.
+
+    A student who names a parent not yet in the school adds two pending
+    accounts. The school row is locked so sign-ups arriving together can't
+    all pass the count; it is released when the sign-up commits.
+    """
+    await db.execute(select(School.id).where(School.id == school.id).with_for_update())
+    pending = (await db.execute(
+        select(sa_func.count()).select_from(User).where(
+            User.school_id == school.id,
+            User.is_approved == False,  # noqa: E712
+            User.deleted_at.is_(None),
+            User.role != UserRole.admin,
+        )
+    )).scalar_one()
+    adding = 1
+    if payload.role == "student" and payload.parent_username:
+        parent_exists = (await db.execute(
+            select(User.id).where(
+                User.school_id == school.id,
+                User.username == payload.parent_username.strip(),
+                User.deleted_at.is_(None),
+            ).limit(1)
+        )).scalar_one_or_none()
+        if parent_exists is None:
+            adding = 2
+    if pending + adding > settings.PENDING_SIGNUPS_CAP:
+        logger.warning("Sign-up refused: school %s has %s pending (cap %s)",
+                       school.id, pending, settings.PENDING_SIGNUPS_CAP)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail=PENDING_FULL_DETAIL)
+
+
 async def _register(
     request: Request, payload: UserRegisterRequest, db: AsyncSession,
 ):
@@ -239,6 +279,8 @@ async def _register(
                 "academic year. Please contact the school admin."
             ),
         )
+
+    await _refuse_when_pending_full(db, school, payload)
 
     # Check username uniqueness *within the school*. We keep this error specific
     # (the chosen username is not PII; users expect clear "already taken"
