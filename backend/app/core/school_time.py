@@ -18,6 +18,9 @@ from zoneinfo import ZoneInfo
 
 SCHOOL_TZ = ZoneInfo("Asia/Kolkata")
 
+# Years a date typed into a query can be in.
+MIN_YEAR, MAX_YEAR = 2000, 2100
+
 
 def _utc_now() -> datetime:
     # Indirection so tests can pin the clock.
@@ -41,9 +44,17 @@ def parse_iso_date(value: str, field: str = "date") -> date:
     from fastapi import HTTPException
 
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
     except ValueError:
         raise HTTPException(status_code=422, detail=f"{field} must be YYYY-MM-DD.")
+    # Callers step a day past the range end; 9999-12-31 + 1 day overflowed
+    # into a 500 on the reports (pentest 2026-12-12). No school date is
+    # outside these years.
+    if not (MIN_YEAR <= parsed.year <= MAX_YEAR):
+        raise HTTPException(
+            status_code=422,
+            detail=f"{field} must be between {MIN_YEAR} and {MAX_YEAR}.")
+    return parsed
 
 
 def school_date_label(iso: str, fmt: str = "%d %b %Y") -> str:
