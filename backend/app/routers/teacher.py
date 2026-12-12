@@ -20,7 +20,10 @@ from app.core.attempt_policy import is_missed
 from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
 from app.core.test_publishing import empty_paper_error
 from app.core.timetable_alerts import timetable_alert
-from app.core.absence_alerts import newly_absent, parent_absence_body
+from app.core.absence_alerts import (
+    newly_absent, no_longer_absent, parent_absence_body, parent_correction_body,
+    student_correction_body,
+)
 from app.core.push_recipients import can_receive_push
 from app.core.test_ownership import decide_test_change
 from app.core.config import settings
@@ -466,61 +469,64 @@ async def mark_attendance(
         },
     )
 
-    # ── Push notifications for newly absent students ──────────────────────────
+    # ── Push notifications: newly absent, and absences corrected to present ──
     absent_ids = newly_absent(
         (item.student_id for item in payload.records
          if item.status == AttendanceStatus.absent),
         already_absent,
     )
-    if absent_ids:
-        # Fetch student users + their parent links in one query
-        sp_result = await db.execute(
-            select(StudentProfile)
-            .where(StudentProfile.user_id.in_(absent_ids))
-        )
-        profiles = sp_result.scalars().all()
-
-        # Collect all user IDs we need FCM tokens for
-        all_user_ids = set(absent_ids)
-        parent_ids = {p.parent_user_id for p in profiles if p.parent_user_id}
-        all_user_ids.update(parent_ids)
-
-        token_result = await db.execute(
-            select(User.id, User.fcm_token)
-            .where(User.id.in_(all_user_ids), can_receive_push())
-        )
-        token_map = {row.id: row.fcm_token for row in token_result}
-
-        names = {
-            row.id: row.username for row in await db.execute(
-                select(User.id, User.username).where(User.id.in_(absent_ids)))
-        }
-        date_str = str(payload.date)
-        period_str = str(payload.period)
-
-        for profile in profiles:
-            # Notify the student
-            student_token = token_map.get(profile.user_id)
-            if student_token:
-                asyncio.create_task(notification_service.send_to_token(
-                    token=student_token,
-                    title="Attendance Alert",
-                    body=f"You were marked absent on {date_str} (Period {period_str}).",
-                    data={"route": "/student/attendance"},
-                ))
-            # Notify the parent
-            if profile.parent_user_id:
-                parent_token = token_map.get(profile.parent_user_id)
-                if parent_token:
-                    asyncio.create_task(notification_service.send_to_token(
-                        token=parent_token,
-                        title="Attendance Alert",
-                        body=parent_absence_body(
-                            names.get(profile.user_id), date_str, period_str),
-                        data={"route": "/parent/attendance"},
-                    ))
+    corrected_ids = no_longer_absent(
+        (item.student_id for item in payload.records
+         if item.status != AttendanceStatus.absent),
+        already_absent,
+    )
+    if absent_ids or corrected_ids:
+        await _push_attendance_alerts(
+            db, str(payload.date), str(payload.period), absent_ids, corrected_ids)
 
     return records
+
+
+async def _push_attendance_alerts(db: AsyncSession, date_str: str, period_str: str,
+                                  absent_ids: list[int], corrected_ids: list[int]) -> None:
+    """Push "absent" to students this save made absent, and a correction to
+    those it moved back to present — each to the student and their parent."""
+    ids = list(absent_ids) + list(corrected_ids)
+    profiles = (await db.execute(
+        select(StudentProfile).where(StudentProfile.user_id.in_(ids))
+    )).scalars().all()
+    all_user_ids = set(ids) | {p.parent_user_id for p in profiles if p.parent_user_id}
+    token_map = {row.id: row.fcm_token for row in await db.execute(
+        select(User.id, User.fcm_token)
+        .where(User.id.in_(all_user_ids), can_receive_push())
+    )}
+    names = {row.id: row.username for row in await db.execute(
+        select(User.id, User.username).where(User.id.in_(ids)))}
+    absent = set(absent_ids)
+
+    for profile in profiles:
+        if profile.user_id in absent:
+            title = "Attendance Alert"
+            student_body = f"You were marked absent on {date_str} (Period {period_str})."
+            parent_body = parent_absence_body(
+                names.get(profile.user_id), date_str, period_str)
+        else:
+            title = "Attendance Corrected"
+            student_body = student_correction_body(date_str, period_str)
+            parent_body = parent_correction_body(
+                names.get(profile.user_id), date_str, period_str)
+        student_token = token_map.get(profile.user_id)
+        if student_token:
+            asyncio.create_task(notification_service.send_to_token(
+                token=student_token, title=title, body=student_body,
+                data={"route": "/student/attendance"},
+            ))
+        parent_token = token_map.get(profile.parent_user_id) if profile.parent_user_id else None
+        if parent_token:
+            asyncio.create_task(notification_service.send_to_token(
+                token=parent_token, title=title, body=parent_body,
+                data={"route": "/parent/attendance"},
+            ))
 
 
 # ─── Timetable ─────────────────────────────────────────────────────────────────
