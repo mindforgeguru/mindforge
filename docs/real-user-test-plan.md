@@ -3068,3 +3068,14 @@ Backend 1067; Flutter 412 (no code changes).
   - Attendance can be marked on a Saturday at a school with no timetable at all. That may be right for schools that teach Saturdays, so I left it.
   - The "already submitted" note is coloured like a warning (orange-red) though it is confirming something was saved.
 - **Test data (school 1000):** one attendance record, `qag_stu` absent, 12 Dec, period 1. School 1000 is suspended again.
+
+### 2026-12-12 (30) — the student's side of the absence, and Our Faculty
+
+- **Fixed: a teacher with no bio got one made up for them.** Our Faculty, for students and parents, showed "Dedicated educator committed to student excellence." under any teacher who hadn't written a bio, as if they had. Now there is no bio line until the teacher writes one, and a real bio has its spaces trimmed. This applies to all four cards: student and parent, phone and wide layouts. App: `student/screens/faculty_screen.dart` and `parent/screens/faculty_screen.dart`; `test/widget/faculty_bio_test.dart` (4). Flutter 445 passed.
+- **Checked fine:**
+  - As `qag_stu`, Home's Attendance Breakdown shows Absent · 1 at 100%.
+  - The Attendance calendar marks 12 Dec red, with "0 Present · 0 Partial · 1 Absent" and "Attendance: 0.0% of periods". Tapping 12 Dec opens "Saturday, 12 December 2026 — Present for 0 of 1 period — P1 Absent".
+  - Our Faculty lists `qag_teach` with Physics.
+  - The backend is running normally after the Claude-only AI change (`692639e`); no AI was called this round.
+- **Noted, not changed:** the teacher's Home workflow shows Grade 9 attendance as "Not needed today" (grey) even after the teacher marked it. That is by design: with no timetable for the day, attendance is counted as not applicable, whatever was recorded.
+- School 1000 is suspended again.

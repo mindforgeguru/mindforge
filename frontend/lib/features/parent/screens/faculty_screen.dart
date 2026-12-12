@@ -242,15 +242,16 @@ class _FacultyCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                 ],
-                Text(
-                  bio?.isNotEmpty == true
-                      ? bio!
-                      : 'Dedicated educator committed to student excellence.',
-                  style: GoogleFonts.poppins(
-                      fontSize: 11.5,
-                      color: AppColors.textSecondary,
-                      height: 1.45),
-                ),
+                // No bio, no line: it showed "Dedicated educator committed to
+                // student excellence." as if the teacher had written it.
+                if (bio != null && bio.trim().isNotEmpty)
+                  Text(
+                    bio.trim(),
+                    style: GoogleFonts.poppins(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                        height: 1.45),
+                  ),
               ],
             ),
           ),
@@ -328,15 +329,16 @@ class _FacultyCardMobile extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 6),
-                ExpandableText(
-                  bio?.isNotEmpty == true
-                      ? bio!
-                      : 'Dedicated educator committed to student excellence.',
-                  style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                      height: 1.4),
-                ),
+                // No bio, no line: it showed "Dedicated educator committed to
+                // student excellence." as if the teacher had written it.
+                if (bio != null && bio.trim().isNotEmpty)
+                  ExpandableText(
+                    bio.trim(),
+                    style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.4),
+                  ),
               ],
             ),
           ),
