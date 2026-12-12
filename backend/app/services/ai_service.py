@@ -25,6 +25,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import anthropic
 
+from app.core.answer_text import true_false_value
 from app.core.config import settings
 from app.core.question_sources import effective_source_mix, honest_source_category
 from app.core.mcq_key import options_as_dict, resolve_mcq_key
@@ -725,6 +726,15 @@ def _parse_questions(
                 logger.warning("Dropping MCQ whose answer %r names none of its options", a_text)
                 continue
             a_text = key
+
+        if q_type == "true_false":
+            # Stored as the app's own "True"/"False" (QA 2026-12-13); a key it
+            # can't read as either can't be marked, like an MCQ with no option.
+            tf = true_false_value(a_text)
+            if tf is None:
+                logger.warning("Dropping true/false question whose answer %r is neither", a_text)
+                continue
+            a_text = "True" if tf else "False"
 
         validated.append({
             "id": len(validated) + 1,

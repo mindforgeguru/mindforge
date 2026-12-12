@@ -8,6 +8,7 @@ Map), and nothing bounded their size (200 questions of 40 KB saved).
 """
 from typing import Any, Dict, Optional
 
+from app.core.answer_text import true_false_value
 from app.core.text_clean import clean_text
 
 QUESTION_TYPES = {"mcq", "true_false", "fill_blank", "match_following", "vsa",
@@ -57,6 +58,11 @@ def clean_edited_question(q: Dict[str, Any], number: int) -> Optional[str]:
     if len(answer) > ANSWER_MAX:
         return f"{where}: the answer must be at most {ANSWER_MAX} characters."
     q["answer"] = answer
+    if q["type"] == "true_false" and answer:
+        tf = true_false_value(answer)
+        if tf is None:
+            return f"{where}: a true/false answer must be True or False."
+        q["answer"] = "True" if tf else "False"
 
     options = q.get("options")
     if options is not None:

@@ -34,3 +34,21 @@ def normalize_answer(text: str) -> str:
             continue
         out.append(ch if cat[0] in ("L", "N", "M") else " ")
     return " ".join("".join(out).split())
+
+
+# A true/false key written another way (QA 2026-12-13). The app always sends
+# "True" or "False", so a key of "T", "Yes" or "गलत" made every tap wrong.
+_TRUE = {"true", "t", "yes", "y", "correct", "right", "सही", "सत्य", "हाँ", "हां", "खरा", "बरोबर"}
+_FALSE = {"false", "f", "no", "n", "incorrect", "wrong", "गलत", "ग़लत", "असत्य", "नहीं", "खोटा", "चूक"}
+
+
+def true_false_value(text) -> "bool | None":
+    """True / False for a true-or-false answer however it's written, or None."""
+    if isinstance(text, bool):
+        return text
+    norm = normalize_answer(text)
+    if norm in _TRUE:
+        return True
+    if norm in _FALSE:
+        return False
+    return None

@@ -718,7 +718,8 @@ class _EditableQuestionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final qType = question['type'] as String? ?? 'vsa';
+    // Older generated tests may say "MCQ" (QA 2026-12-13).
+    final qType = (question['type'] as String? ?? 'vsa').toLowerCase();
     final qText = question['question'] as String? ?? '';
     final marks = question['marks'] as num? ?? 1;
     final options = question['options'] as Map<String, dynamic>?;
@@ -901,7 +902,7 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
   void initState() {
     super.initState();
     final q = widget.question;
-    _qType = q['type'] as String? ?? 'mcq';
+    _qType = (q['type'] as String? ?? 'mcq').toLowerCase();
     _questionCtrl =
         TextEditingController(text: q['question'] as String? ?? '');
     _answerCtrl =
