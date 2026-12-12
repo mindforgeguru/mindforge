@@ -807,8 +807,12 @@ async def approve_user(
     current_admin: User = Depends(get_current_admin),
 ):
     """Approve a pending user account."""
+    # Row lock (QA 2026-12-12): approve and reject on the same request at once
+    # gave approve a 500, or a 200 for an account the reject then deleted.
+    # Whichever comes second now sees the first one's result.
     result = await db.execute(
         select(User).where(User.id == user_id, User.school_id == current_admin.school_id, User.deleted_at.is_(None))
+        .with_for_update(of=User)
     )
     user = result.scalar_one_or_none()
     if not user:
@@ -852,6 +856,7 @@ async def delete_pending_user(
     """
     result = await db.execute(
         select(User).where(User.id == user_id, User.school_id == current_admin.school_id, User.deleted_at.is_(None))
+        .with_for_update(of=User)  # see approve_user
     )
     user = result.scalar_one_or_none()
     if not user:
@@ -926,7 +931,7 @@ async def delete_all_pending_users(
             User.school_id == current_admin.school_id,
             User.deleted_at.is_(None),
             User.role != UserRole.admin,
-        )
+        ).with_for_update(of=User)  # an approve in flight isn't swept up
     )
     pending = result.scalars().all()
     # Approving a student leaves their parent pending; that parent belongs to an
