@@ -7,13 +7,18 @@
 // Word matching marked "21 m/s" right for a key of "20 m/s" and "20m/s"
 // wrong (2026-12-09).
 
-final _thousands = RegExp(r'(?<=\d),(?=\d{3}(?!\d))');
-final _number = RegExp(r'-?\d+(?:\.\d+)?');
+// Grouping as on the server: 1,200 / 1,000,000 / Indian 1,00,000 (2026-12-13).
+final _grouped = RegExp(r'(?<![\d,])\d{1,3}(?:,\d{2})*(?:,\d{3})+(?!\d|,\d)');
+final _number = RegExp(r'-?(?:\d+(?:\.\d+)?|(?<![\w.])\.\d+)');
+final _minus = RegExp('[\u2212\u2013\u2012\uFE63\uFF0D]');
 
 List<(double, int)> _numbers(String text) => _number
-    .allMatches(text.replaceAll(_thousands, ''))
+    .allMatches(text
+        .replaceAll(_minus, '-')
+        .replaceAllMapped(_grouped, (m) => m.group(0)!.replaceAll(',', '')))
     .map((m) {
-      final s = m.group(0)!;
+      var s = m.group(0)!;
+      if (s.startsWith('.') || s.startsWith('-.')) s = s.replaceFirst('.', '0.');
       final dot = s.indexOf('.');
       return (double.parse(s), dot < 0 ? 0 : s.length - dot - 1);
     })

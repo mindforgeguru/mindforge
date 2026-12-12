@@ -11,19 +11,29 @@ help), and units are ignored. Two numbers agree when they're equal to the
 precision of the less precise one: 9.81 matches a key of 9.8, and 0.33
 matches 0.333. The app's review screen mirrors this
 (test_review_screen.dart, numericAnswerIsCorrect).
+
+2026-12-13: Indian grouping is read as one number ("1,00,000" was 1, so a
+correct answer in lakhs scored 0), a leading point is kept (".5" was 5), and
+a typed minus sign (−, U+2212) or dash counts as minus.
 """
 import re
 from typing import List, Optional, Tuple
 
-_THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
-_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+# 1,200 / 1,000,000 / Indian 1,00,000 and 10,50,000: digit groups ending in
+# three, each before it two (Indian) or three (Western). "1,2,3" stays a list.
+_GROUPED = re.compile(r"(?<![\d,])\d{1,3}(?:,\d{2})*(?:,\d{3})+(?![\d]|,\d)")
+_NUMBER = re.compile(r"-?(?:\d+(?:\.\d+)?|(?<![\w.])\.\d+)")
+_MINUS = str.maketrans({"\u2212": "-", "\u2013": "-", "\u2012": "-", "\ufe63": "-", "\uff0d": "-"})
 
 
 def _numbers(text: str) -> List[Tuple[float, int]]:
-    """(value, decimal places) for each number, with 1,200-style commas removed."""
+    """(value, decimal places) for each number, with grouping commas removed."""
     out = []
-    for m in _NUMBER.finditer(_THOUSANDS.sub("", text or "")):
+    text = _GROUPED.sub(lambda m: m.group().replace(",", ""), (text or "").translate(_MINUS))
+    for m in _NUMBER.finditer(text):
         s = m.group()
+        if s.startswith(".") or s.startswith("-."):
+            s = s.replace(".", "0.", 1)
         out.append((float(s), len(s.split(".")[1]) if "." in s else 0))
     return out
 

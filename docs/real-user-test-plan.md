@@ -3336,3 +3336,9 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Live (no AI):** an online grade-9 test inserted directly (5 fill-in-the-blanks), student_a answered four the "other" way and one wrong → score 4/5; review while open: `correct` null; after close: {1–4: true, 5: false}. Test deleted through the teacher's delete (submission, mark and XP gone; student_a 280).
 - **Note:** submissions marked before this change keep their stored score; their review would now show the new verdict. No school uses this branch yet, so none exist.
 - `test_answer_forms.py` (3), Dart fallback +1. Backend 1,171, Flutter 464.
+
+### 2026-12-13 — numeric answers in Indian formats (one fix)
+- **Found:** `numeric_answer_is_correct` only removed Western thousands commas. "1,00,000" was read as the numbers 1, 00, 000, so a correct answer written in lakhs ("1,00,000" or "10,50,000 rupees" against 100000 / 1050000) scored 0, and the reverse too. ".5" was read as 5 (wrong against 0.5), and a pasted minus sign "−5" (U+2212) lost its sign.
+- **Fixed (server and the app's review copy):** a digit group ending in three digits, with two-digit (Indian) or three-digit (Western) groups before it, is one number; "3,45" and "1,2,3" stay lists. A leading point reads as 0.5; −, –, ‒, ﹣ and － count as minus. Checked 15 cases on the server; the older tests still pass.
+- **Question for the user (not changed):** the rule that two numbers agree "to the less precise one" means a whole-number key of 10 accepts 9.6 or 10.4. That was deliberate (so 9.81 matches 9.8), but it is generous for integer keys.
+- `test_numeric_grouping.py` (2), Dart +1.

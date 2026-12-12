@@ -26,4 +26,14 @@ void main() {
   test('a key without a number falls back to words', () {
     expect(numericAnswerIsCorrect('anything', 'zero'), isNull);
   });
+
+  test('Indian grouping, leading point, minus sign (2026-12-13)', () {
+    expect(numericAnswerIsCorrect('1,00,000', '100000'), isTrue);
+    expect(numericAnswerIsCorrect('10,50,000 rupees', '1050000'), isTrue);
+    expect(numericAnswerIsCorrect('1,000,000', '10,00,000'), isTrue);
+    expect(numericAnswerIsCorrect('3,45', '345'), isFalse);
+    expect(numericAnswerIsCorrect('.5', '0.5'), isTrue);
+    expect(numericAnswerIsCorrect('\u22125', '-5'), isTrue);
+    expect(numericAnswerIsCorrect('-5', '5'), isFalse);
+  });
 }
