@@ -8,8 +8,11 @@ screens and turning off two-factor — so each was a way to guess an MPIN with
 the lockout never noticing.
 """
 
+import ipaddress
+
 from fastapi import HTTPException, Request
 
+from app.core.config import settings
 from app.core.redis_client import redis_manager
 from app.core.security import verify_mpin_async
 
@@ -18,15 +21,35 @@ LOCKED_DETAIL = (
 )
 
 
+def _from_trusted_proxy(peer: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(peer)
+    except ValueError:
+        return False
+    for cidr in settings.TRUSTED_PROXY_CIDRS:
+        try:
+            if addr in ipaddress.ip_network(cidr, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def client_ip(request: Request) -> str:
-    """Best-effort real client IP: the rightmost X-Forwarded-For entry, which
-    the closest trusted hop appends; the leftmost is client-controlled."""
+    """Best-effort real client IP.
+
+    X-Forwarded-For is read only when the TCP peer is one of our proxies
+    (`settings.TRUSTED_PROXY_CIDRS`); then its rightmost entry, the one that
+    proxy wrote, is the client. From anyone else the header is the caller's own
+    words, so the TCP peer is used.
+    """
+    peer = request.client.host if request.client else ""
     forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
+    if forwarded and _from_trusted_proxy(peer):
         parts = [p.strip() for p in forwarded.split(",") if p.strip()]
         if parts:
             return parts[-1]
-    return request.client.host if request.client else "unknown"
+    return peer or "unknown"
 
 
 async def mpin_matches(user, mpin: str, request: Request, *, locked_status: int = 429,

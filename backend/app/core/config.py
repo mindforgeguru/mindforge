@@ -79,6 +79,18 @@ class Settings(BaseSettings):
         "https://mindforge.guru", "https://www.mindforge.guru",
     ]
 
+    # ── Client IP ─────────────────────────────────────────────────────────────
+    # X-Forwarded-For is believed only when the TCP peer is in one of these
+    # networks, i.e. the request came through our own proxy (Railway's edge or
+    # nginx, both on a private network). A caller reaching the backend directly
+    # writes that header themselves, and believing it let them pick a fresh
+    # "IP" per guess and skip the per-address MPIN lock. Set to [] where no
+    # proxy sits in front (local dev), so the header is never read.
+    TRUSTED_PROXY_CIDRS: List[str] = [
+        "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+        "127.0.0.0/8", "::1/128", "fc00::/7",
+    ]
+
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:

@@ -27,7 +27,8 @@ Period = Annotated[int, Field(ge=1, le=12)]
 
 # NUMERIC(10, 2): below 10^8.
 Money = Annotated[float, Field(ge=0, lt=100_000_000, allow_inf_nan=False)]
-PositiveMoney = Annotated[float, Field(gt=0, lt=100_000_000, allow_inf_nan=False)]
+# At least one paisa: with gt=0, ₹0.001 passed and was stored as ₹0.00.
+PositiveMoney = Annotated[float, Field(ge=0.01, lt=100_000_000, allow_inf_nan=False)]
 
 # NUMERIC(6, 2): below 10^4.
 Marks = Annotated[float, Field(ge=0, lt=10_000, allow_inf_nan=False)]

@@ -34,6 +34,8 @@ services:
       BACKEND_PUBLIC_URL: http://localhost:8000
       APP_ENV: development
       DEBUG: "true"
+      # No proxy in front locally: never believe X-Forwarded-For.
+      TRUSTED_PROXY_CIDRS: "[]"
     # Local-dev only: expose the backend on the host so http://localhost:8000
     # works without nginx. The production compose file deliberately omits
     # this so nginx is the only ingress in prod.
