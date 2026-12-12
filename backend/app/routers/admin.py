@@ -1751,6 +1751,12 @@ async def update_timetable_config(
     current_admin: User = Depends(get_current_admin),
 ):
     """Update or create this school's timetable configuration."""
+    # Lock the school first (QA 2026-12-12): two first-time saves at once each
+    # created a configuration, and with two every student's timetable failed.
+    # Migration 046 also makes it one per school in the database.
+    await db.execute(
+        select(School.id).where(School.id == current_admin.school_id).with_for_update()
+    )
     result = await db.execute(
         select(TimetableConfig)
         .where(TimetableConfig.school_id == current_admin.school_id)
