@@ -2170,6 +2170,13 @@ async def create_homework(
             status_code=422,
             detail="That due date has already passed. Pick today or a later date.",
         )
+    # The app's picker stops a year ahead; a typed year (2062 for 2026) made
+    # every late completion count as on time for XP (QA 2026-12-12).
+    if payload.due_date is not None and payload.due_date > today + timedelta(days=365):
+        raise HTTPException(
+            status_code=422,
+            detail="Pick a due date within a year of today.",
+        )
     pending = await _pending_hw_review_ids(
         payload.grade, current_teacher.school_id, today, db
     )
