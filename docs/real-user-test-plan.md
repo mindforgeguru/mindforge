@@ -3365,3 +3365,8 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 ### 2026-12-13 — fill-in-the-blank keys listing alternatives (one fix)
 - **Found:** a blank's key such as "Delhi / New Delhi" or "mitochondria or mitochondrion" was compared as one string, so "Delhi" or "mitochondrion" scored 0. The generator's prompt didn't say how to give more than one accepted answer.
 - **Fixed:** `key_alternatives` (answer_text.py): the whole key, plus each part split on " or " or on "/" when every part has a letter ("1/2" stays one answer, so "1" is still wrong). The prompt now asks for one blank per question and alternatives separated by " / ". 10 cases checked. `test_blank_alternatives.py` (2). Backend 1,180.
+
+### 2026-12-13 — written-answer types on an online test (one fix)
+- **Found:** making an online test refuses match the following, short answer, long answer and diagram questions (they score 0 online however well answered), but the question editor's save accepted all four on an online test (probed on a temporary unpublished online test). The app's editor can't change a type; a direct call could.
+- **Fixed:** the editor's save refuses them on online tests with "Question N: Long answer questions can't be marked online. Delete it, or make an offline test." Teachers can delete a question in the app, so an older online test holding one can still be fixed. Offline tests and vsa / numerical are unaffected (checked live on both).
+- **My slip:** a probe overwrote offline test 478's questions without a copy first. Restored from the PDF downloaded on 2026-12-12 (the same 2 Hindi MCQs, keys B and C, 2 marks, 5 minutes); the PDF text lost some vowel signs, so the standard spellings were used. The temporary online test was deleted.

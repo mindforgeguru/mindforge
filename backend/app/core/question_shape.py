@@ -13,6 +13,9 @@ from app.core.text_clean import clean_text
 
 QUESTION_TYPES = {"mcq", "true_false", "fill_blank", "match_following", "vsa",
                   "short_answer", "long_answer", "diagram", "numerical"}
+# Written answers a teacher marks by hand: offline tests only.
+OFFLINE_ONLY_TYPES = {"match_following": "Match the following", "short_answer": "Short answer",
+                      "long_answer": "Long answer", "diagram": "Diagram"}
 _FIELDS = {"id", "type", "question", "options", "answer", "marks",
            "source_category", "column_a", "column_b"}
 QUESTION_MAX = 5000

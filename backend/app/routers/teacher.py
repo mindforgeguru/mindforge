@@ -21,7 +21,7 @@ from app.core.optional_subjects import optional_code_for, takes_subject, takes_s
 from app.core.test_publishing import empty_paper_error
 from app.core.timetable_alerts import timetable_alert
 from app.core.text_clean import clean_text
-from app.core.question_shape import clean_edited_question
+from app.core.question_shape import OFFLINE_ONLY_TYPES, clean_edited_question
 from app.core.absence_alerts import (
     newly_absent, no_longer_absent, parent_absence_body, parent_correction_body,
     student_correction_body,
@@ -1551,6 +1551,12 @@ async def update_test_questions(
         problem = clean_edited_question(q, i + 1)
         if problem:
             raise HTTPException(status_code=422, detail=problem)
+        # The same rule as generating an online test: these can't be marked
+        # online and scored 0 however well answered (QA 2026-12-13).
+        if test.test_type == TestType.online and q["type"] in OFFLINE_ONLY_TYPES:
+            raise HTTPException(status_code=422, detail=(
+                f"Question {i + 1}: {OFFLINE_ONLY_TYPES[q['type']]} questions can't be "
+                "marked online. Delete it, or make an offline test."))
         if q["type"] == "mcq":
             problem = clean_edited_mcq(q, i + 1)
             if problem:
