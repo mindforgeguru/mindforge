@@ -524,7 +524,12 @@ def _question_results(
                               "of", "in", "on", "at", "to", "for", "it", "its"}
                 correct_words = set(normalize_answer(correct_answer).split()) - stop_words
                 student_words = set(normalize_answer(student_answer).split()) - stop_words
-                if correct_words:
+                # A pasted list of a chapter's keywords matched half of any
+                # key, so one dump scored every short answer (QA 2026-12-13).
+                # A real answer may run to three times the key's words, or six
+                # more; past that it isn't marked right automatically.
+                too_long = len(student_words) > max(3 * len(correct_words), len(correct_words) + 6)
+                if correct_words and not too_long:
                     overlap = len(correct_words & student_words) / len(correct_words)
                     if overlap >= 0.5:
                         results[q_id] = True
