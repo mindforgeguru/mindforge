@@ -119,10 +119,17 @@ class PresentationCreateResponse(BaseModel):
 # ── Inputs ───────────────────────────────────────────────────────────────────
 
 
+SLIDE_BODY_MAX = 10_000
+SLIDE_NOTES_MAX = 5_000
+
+
 class PresentationSlidePatch(BaseModel):
     title: Optional[str] = Field(None, max_length=300)
-    body_md: Optional[str] = None
-    speaker_notes: Optional[str] = None
+    # Bounded (QA 2026-12-12): a 200,000-character body was accepted and then
+    # sent to every teacher opening the deck, and to the AI when quizzing it.
+    # Generated slides run to ~850 characters of body and ~300 of notes.
+    body_md: Optional[str] = Field(None, max_length=SLIDE_BODY_MAX)
+    speaker_notes: Optional[str] = Field(None, max_length=SLIDE_NOTES_MAX)
 
     @field_validator("title")
     @classmethod

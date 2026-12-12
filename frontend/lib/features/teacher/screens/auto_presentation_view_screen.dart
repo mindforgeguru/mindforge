@@ -1655,6 +1655,8 @@ Future<void> _showEditSlideDialog(
               children: [
                 TextField(
                   controller: titleCtrl,
+                  // Same limits as the server (PresentationSlidePatch).
+                  maxLength: 300,
                   decoration: const InputDecoration(labelText: 'Title'),
                 ),
                 const SizedBox(height: 8),
@@ -1664,6 +1666,7 @@ Future<void> _showEditSlideDialog(
                     labelText: 'Body (markdown)',
                   ),
                   maxLines: 6,
+                  maxLength: 10000,
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -1671,6 +1674,7 @@ Future<void> _showEditSlideDialog(
                   decoration:
                       const InputDecoration(labelText: 'Speaker notes'),
                   maxLines: 3,
+                  maxLength: 5000,
                 ),
               ],
             ),
