@@ -11,6 +11,13 @@ any other character that isn't a letter, digit or combining mark turned into
 a space, and runs of spaces collapsed. Marks are kept so Hindi and other
 Indic answers keep their vowel signs. The app's review screen does the same
 (lib/core/utils/answer_text.dart).
+
+2026-12-13: text is first put in NFKC form, so the same letter typed two ways
+matches ("é" as one character or as e + accent; a full-width "２"; "x²" and
+"H₂O" against "x2" and "H2O"), and invisible format characters are dropped
+instead of becoming spaces: a zero-width space split "mito​chondria" in two,
+and a keyboard's joiner split Hindi conjuncts ("क्‍ष" vs "क्ष"), so correct
+answers scored 0. The review now shows the server's own verdict per question.
 """
 import unicodedata
 
@@ -19,9 +26,11 @@ _APOSTROPHES = {"'", "’", "‘", "`"}
 
 def normalize_answer(text: str) -> str:
     out = []
-    for ch in str(text or "").lower():
+    for ch in unicodedata.normalize("NFKC", str(text or "")).lower():
         if ch in _APOSTROPHES:
             continue
         cat = unicodedata.category(ch)
+        if cat == "Cf":
+            continue
         out.append(ch if cat[0] in ("L", "N", "M") else " ")
     return " ".join("".join(out).split())

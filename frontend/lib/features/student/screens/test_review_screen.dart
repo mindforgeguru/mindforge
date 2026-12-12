@@ -55,6 +55,12 @@ class TestReviewScreen extends ConsumerWidget {
           // withheld until then, so nothing can be marked right or wrong yet.
           final availableAt = data['answers_available_at'] as String?;
           final answersHidden = availableAt != null;
+          // The server's verdict per question id (newer servers): the ticks
+          // then always match the mark. Older servers send none.
+          final serverCorrect = data['correct'] is Map
+              ? (data['correct'] as Map).map(
+                  (k, v) => MapEntry(k.toString(), v == true))
+              : null;
           final score = (data['score'] as num).toDouble();
           // Zeroed after the deadline without ever being opened.
           final missed = data['missed'] == true;
@@ -149,8 +155,9 @@ class TestReviewScreen extends ConsumerWidget {
                   (q['answer'] as String? ?? '').trim();
               final studentAnswer =
                   (studentAnswers[qId] ?? '').trim();
-              final isCorrect = _isCorrect(
-                  qType, studentAnswer.toLowerCase(), correctAnswer.toLowerCase());
+              final isCorrect = serverCorrect?[qId] ??
+                  _isCorrect(qType, studentAnswer.toLowerCase(),
+                      correctAnswer.toLowerCase());
 
               return _QuestionReviewCard(
                 index: i - (answersHidden ? 1 : 0),

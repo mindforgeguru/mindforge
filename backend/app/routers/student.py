@@ -481,29 +481,41 @@ def _grade_submission(
     `student_id`/`test_id` are needed to reconstruct the per-student MCQ option
     shuffle that was applied when the questions were served.
     """
-    score = 0.0
+    results = _question_results(test, answers, student_id=student_id, test_id=test_id)
+    return sum(
+        q.get("marks", 1) for q in (test.questions or [])
+        if results.get(str(q.get("id")))
+    ) + 0.0
+
+
+def _question_results(
+    test: Test, answers: dict, *, student_id: int, test_id: int
+) -> dict[str, bool]:
+    """Right or wrong for each question id, by the rules that set the score.
+    The review sends these so the app's ticks match the mark (2026-12-13)."""
+    results: dict[str, bool] = {}
     questions = test.questions or []
     for question in questions:
         q_id = str(question.get("id"))
         correct_answer = str(question.get("answer", "")).strip().lower()
         student_answer = str((answers or {}).get(q_id, "")).strip().lower()
         q_type = question.get("type", "").lower()
-        marks = question.get("marks", 1)
+        results[q_id] = False
 
         if q_type == "mcq":
             if _mcq_answer_is_correct(
                 question, student_answer, correct_answer,
                 student_id=student_id, test_id=test_id,
             ):
-                score += marks
+                results[q_id] = True
         elif q_type in ("true_false", "fill_blank"):
             typed = normalize_answer(student_answer)
             if typed and typed == normalize_answer(correct_answer):
-                score += marks
+                results[q_id] = True
         elif q_type == "numerical" and numeric_answer_is_correct(
                 student_answer, correct_answer) is not None:
             if numeric_answer_is_correct(student_answer, correct_answer):
-                score += marks
+                results[q_id] = True
         elif q_type in ("vsa", "numerical"):
             if student_answer and correct_answer:
                 stop_words = {"the", "a", "an", "is", "are", "was", "were",
@@ -513,8 +525,8 @@ def _grade_submission(
                 if correct_words:
                     overlap = len(correct_words & student_words) / len(correct_words)
                     if overlap >= 0.5:
-                        score += marks
-    return score
+                        results[q_id] = True
+    return results
 
 
 async def _expected_takers(db: AsyncSession, test: Test) -> set[int]:
@@ -1439,6 +1451,12 @@ async def get_test_review(
     still_open = test.expires_at is not None and test.expires_at > datetime.now(timezone.utc)
     if still_open:
         questions = _strip_answer_key(questions)
+    # The server's own verdict per question, once the key is shown: the app
+    # worked ticks out itself and could disagree with the mark.
+    correct = None if still_open else _question_results(
+        test, submission.answers or {},
+        student_id=current_student.id, test_id=test.id,
+    )
 
     return {
         "test_id": test.id,
@@ -1451,6 +1469,7 @@ async def get_test_review(
         "auto_submitted": bool(submission.auto_submitted),
         "questions": questions,
         "student_answers": submission.answers or {},
+        "correct": correct,
         "answers_available_at": test.expires_at.isoformat() if still_open else None,
         # Zeroed by the expiry sweep without ever opening it — the review says
         # so instead of "Keep practising!" on a test they never saw.

@@ -22,4 +22,9 @@ void main() {
     expect(normalizeAnswer('किताब'), 'किताब');
     expect(normalizeAnswer('.'), '');
   });
+
+  test('invisible format characters are dropped, not spaced (2026-12-13)', () {
+    expect(normalizeAnswer('mito\u200Bchondria'), normalizeAnswer('Mitochondria'));
+    expect(normalizeAnswer('\u0915\u094D\u200D\u0937'), normalizeAnswer('\u0915\u094D\u0937'));
+  });
 }
