@@ -821,6 +821,18 @@ async def _ensure_test_in_student_grade(
             or profile.school_id != test.school_id
             or not takes_subject(profile.additional_subjects, test.subject)):
         raise HTTPException(status_code=404, detail="Test not found.")
+    # Last year's tests belong to last year's class. The lists already hide
+    # them, but a test id still opened: after Close Year a new student could
+    # start a quiz published to the old class and score it into this year
+    # (QA 2026-12-12).
+    started = await year_started_at(db, test.school_id)
+    created = test.created_at
+    if created is not None and created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    if started is not None and started.tzinfo is None:
+        started = started.replace(tzinfo=timezone.utc)
+    if started is not None and created is not None and created < started:
+        raise HTTPException(status_code=404, detail="Test not found.")
 
 
 def _strip_answer_key(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
