@@ -449,11 +449,18 @@ async def websocket_endpoint(
         while True:
             # Keep connection alive; receive any client-side pings. The
             # timeout makes the loop wake even when a client never sends.
+            # receive(), not receive_text(): a binary frame made receive_text()
+            # raise KeyError('text'), the loop ended, and the socket was left
+            # open but dead, so the client never got events or reconnected
+            # (pentest 2026-12-12). Non-text frames are ignored.
             try:
-                data = await asyncio.wait_for(
-                    websocket.receive_text(), timeout=WS_RECHECK_SECONDS)
+                message = await asyncio.wait_for(
+                    websocket.receive(), timeout=WS_RECHECK_SECONDS)
             except asyncio.TimeoutError:
-                data = None
+                message = None
+            if message is not None and message["type"] == "websocket.disconnect":
+                raise WebSocketDisconnect(message.get("code", 1000))
+            data = message.get("text") if message is not None else None
             # The handshake checks ran once; an open socket outlived them.
             # After "end every session" (MPIN change, refresh-token theft) or
             # a deactivation, the old token got 401 over HTTP but the socket
@@ -473,6 +480,12 @@ async def websocket_endpoint(
         pass
     except Exception as e:
         logger.warning(f"WebSocket error for user {user_id}: {e}")
+        # Close it, so the client sees the end and reconnects instead of
+        # holding a socket nobody serves.
+        try:
+            await websocket.close(code=1011)
+        except Exception:  # noqa: BLE001 — already closed
+            pass
     finally:
         await ws_manager.disconnect(websocket, user_id)
 

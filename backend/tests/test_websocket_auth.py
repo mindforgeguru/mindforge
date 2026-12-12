@@ -97,7 +97,7 @@ def _fake_ws():
     # If the endpoint ever reaches the receive loop on an unintended path,
     # raise immediately so the test fails loudly instead of hanging.
     from fastapi import WebSocketDisconnect
-    ws.receive_text = AsyncMock(side_effect=WebSocketDisconnect())
+    ws.receive = AsyncMock(return_value={"type": "websocket.disconnect", "code": 1000})
     return ws
 
 
@@ -249,9 +249,9 @@ async def _run_open_socket(account_results, wakeups=3):
         if calls["n"] > wakeups:
             raise WebSocketDisconnect()
         await asyncio.sleep(0.002)
-        return "ping"
+        return {"type": "websocket.receive", "text": "ping"}
 
-    ws.receive_text = _slow_receive
+    ws.receive = _slow_receive
     check = AsyncMock(side_effect=list(account_results))
     with patch("main.ws_manager") as wsm, \
          patch("main.WS_RECHECK_SECONDS", 0.001), \
@@ -273,3 +273,36 @@ def test_open_socket_stays_up_while_the_session_is_live():
     ws.close.assert_not_awaited()
     assert check.await_count >= 3  # handshake plus re-checks
     wsm.disconnect.assert_awaited()  # left through the client's disconnect
+
+
+# ── Frames the app never sends ────────────────────────────────────────────────
+# A binary frame made receive_text() raise KeyError('text'): the loop ended
+# without closing, leaving a socket that looked open but got no events and
+# never triggered the app's reconnect (pentest 2026-12-12).
+
+async def _run_frames(frames):
+    from main import websocket_endpoint
+    token = create_access_token(data={"sub": "42", "role": "student"})
+    ws = _fake_ws()
+    ws.receive = AsyncMock(side_effect=list(frames))
+    with patch("main.ws_manager") as wsm, \
+         patch("main._ws_account_allows", AsyncMock(return_value=True)):
+        wsm.connect = AsyncMock()
+        wsm.disconnect = AsyncMock()
+        await websocket_endpoint(websocket=ws, user_id=42, token=token)
+    return ws
+
+
+def test_binary_frame_is_ignored_and_the_socket_keeps_serving():
+    ws = asyncio.run(_run_frames([
+        {"type": "websocket.receive", "bytes": b"\x00\xff"},
+        {"type": "websocket.receive", "text": "ping"},
+        {"type": "websocket.disconnect", "code": 1000},
+    ]))
+    ws.send_text.assert_awaited_once_with("pong")
+    ws.close.assert_not_awaited()
+
+
+def test_unexpected_error_closes_the_socket():
+    ws = asyncio.run(_run_frames([RuntimeError("boom")]))
+    ws.close.assert_awaited_once_with(code=1011)
