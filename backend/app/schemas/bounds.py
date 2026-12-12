@@ -9,7 +9,9 @@ NaN and Infinity, which JSON parsing lets through.
 
 from typing import Annotated
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
+
+from app.core.text_clean import clean_if_text
 
 GRADES = (8, 9, 10)
 
@@ -36,13 +38,17 @@ PositiveMarks = Annotated[float, Field(gt=0, lt=10_000, allow_inf_nan=False)]
 
 
 def Text(max_length: int):
-    """Free text up to `max_length`, may be empty."""
-    return Annotated[str, StringConstraints(max_length=max_length)]
+    """Free text up to `max_length`, may be empty. Invisible and
+    direction-control characters are dropped first (`clean_text`)."""
+    return Annotated[str, StringConstraints(max_length=max_length),
+                     BeforeValidator(clean_if_text)]
 
 
 def Required(max_length: int):
-    """Text that must say something: trimmed, then 1..`max_length`."""
-    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)]
+    """Text that must say something: cleaned (`clean_text`), trimmed, then
+    1..`max_length`, so a title of only invisible characters is refused."""
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length),
+                     BeforeValidator(clean_if_text)]
 
 
 # A test attempt's answers: question id -> the student's answer. The app only
@@ -74,10 +80,12 @@ def Subject(max_length: int = 100):
     """
     return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
                                             max_length=max_length),
+                     BeforeValidator(clean_if_text),
                      AfterValidator(_canonical_subject)]
 
 
 def OptionalSubject(max_length: int = 100):
     """As `Subject`, but may be empty (a timetable slot with no subject)."""
     return Annotated[str, StringConstraints(strip_whitespace=True, max_length=max_length),
+                     BeforeValidator(clean_if_text),
                      AfterValidator(_canonical_subject)]

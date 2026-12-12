@@ -9,7 +9,8 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.subjects import normalize_subject
-from app.core.username_identity import clean_username, is_invisible
+from app.core.text_clean import clean_text
+from app.core.username_identity import clean_username
 from app.models.user import UserRole
 
 VALID_SUBJECTS = {"economics", "computer", "ai"}
@@ -453,10 +454,6 @@ class UsernameUpdate(BaseModel):
         return clean_username(v)
 
 
-# Indic spellings and emoji sequences need these (joiners; text/emoji style).
-_KEEP_IN_BIO = {"\u200c", "\u200d", "\ufe0e", "\ufe0f"}
-
-
 def clean_bio(text: Optional[str]) -> Optional[str]:
     """Text students and parents read on the Faculty page. Drops characters
     that draw nothing or flip the text direction (a bio of only zero-width
@@ -464,11 +461,9 @@ def clean_bio(text: Optional[str]) -> Optional[str]:
     line in a row, and turns a blank result into None (no bio)."""
     if text is None:
         return None
-    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
-    text = "".join(
-        ch for ch in text
-        if ch == "\n" or ch in _KEEP_IN_BIO or not is_invisible(ch)
-    )
+    # Shared with every staff-typed title and message (text_clean.py). It
+    # keeps newer emoji, which `is_invisible` dropped as "unassigned".
+    text = clean_text(text)
     lines = [line.rstrip() for line in text.split("\n")]
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return text or None
