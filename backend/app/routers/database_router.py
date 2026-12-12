@@ -145,6 +145,8 @@ async def upload_old_test_paper(
             key = f"old-tests/{current_user.id}/{uuid.uuid4()}.{ext}"
             try:
                 await storage_service.upload_file(BUCKET, key, data)
+            except HTTPException:
+                raise
             except Exception as e:
                 logger.error(f"MinIO upload failed: {e}")
                 raise HTTPException(status_code=500, detail="File storage failed.")
@@ -370,6 +372,8 @@ async def upload_chapter_document(
     key = f"chapters/{current_user.id}/{uuid.uuid4()}.{ext}"
     try:
         await storage_service.upload_file(BUCKET, key, data)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"MinIO upload failed: {e}")
         raise HTTPException(status_code=500, detail="File storage failed.")
@@ -508,6 +512,8 @@ async def upload_syllabus(
     key = f"syllabus/{current_user.id}/{uuid.uuid4()}.{ext}"
     try:
         await storage_service.upload_file(BUCKET, key, data)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"MinIO upload failed: {e}")
         raise HTTPException(status_code=500, detail="File storage failed.")

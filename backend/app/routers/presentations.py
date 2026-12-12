@@ -448,6 +448,8 @@ async def upload_chapter(
     bucket = settings.MINIO_BUCKET_PDFS
     try:
         await storage_service.upload_file(bucket, pdf_key, data, "application/pdf")
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.exception("Storage upload failed for presentation source PDF.")
         raise HTTPException(status_code=502, detail="Storage upload failed.") from exc
@@ -568,6 +570,8 @@ async def upload_deck(
             bucket, deck_key, data,
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         )
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.exception("Storage upload failed for uploaded presentation deck.")
         raise HTTPException(status_code=502, detail="Storage upload failed.") from exc

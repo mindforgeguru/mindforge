@@ -9,9 +9,16 @@ import secrets
 from typing import Optional
 
 from minio import Minio
+from fastapi import HTTPException
 from minio.error import S3Error
 
 from app.core.config import settings
+
+# A failed upload was an unhandled S3Error: a bare 500 "Internal server error"
+# with a traceback for a full or unreachable store (L-08, 2026-12-12). It is
+# an outage, not a bug, so say so; nothing is saved when the upload fails.
+STORAGE_FULL_DETAIL = "File storage is full, so the file wasn't saved. Please try again later."
+STORAGE_DOWN_DETAIL = "File storage isn't reachable right now, so the file wasn't saved. Please try again in a few minutes."
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +120,12 @@ async def upload_file(
         return f"{bucket}/{key}"
     except S3Error as e:
         logger.error(f"MinIO upload error: {e}")
-        raise
+        if getattr(e, "code", None) == "XMinioStorageFull":
+            raise HTTPException(status_code=503, detail=STORAGE_FULL_DETAIL) from e
+        raise HTTPException(status_code=503, detail=STORAGE_DOWN_DETAIL) from e
+    except Exception as e:  # connection refused, timeouts, DNS
+        logger.error(f"MinIO upload error: {e!r}")
+        raise HTTPException(status_code=503, detail=STORAGE_DOWN_DETAIL) from e
 
 
 async def get_presigned_url(

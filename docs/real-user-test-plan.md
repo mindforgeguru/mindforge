@@ -252,7 +252,7 @@ Authorized security QA of **our own app, local stack only** — never production
 | L-05 | 10 k-char homework/broadcast, 1000-row timetable, 200-slide deck repeatedly | Size caps refuse the abusive ones; app doesn't OOM | PASS 2026-10-25 — 10k-char homework title, 100k-char description, 50k-char broadcast all → 422 (size caps); 120 timetable upserts in 1.1 s all 200, no OOM |
 | L-06 | Leave a WebSocket open and idle for hours; open hundreds of sockets | Reaped/limited; memory stable | PARTIAL 2026-10-25 — opened **200 WebSockets for one user**, all succeeded, health stayed 200 during and after (memory stable). But there is **no per-user connection cap** observed, and hours-long idle reaping was not measured — one client can hold many sockets Re-checked 2026-11-25 with K-36: memory stable after 50 reconnects; still no per-user connection cap |
 | L-07 | Clock-skew + token-expiry storm: many clients with expired tokens refreshing at once | Refresh path holds; no thundering-herd lockout | PASS 2026-10-25 — 100 concurrent /auth/refresh across 20 sessions → 20×200 + 80×401 (rotated-token replays rejected) in 0.4 s; no thundering-herd lockout, rotation holds under concurrency |
-| L-08 | Fill MinIO / disk with repeated max-size uploads | Quota/size caps; graceful refusal, no data loss (watch for the `project_minio_volume_dataloss` symptom) | PARTIAL 2026-10-25 — 15 bounded avatar uploads succeeded, MinIO /data stable at 128 M, health 200, no `project_minio_volume_dataloss` symptom. **True max-size disk-fill not exercised** (the generated PNG compressed to ~60 KB — identical rows); the 5 MB upload cap itself is proven in J-18 (25 MB → 413) |
+| L-08 | Fill MinIO / disk with repeated max-size uploads | Quota/size caps; graceful refusal, no data loss (watch for the `project_minio_volume_dataloss` symptom) | PARTIAL 2026-10-25 — 15 bounded avatar uploads succeeded, MinIO /data stable at 128 M, health 200, no `project_minio_volume_dataloss` symptom. **True max-size disk-fill not exercised** (the generated PNG compressed to ~60 KB — identical rows); the 5 MB upload cap itself is proven in J-18 (25 MB → 413) **PASS 2026-12-12 (one fix):** filled a separate 6 MB MinIO to 100% (real store untouched). Nothing half-saved; old images still served; sign-in and dashboards fine. Uploads were a bare 500 → now a clear 503 for full and for unreachable storage (`storage_service.upload_file`). |
 
 ---
 
@@ -678,7 +678,7 @@ Test data: tests #484 and #485 ("J-07 …", grade 8, iyer_maths) with aarav8's s
 - **C-04, C-06–C-08** re-run through the API: duplicate username and phone are refused; a junk sign-up appears as pending, can be rejected, and can't sign in.
 - **J-19** and the old UNRECORDED B/C rows were brought up to date from later passes; B-10's Payment Info tab is still unviewed.
 
-Still open and not runnable on the local stack: K-22 (needs a TLS endpoint), K-08/K-31 (multi-IP floods), L-04 (mass real AI generation, which costs money), L-06 (no per-user socket cap, a design choice), L-08 (filling MinIO).
+Still open and not runnable on the local stack: K-22 (needs a TLS endpoint), K-08/K-31 (multi-IP floods), L-04 (mass real AI generation, which costs money), L-06 (no per-user socket cap, a design choice), L-08 (filling MinIO — done 2026-12-12, see that row).
 
 `flutter test` 301/301.
 
@@ -3102,3 +3102,12 @@ Backend 1067; Flutter 412 (no code changes).
   - Users: no pending approvals. Students show their grade and "Parent: qag_par". The Parent card says "Students: qag_stu, qag_stu2". Parent + Grade 10 still lists `qag_par`.
 - **Left alone:** the Timetable setting lists Grades 8, 9 and 10 on purpose, because that is where the admin chooses which grades the school teaches. The teacher's old-paper upload dialog also uses the fixed list; not changed this round.
 - School 1000 is suspended again.
+
+### 2026-12-12 — L-08: file storage full or down (one fix)
+Run against a separate 6 MB MinIO (`--tmpfs /data:size=6m`) with the local backend pointed at it, so the real store and the Mac's disk were never touched. With the store empty, all six upload types worked: student picture, teacher photo, school logo, fee QR, chapter PDF, syllabus PDF. Then it was filled to 100%.
+- **Held:** nothing was half-saved (pictures, logo, QR row, chapter and syllabus rows were unchanged in the database). Old pictures were still served, and sign-in and the student dashboard worked.
+- **Offline tests are safe:** an offline test generated while full is saved without its stored PDF (that error is swallowed on purpose), but `download-pdf` and `download-answer-key` rebuild the paper whenever they're downloaded, so the teacher still gets it.
+- **Found and fixed — a full or unreachable store was a crash.** Picture, photo, logo and QR uploads raised an unhandled `S3Error` (`XMinioStorageFull`): a bare 500 "Internal server error." with a traceback. The teacher library said "File storage failed.", also a 500. `storage_service.upload_file` now raises a 503 with "File storage is full, so the file wasn't saved. Please try again later.", or "…isn't reachable right now… try again in a few minutes." for any other storage failure (connection refused, timeouts). The library and presentation upload handlers pass it through instead of rewrapping it. The app's `apiErrorMessage` shows the server's message, so users see this wording. Live: all six uploads got the full message; with the store stopped, all six got the unreachable message (about 6 s each, from client retries), and there were no unhandled errors in the log.
+- Covered by `test_storage_outage.py` (5; 4 fail without the fix). Backend 1,085 passed in the container.
+- **Setup note:** MinIO rejects a hostname with underscores ("invalid hostname"), so the throwaway store has to be named with hyphens.
+- **Cleanup:** the backend is back on `minio:9000`, the throwaway store is removed, School B's images are restored, and the test chapter, syllabus, QR row and test 671 are deleted.
