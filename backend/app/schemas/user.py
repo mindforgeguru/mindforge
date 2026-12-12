@@ -322,7 +322,9 @@ class TeacherWithSubjectsResponse(UserResponse):
 
 
 class UserUpdate(BaseModel):
-    is_active: Optional[bool] = None
+    # Required: with Optional, {} or null reached the database as is_active=NULL
+    # (NOT NULL violation, a 500) and was read as "deactivate" on the way.
+    is_active: bool
 
 
 class AdminUserEdit(BaseModel):
