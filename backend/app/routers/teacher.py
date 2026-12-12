@@ -1568,19 +1568,22 @@ async def delete_test(
     # Explicitly delete all grades linked to this test
     await db.execute(delete(Grade).where(Grade.test_id == test_id))
 
-    school_id = test.school_id
+    school_id, test_grade = test.school_id, test.grade
     # Delete the test (submissions cascade via FK)
     await db.delete(test)
     await db.commit()
     # Its XP goes with it (see xp_service.revoke_reference).
     await xp_service.revoke_reference(db, f"test:{test_id}")
 
-    # Tell the whole school, as publishing does: only students who already had
-    # a mark were notified, so everyone else's Tests list kept offering it and
-    # Start opened "Test not found".
-    await publish_to_school(
+    # Tell the test's grade and staff, as publishing does: only students who
+    # already had a mark were notified, so everyone else's Tests list kept
+    # offering it and Start opened "Test not found". (It went to the whole
+    # school until QA 2026-12-12; no other grade lists this test.)
+    await publish_to_grade(
         db,
         school_id=school_id,
+        grade=test_grade,
+        include_staff=True,
         payload={"event": "test_status_changed", "test_id": test_id,
                  "deleted": True},
     )
@@ -2010,11 +2013,13 @@ async def publish_test(
     # students about a quiz no one had reviewed yet.
     if test.is_published:
         await announce_test_to_students(db, test)
-    # Notify this school's clients so every teacher — and the students who can
-    # now see (or no longer see) the test — updates immediately.
-    await publish_to_school(
+    # Every teacher, and the students (and parents) of the test's grade, who
+    # can now see (or no longer see) it. No other grade lists this test.
+    await publish_to_grade(
         db,
         school_id=test.school_id,
+        grade=test.grade,
+        include_staff=True,
         payload={
             "event": "test_status_changed",
             "test_id": test_id,

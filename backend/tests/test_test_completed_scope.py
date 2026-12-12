@@ -22,3 +22,10 @@ def test_class_finished_event_scopes_to_the_grade():
     src = inspect.getsource(student)
     block = _block(src, '"event": "test_completed"')
     assert "publish_to_grade(" in block and "include_staff=True" in block
+
+
+def test_publish_and_delete_scope_to_the_grade():
+    for fn in (teacher.publish_test, teacher.delete_test):
+        block = _block(inspect.getsource(fn), '"event": "test_status_changed"')
+        assert "publish_to_grade(" in block and "include_staff=True" in block, fn.__name__
+        assert "publish_to_school(" not in block, fn.__name__
