@@ -3479,3 +3479,20 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Testing:** a test covers it. The live probe couldn't show it: school A's only deck (118) last moved before this school year, so it isn't "in progress" (empty either way). The deck's subject and student_a's subjects were restored.
 - **Checked, no change needed:** student grades need no filter now that non-takers can't be given optional-subject marks.
 - Also checked, no bug: an admin's change to a student's optional subjects clears the cached profile at once and only accepts known subject codes; online-test answers sent after the time limit don't count.
+
+### 2026-12-16 — parent Fees on iPhone; Pay tab explains when there's nothing to pay (small fix)
+- **Checked on the iPhone SE (parent_a, temporary grade-9 fee ₹48,000.50 + two payment options):**
+  - Summary: Base Fee ₹48,000.50, total, paid ₹0, balance ₹48,000.50. Paise and Indian grouping are shown, and there is no Economics fee (the child doesn't take it).
+  - Pay: "Balance Due: ₹48,000.50"; option 1 has bank details as saved after cleaning (account number without spaces, IFSC upper-cased) plus the UPI ID; option 2 is UPI only, with no empty bank rows.
+  - The account number's copy button put exactly `123456789012` on the clipboard ("Account Number copied").
+  - Grade-10 child (no fee set): Summary says "The school hasn't set the fee for 2026-27 yet."
+- **Found:** the Pay tab for that child showed the bank and UPI details with no amount and no note, so a parent could send a guessed amount. The same happened once the fee was paid in full.
+- **Fixed (parent and student Pay tabs):** an info note above the options:
+  - "The school hasn't set the fee for 2026-27 yet, so there's nothing to pay yet."
+  - "The fee for 2026-27 is paid in full."
+  - Both seen on the iPhone (the second after a temporary full payment).
+- **Cleanup:** payment, fee structure and payment options removed; school A back to none.
+- **Also checked, no bug:**
+  - Admin feedback is scoped to the school, and 10/minute is enforced quietly.
+  - Usernames compare by an NFKC / case / look-alike skeleton.
+  - Marking a holiday re-syncs attendance XP.

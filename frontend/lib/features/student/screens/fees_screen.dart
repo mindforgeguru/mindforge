@@ -239,6 +239,33 @@ class _PayTab extends StatelessWidget {
             ),
             const SizedBox(height: 16),
           ],
+          // Nothing to pay: say so, or a parent may send a guessed amount
+          // to the account below (QA 2026-12-16).
+          if (!fees.feeSet || fees.balanceDue <= 0) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.info.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.info.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline, color: AppColors.info, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      !fees.feeSet
+                          ? "The school hasn't set the fee for ${fees.academicYear} yet, so there's nothing to pay yet."
+                          : 'The fee for ${fees.academicYear} is paid in full.',
+                      style: const TextStyle(color: AppColors.info),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           for (int i = 0; i < options.length; i++) ...[
             _PaymentOptionCard(info: options[i]),
             if (i < options.length - 1) const SizedBox(height: 16),
