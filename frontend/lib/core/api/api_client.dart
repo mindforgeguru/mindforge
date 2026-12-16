@@ -297,6 +297,14 @@ class ApiClient {
     return options;
   }
 
+  /// Refreshes the access token, sharing a refresh already in flight. Used by
+  /// the live-updates socket, which has no request of its own to trigger the
+  /// interceptor's refresh.
+  Future<String?> refreshSession() {
+    return _refreshFuture ??=
+        _executeRefresh().whenComplete(() => _refreshFuture = null);
+  }
+
   // ── Internal refresh helper ───────────────────────────────────────────────
 
   /// Performs a single token refresh. Returns the new access token, or null

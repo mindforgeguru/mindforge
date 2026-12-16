@@ -13,6 +13,9 @@ final webSocketClientProvider = Provider<WebSocketClient>((ref) {
     // rotates the JWT mid-session, reconnects use the new one instead of a
     // stale closure-captured value (the previous 403-storm bug).
     getCurrentToken: () => ref.read(apiClientProvider).cachedToken,
+    // A refused socket is usually an expired access token while the app sat
+    // idle (no request to trigger Dio's refresh): refresh it before retrying.
+    refreshToken: () => ref.read(apiClientProvider).refreshSession(),
   );
   ref.onDispose(client.disconnect);
   return client;
@@ -20,14 +23,17 @@ final webSocketClientProvider = Provider<WebSocketClient>((ref) {
 
 class WebSocketClient {
   final String? Function()? _getCurrentToken;
+  final Future<String?> Function()? _refreshToken;
 
   /// Opens the socket. Injectable so tests can script connection failures.
   final WebSocketChannel Function(Uri uri) _connectChannel;
 
   WebSocketClient({
     String? Function()? getCurrentToken,
+    Future<String?> Function()? refreshToken,
     WebSocketChannel Function(Uri uri)? connectChannel,
   })  : _getCurrentToken = getCurrentToken,
+        _refreshToken = refreshToken,
         _connectChannel = connectChannel ?? WebSocketChannel.connect;
 
   WebSocketChannel? _channel;
@@ -47,6 +53,12 @@ class WebSocketClient {
   // each of those scheduled its own retry, retries multiplied through an
   // outage and then kept closing each other's sockets after it.
   Timer? _reconnectTimer;
+  // Refused attempts in a row, each counted once. A client left open with an
+  // expired token retried every 5 s for as long as it stayed open — ~17,000
+  // refused handshakes a day per idle phone, and no live updates (QA
+  // 2026-12-16). Retries now back off, and refresh the token first.
+  int _failures = 0;
+  int _countedAttempt = 0;
 
   /// Returns a stream of WebSocket events for the given user.
   ///
@@ -131,12 +143,31 @@ class WebSocketClient {
   /// touch a possibly-disposed container before `_connect` ever got the chance
   /// to bail out.
   void _scheduleReconnect(
-      int userId, String capturedToken, int generation, Duration delay) {
+      int userId, String capturedToken, int generation, Duration delay,
+      {bool refreshFirst = false}) {
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(delay, () {
+    _reconnectTimer = Timer(delay, () async {
       if (generation != _generation) return;
+      if (refreshFirst && _refreshToken != null) {
+        try {
+          await _refreshToken();
+        } catch (_) {}
+        if (generation != _generation) return;
+      }
       _connect(userId, _resolveReconnectToken(capturedToken), generation);
     });
+  }
+
+  /// A refused or failed attempt: wait 5 s, doubling to at most 2 min, and
+  /// from the second failure in a row refresh the token before retrying.
+  void _retryAfterFailure(int userId, String token, int generation, int attempt) {
+    if (_countedAttempt != attempt) {
+      _countedAttempt = attempt;
+      _failures++;
+    }
+    final seconds = (5 * (1 << (_failures - 1).clamp(0, 5))).clamp(5, 120);
+    _scheduleReconnect(userId, token, generation, Duration(seconds: seconds),
+        refreshFirst: _failures >= 2);
   }
 
   void _connect(int userId, String token, int generation) {
@@ -162,14 +193,19 @@ class WebSocketClient {
         '${AppConstants.wsBaseUrl}/$userId?token=${Uri.encodeQueryComponent(token)}',
       );
       _channel = _connectChannel(uri);
+      var opened = false;
+      _channel!.ready.then((_) {
+        if (!isCurrent()) return;
+        opened = true;
+        _failures = 0;
+      }, onError: (_) {});
 
       // Catch connection-level errors (e.g. DNS failure, TLS rejection,
       // auth failure — the backend closes with 1008 on bad/expired token).
       _channel!.ready.catchError((_) {
         if (!isCurrent()) return;
         _channel = null;
-        _scheduleReconnect(userId, token, generation,
-            const Duration(seconds: 5));
+        _retryAfterFailure(userId, token, generation, attempt);
       });
 
       _channel!.stream.listen(
@@ -188,16 +224,20 @@ class WebSocketClient {
         onDone: () {
           if (!isCurrent()) return;
           _channel = null; // mark as dead so connect() can detect it on resume
-          // Auto-reconnect after 3 seconds on disconnect.
+          // A working socket that dropped: reconnect after 3 seconds. One
+          // that never opened is a failed attempt and backs off.
           // Pass the current generation so stale timers self-cancel.
-          _scheduleReconnect(userId, token, generation,
-              const Duration(seconds: 3));
+          if (opened) {
+            _scheduleReconnect(userId, token, generation,
+                const Duration(seconds: 3));
+          } else {
+            _retryAfterFailure(userId, token, generation, attempt);
+          }
         },
         onError: (error) {
           if (!isCurrent()) return;
           _channel = null; // mark as dead
-          _scheduleReconnect(userId, token, generation,
-              const Duration(seconds: 5));
+          _retryAfterFailure(userId, token, generation, attempt);
         },
         cancelOnError: false,
       );
@@ -219,8 +259,7 @@ class WebSocketClient {
     } catch (e) {
       if (!isCurrent()) return;
       // Retry connection after delay
-      _scheduleReconnect(userId, token, generation,
-          const Duration(seconds: 5));
+      _retryAfterFailure(userId, token, generation, attempt);
     }
   }
 

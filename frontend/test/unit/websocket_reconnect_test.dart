@@ -148,4 +148,64 @@ void main() {
     expect(openNow(), 1);
     client.disconnect();
   });
+
+  // QA 2026-12-16: a phone left open with an expired token retried every 5 s
+  // for as long as it stayed open. Retries back off and refresh the token.
+  testWidgets('refused retries back off to at most one every 2 minutes',
+      (tester) async {
+    serverUp = false;
+    client.connect(7, 'token');
+    await tester.pump(const Duration(minutes: 30));
+    // 5+10+20+40+80 s, then every 120 s: about 17 in 30 min (a fixed 5 s
+    // made 360).
+    expect(opened.length, lessThan(25));
+    client.disconnect();
+  });
+
+  testWidgets('the token is refreshed before the second retry',
+      (tester) async {
+    var refreshes = 0;
+    final tokens = <String>[];
+    var current = 'old';
+    client = WebSocketClient(
+      getCurrentToken: () => current,
+      refreshToken: () async {
+        refreshes++;
+        current = 'fresh';
+        return current;
+      },
+      connectChannel: (uri) {
+        final t = uri.queryParameters['token']!;
+        tokens.add(t);
+        final channel = _FakeChannel(healthy: t == 'fresh');
+        opened.add(channel);
+        if (opened.length > 400) client.disconnect();
+        return channel;
+      },
+    );
+    client.connect(7, 'old');
+    await tester.pump(const Duration(seconds: 60));
+    expect(refreshes, 1);
+    expect(tokens.last, 'fresh');
+    expect(openNow(), 1);
+    client.disconnect();
+  });
+
+  testWidgets('a working connection resets the back-off', (tester) async {
+    client.connect(7, 'token');
+    await tester.pump();
+    serverUp = false;
+    opened.single.dropFromServer();
+    await tester.pump(const Duration(minutes: 5));
+    serverUp = true;
+    await tester.pump(const Duration(minutes: 3));
+    expect(openNow(), 1);
+    // The next drop retries quickly again (3 s), not after the long wait.
+    final before = opened.length;
+    opened.lastWhere((c) => c.isOpen).dropFromServer();
+    await tester.pump(const Duration(seconds: 4));
+    expect(opened.length, before + 1);
+    expect(openNow(), 1);
+    client.disconnect();
+  });
 }

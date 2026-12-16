@@ -3527,3 +3527,16 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - Now `validation_error` replaces the value with `"***"` when the field is an MPIN, password, token, secret or OTP, and masks such keys at any depth inside an echoed body.
   - Live: the change-MPIN, login and register 422s show `***`. The app never reads `input`.
 - Tests: `test_mpin_ascii.py` (3). Backend 1,203 passed.
+
+### 2026-12-16 — secrets in logs; live-updates retry storm (one fix)
+- **Checked, clean:** the backend log holds no MPIN values. Tokens in WebSocket URLs are logged as `?token=[redacted]` (`log_redaction`).
+- **Found in the log:** `WebSocket /ws/11278?token=[redacted]" 403` about 12 times a minute, ~300 times. It was the simulator app left open as parent_b with an expired access token, and it stopped the moment the app was relaunched.
+  - The socket client retried a refused connection every 5 s, for as long as the app stayed open: about 17,000 refused handshakes a day per idle phone.
+  - Live updates stayed dead until some ordinary request happened to refresh the token (access tokens last 1 h).
+- **Fixed (app):**
+  - A refused attempt (counted once, though it reports up to three times) waits 5 s, then 10, 20, 40, 80, and at most 120 s.
+  - From the second refusal in a row, the client refreshes the token first, through the new `ApiClient.refreshSession()`, which shares any refresh already in flight.
+  - A connection that opens resets the back-off; a working socket that drops still reconnects after 3 s.
+  - Tests (fake time): 30 minutes of refusals make fewer than 25 attempts (was 360); an expired token is refreshed once and the next socket uses the fresh one; after recovery a drop reconnects in 3 s.
+- **iPhone SE:** after the relaunch, parent_a opened exactly one socket ([accepted]) and it stayed up.
+- Flutter: 470 tests pass, analyze 34 (unchanged).
