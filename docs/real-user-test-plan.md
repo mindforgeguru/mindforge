@@ -3442,3 +3442,16 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Checked on the iPhone SE simulator (debug build of `create_school`):** a temporary online test for student_a, answered "chloroplast" (key "Chloroplasts"), "Delhi" (key "Delhi / New Delhi") and "0.5" (key "1/2"), then closed. Completed → the test → **Score 3/3, 100%**, and each question shows **Correct** with the student's answer and the key, matching the server's verdict (the app no longer re-marks these itself).
 - Attendance XP corrections (present → absent) take the award back; read in the code, already covered by tests.
 - Cleanup: test deleted (submission and XP with it); student_a XP back to 280.
+
+### 2026-12-16 — optional-subject paper marks; parent child_id; homework markers (one fix)
+- **Found:** an offline paper in an optional subject (e.g. Economics) listed the **whole grade** on both marks sheets (Grades → test, and test detail), and the server saved a mark for any student in the grade. A student who doesn't take Economics could get an Economics grade, counted in their averages and the class's, with XP.
+- **Fixed:**
+  - `GET /teacher/students` takes an optional `subject` and then lists only students who take it.
+  - Both marks sheets ask for the test's subject (`studentsForTestProvider`, also reset on account switch).
+  - `offline-grades` refuses a mark for a non-taker: "Only students who take Economics can get marks for this test." Clearing a stray mark is still allowed.
+  - Live on a temporary Economics paper: the roster was empty, then listed student_a after a temporary opt-in; the mark was refused, then saved, then cleared. Test deleted; student_a's subjects and XP (280) restored.
+- **Checked, no bug:**
+  - parent `child_id` set to another school's child, a teacher, or a made-up id → 404 on every child route (timetable included); faculty is school-wide by design.
+  - "No homework" markers have no duplicate guard, but they are left out of every student, parent, list and review query, so a duplicate is harmless.
+  - A homework's linked test can be a draft, but the app never shows or opens that link.
+  - Duplicate students and NaN marks in a marks save are already refused.

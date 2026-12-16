@@ -616,8 +616,11 @@ class ApiClient {
     await _adoptReissuedSession(res.data);
   }
 
-  Future<List<dynamic>> getStudentsInGrade(int grade) async {
-    final res = await _dio.get('/teacher/students', queryParameters: {'grade': grade});
+  Future<List<dynamic>> getStudentsInGrade(int grade, {String? subject}) async {
+    final res = await _dio.get('/teacher/students', queryParameters: {
+      'grade': grade,
+      if (subject != null) 'subject': subject,
+    });
     return res.data as List<dynamic>;
   }
 

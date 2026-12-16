@@ -1367,18 +1367,21 @@ class _OfflineGradeEntryTabState
   @override
   Widget build(BuildContext context) {
     final studentsAsync =
-        ref.watch(studentsInGradeProvider(widget.test.grade));
+        ref.watch(studentsForTestProvider(
+            (grade: widget.test.grade, subject: widget.test.subject)));
     final savedGradesAsync =
         ref.watch(testGradesProvider(widget.test.id));
 
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(studentsInGradeProvider(widget.test.grade));
+        ref.invalidate(studentsForTestProvider(
+            (grade: widget.test.grade, subject: widget.test.subject)));
         ref.invalidate(testGradesProvider(widget.test.id));
       },
       child: studentsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(studentsInGradeProvider(widget.test.grade))),
+        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(studentsForTestProvider(
+            (grade: widget.test.grade, subject: widget.test.subject)))),
         data: (students) {
           for (final s in students) {
             _marksCtrls.putIfAbsent(s.id, () => TextEditingController());

@@ -33,6 +33,19 @@ final teacherAttendanceProvider =
       .toList();
 });
 
+/// Students in a grade who take a subject: an optional-subject paper's
+/// marks sheet listed the whole grade (QA 2026-12-16).
+final studentsForTestProvider = FutureProvider.family<List<UserModel>,
+    ({int grade, String subject})>((ref, key) async {
+  final api = ref.watch(apiClientProvider);
+  final raw = await api.getStudentsInGrade(key.grade, subject: key.subject);
+  final list = raw
+      .map((e) => UserModel.fromJson(e as Map<String, dynamic>))
+      .toList();
+  list.sort((a, b) => a.username.toLowerCase().compareTo(b.username.toLowerCase()));
+  return list;
+});
+
 final studentsInGradeProvider =
     FutureProvider.family<List<UserModel>, int>((ref, grade) async {
   final api = ref.watch(apiClientProvider);

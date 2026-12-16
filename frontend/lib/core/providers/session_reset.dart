@@ -87,6 +87,7 @@ final List<ProviderOrFamily> sessionScopedProviders = <ProviderOrFamily>[
   teacherAttendanceDatesProvider,
   teacherAttendanceProvider,
   studentsInGradeProvider,
+  studentsForTestProvider,
   teacherTimetableProvider,
   teachersListProvider,
   teacherTimetableConfigProvider,

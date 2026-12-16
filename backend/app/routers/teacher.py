@@ -225,14 +225,18 @@ async def change_teacher_mpin(
 @router.get("/students", response_model=List[UserResponse])
 async def get_students_in_grade(
     grade: int = Query(...),
+    subject: Optional[str] = Query(None, max_length=100),
     db: AsyncSession = Depends(get_db),
     current_teacher: User = Depends(get_current_teacher),
 ):
     """Return all active, approved students enrolled in a specific grade.
     Phone and email are partially masked — teachers see enough to contact a
     family but not the full PII that only admins should hold.
+
+    With `subject`, only students who take it: an optional-subject paper's
+    marks sheet listed the whole grade (QA 2026-12-16).
     """
-    result = await db.execute(
+    query = (
         select(User)
         .join(StudentProfile, User.id == StudentProfile.user_id)
         .where(
@@ -243,6 +247,10 @@ async def get_students_in_grade(
         )
         .order_by(func.lower(User.username), User.username)
     )
+    clause = takes_subject_clause(StudentProfile.additional_subjects, subject)
+    if clause is not None:
+        query = query.where(clause)
+    result = await db.execute(query)
     students = result.scalars().all()
     return [
         UserResponse(
@@ -1832,6 +1840,18 @@ async def save_offline_grades(
         }
         if set(entry_ids) - valid:
             raise HTTPException(status_code=404, detail="One or more students were not found.")
+        # An optional-subject paper is marked only for students who take it;
+        # clearing a stray mark is still allowed (QA 2026-12-16).
+        clause = takes_subject_clause(StudentProfile.additional_subjects, test.subject)
+        marked = {e.student_id for e in payload.grades}
+        if clause is not None and marked:
+            takers = {row[0] for row in (await db.execute(
+                select(StudentProfile.user_id).where(
+                    StudentProfile.user_id.in_(marked), clause)
+            )).all()}
+            if marked - takers:
+                raise HTTPException(status_code=422, detail=(
+                    f"Only students who take {test.subject} can get marks for this test."))
         # Saving again corrects a mark: each save used to add a grade, so a
         # corrected student had two for one test, both counted.
         await db.execute(

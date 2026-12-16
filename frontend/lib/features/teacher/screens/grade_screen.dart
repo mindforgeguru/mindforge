@@ -774,7 +774,8 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
 
   @override
   Widget build(BuildContext context) {
-    final studentsAsync = ref.watch(studentsInGradeProvider(widget.test.grade));
+    final studentsAsync = ref.watch(studentsForTestProvider(
+            (grade: widget.test.grade, subject: widget.test.subject)));
     final existingGradesAsync = ref.watch(testGradesProvider(widget.test.id));
     final existingMap = {
       for (final g in existingGradesAsync.valueOrNull ?? [])
