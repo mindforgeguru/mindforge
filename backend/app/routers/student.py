@@ -537,7 +537,11 @@ def _question_results(
         elif q_type in ("vsa", "numerical"):
             if student_answer and correct_answer:
                 stop_words = {"the", "a", "an", "is", "are", "was", "were",
-                              "of", "in", "on", "at", "to", "for", "it", "its"}
+                              "of", "in", "on", "at", "to", "for", "it", "its",
+                              # Hindi fillers, as for English (QA 2026-12-16):
+                              # "का" alone matched half of a key like "जल का".
+                              "का", "की", "के", "है", "हैं", "था", "थे", "थी",
+                              "में", "से", "को", "पर", "और", "एक", "यह", "वह"}
                 # Singular and plural count alike ("chloroplast" for a key of
                 # "chloroplasts" scored 0; QA 2026-12-16).
                 correct_words = {_singular(w) for w in normalize_answer(correct_answer).split()} - stop_words

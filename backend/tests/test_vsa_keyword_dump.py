@@ -29,3 +29,8 @@ def test_full_sentence_answers_still_count():
 def test_singular_and_plural_match():
     assert _right("Chloroplasts", "Chloroplast") and _right("Chloroplast", "chloroplasts")
     assert _right("Batteries", "battery") and not _right("Delhi", "Mumbai")
+
+
+def test_hindi_fillers_are_not_keywords():
+    assert not _right("जल का", "का")
+    assert _right("जल का", "जल") and _right("भारत की राजधानी", "भारत राजधानी")

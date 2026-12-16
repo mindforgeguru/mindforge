@@ -3422,3 +3422,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 ### 2026-12-16 — short-answer keys written as sentences; plurals (one fix)
 - **Found:** the generator was told a very-short-answer key may be "1-3 words or a single sentence". Marked by keyword overlap, "Mitochondria" scored 0 against "Mitochondria is the powerhouse of the cell" (1 of 3 key words). "Chloroplast" scored 0 against "chloroplasts".
 - **Fixed:** the prompt asks for the 1–3 word answer itself ("online it is matched word for word against the student's answer"); short-answer matching treats plain English plurals as their singular, on both key and answer (chloroplasts, boxes, batteries; "glass", "gas", "nucleus", "axis" and Hindi left alone). Keys already saved as sentences stay as they are; teachers can shorten them in the editor. Tests added; no AI call (prompt text only).
+
+### 2026-12-16 — Hindi short answers (one small fix)
+- **Found:** short-answer matching dropped English filler words ("the", "of", "is"…) but not Hindi ones, so "का" alone matched half of a key like "जल का" and was marked right.
+- **Fixed:** common Hindi fillers (का की के है हैं था थे थी में से को पर और एक यह वह) are dropped the same way. "जल" still matches "जल का"; "भारत राजधानी" matches "भारत की राजधानी". Test added.
