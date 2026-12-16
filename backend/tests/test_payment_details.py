@@ -64,3 +64,15 @@ def test_family_fee_screens_skip_unpayable_options():
     from app.routers import parent, student
     assert "payable(" in inspect.getsource(parent.get_child_fees)
     assert "payable(" in inspect.getsource(student.get_my_fees)
+
+
+def test_account_and_ifsc_go_together():
+    from types import SimpleNamespace
+    from app.core.payment_details import bank_pair_problem
+    assert bank_pair_problem({"account_number": "123456789012"}, None)
+    assert bank_pair_problem({"ifsc": "SBIN0001234"}, None)
+    assert bank_pair_problem({"account_number": "123456789012", "ifsc": "SBIN0001234"}, None) is None
+    stored = SimpleNamespace(account_number="123456789012", ifsc="SBIN0001234")
+    assert bank_pair_problem({"label": "Main"}, stored) is None
+    assert bank_pair_problem({"ifsc": None}, stored)
+    assert bank_pair_problem({"account_number": None, "ifsc": None}, stored) is None

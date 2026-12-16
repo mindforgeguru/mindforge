@@ -57,3 +57,17 @@ def payable(info) -> bool:
     """True if a family could pay with this option: bank details or UPI/QR."""
     return any(getattr(info, f, None) for f in
                ("account_number", "upi_id", "qr_code_url"))
+
+
+def bank_pair_problem(fields: dict, old) -> Optional[str]:
+    """What's missing when a save leaves an account number without its IFSC
+    or the reverse (QA 2026-12-16): a bank transfer needs both. `fields` are
+    the values being saved, `old` the stored option (or None)."""
+    merged = {k: (fields[k] if k in fields else getattr(old, k, None))
+              for k in ("account_number", "ifsc")}
+    has_account, has_ifsc = bool(merged["account_number"]), bool(merged["ifsc"])
+    if has_account and not has_ifsc:
+        return "Add the IFSC code for this bank account."
+    if has_ifsc and not has_account:
+        return "Add the account number for this IFSC code."
+    return None

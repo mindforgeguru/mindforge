@@ -1681,6 +1681,12 @@ async def update_payment_info(
         PaymentInfo.school_id == current_admin.school_id,
         PaymentInfo.slot == slot,
     ))).scalar_one_or_none()
+    # A bank transfer needs both the account number and the IFSC: an account
+    # saved without one was shown to parents as a way to pay (QA 2026-12-16).
+    from app.core.payment_details import bank_pair_problem
+    problem = bank_pair_problem(fields, old)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
     changes = {
         k: {"before": getattr(old, k, None) if old else None, "after": v}
         for k, v in fields.items()
