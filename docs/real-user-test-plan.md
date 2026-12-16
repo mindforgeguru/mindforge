@@ -3504,3 +3504,13 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - `flutter build web --release` compiles with all of today's changes.
   - In the browser pane, as admin_a: Fees → Payment Info → Option 1 with only an account number → confirm dialog shows "IFSC: —" → Save → red bar "Error: Add the IFSC code for this bank account."
   - Nothing saved (school A still has no payment options).
+
+### 2026-12-16 — admin reports; announcement delete (no bug)
+- **Reports (attendance and marks PDFs):**
+  - The default range, a 2000–2099 range, only a start, only an end, and a single day all give 200 PDFs.
+  - Start after end → 422 "The start date is after the end date."; month 13 → 422 "date must be YYYY-MM-DD."; grade 7 → 422.
+  - Grade 9 text read back: attendance 1 present / 0 absent, 100.0% (the 18 Oct fixture); marks 10/20 = 50.0% over 4 Mathematics marks, matching the `grades` rows.
+- **Deleting an announcement:**
+  - A temporary grade-10 notice from teacher_a didn't show to a grade-9 student.
+  - The student's delete was refused (403), a made-up id → 404, teacher_a's delete → 204, deleting again → 404; no errors in the log.
+  - (`expire_on_commit=False`, so the audit line reading the deleted row is safe.)
