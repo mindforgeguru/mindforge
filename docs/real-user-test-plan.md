@@ -3410,3 +3410,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Found (paper of MCQ, fill-blank ½ mark, 2 short and 2 long answers):** sections were lettered by type, so they read A, C, F, G; each "attempt any 1 of 2" section showed the marks of both questions ([6 marks], [10 marks]), so the headings added up to 17.5 against "Total Marks: 9"; and the header cut 9.5 to 9 (`int()`), as did the teacher's test list. "[1 marks]".
 - **Fixed:** sections lettered A, B, C… in order on the paper and the answer key; a section's marks are what it counts (`paper_total`, the same rule as the header); the header and the teacher's list print 9.5; "[1 mark]". Test added.
 - Other marks formatting checked after the fix above: the marks report prints with `:g` (9.5 stays 9.5); the app's grade entry only drops ".0" from whole marks; elsewhere marks go through `fmtMarks`.
+
+### 2026-12-16 — paper instructions; offline papers kept from students (one small fix)
+- **Fixed:** a paper with "Attempt any 1 of 2" sections still said "2. Attempt all questions." It now says "Attempt all questions, except where a section says how many to attempt." when the paper has a choice section. Test added.
+- **Checked:** student and parent test lists strip the paper and answer-key links and show only published tests; an offline test can't be started online; there is no student review of an offline test.

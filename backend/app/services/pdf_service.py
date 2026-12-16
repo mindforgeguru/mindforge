@@ -459,8 +459,15 @@ async def generate_offline_test_pdf(
 
     # ── General Instructions ──────────────────────────────────────────────────
     story.append(Paragraph("General Instructions:", styles["section_header"]))
+    # "Attempt all questions" contradicted a section's "Attempt any 1 of 2"
+    # (QA 2026-12-16).
+    has_choice = any(
+        sum(1 for q in questions if str(q.get("type", "")).lower() == t) > 1
+        for t in ("short_answer", "long_answer"))
     instructions = [
         "1. Read all questions carefully before answering.",
+        ("2. Attempt all questions, except where a section says how many to attempt. "
+         "Marks are indicated against each question.") if has_choice else
         "2. Attempt all questions. Marks are indicated against each question.",
         "3. Neatness and clarity of expression will be considered.",
         "4. Use of calculator is not permitted unless specified.",

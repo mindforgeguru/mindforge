@@ -44,3 +44,11 @@ def test_section_letters_and_marks_add_up():
                  "Section C — Short Answer Questions", "[3 marks]", "Section D — Long Answer Questions", "[5 marks]"):
         assert line.replace("  ", " ") in text.replace("  ", " "), line
     assert "Section F" not in text
+
+
+def test_instructions_mention_choice_sections():
+    q = [{"id": i, "type": "short_answer", "question": f"S{i}", "answer": "x", "marks": 3} for i in (1, 2)]
+    text = _text(asyncio.run(generate_offline_test_pdf(q, "QA", grade=9, subject="S", total_marks=3)))
+    assert "except where a section says how many to attempt" in " ".join(text.split())
+    plain = _text(asyncio.run(generate_offline_test_pdf(Q, "QA", grade=9, subject="S", total_marks=1)))
+    assert "except where" not in plain
