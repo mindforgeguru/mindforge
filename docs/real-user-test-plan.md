@@ -3418,3 +3418,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 ### 2026-12-16 — optional subjects and MPIN changes (checked, no bug)
 - Optional-subject tests and homework are hidden from students and parents of students who don't take the subject (lists, sweeps and "missed" marking all use `hide_untaken` / `takes_subject`). Timetables do show an optional subject's period to everyone in the grade: a grade has one subject per period, so this is a limit of the timetable model, not a filter bug.
 - MPIN changes (admin, teacher, student, parent) check the current MPIN, revoke every session and issue a fresh one; an admin's reset of another user's MPIN revokes theirs.
+
+### 2026-12-16 — short-answer keys written as sentences; plurals (one fix)
+- **Found:** the generator was told a very-short-answer key may be "1-3 words or a single sentence". Marked by keyword overlap, "Mitochondria" scored 0 against "Mitochondria is the powerhouse of the cell" (1 of 3 key words). "Chloroplast" scored 0 against "chloroplasts".
+- **Fixed:** the prompt asks for the 1–3 word answer itself ("online it is matched word for word against the student's answer"); short-answer matching treats plain English plurals as their singular, on both key and answer (chloroplasts, boxes, batteries; "glass", "gas", "nucleus", "axis" and Hindi left alone). Keys already saved as sentences stay as they are; teachers can shorten them in the editor. Tests added; no AI call (prompt text only).

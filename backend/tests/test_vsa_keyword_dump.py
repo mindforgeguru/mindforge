@@ -24,3 +24,8 @@ def test_full_sentence_answers_still_count():
     assert _right("Carbon dioxide enters through stomata",
                   "Carbon dioxide gas from the air enters the leaf through tiny pores called "
                   "stomata on the lower surface")
+
+
+def test_singular_and_plural_match():
+    assert _right("Chloroplasts", "Chloroplast") and _right("Chloroplast", "chloroplasts")
+    assert _right("Batteries", "battery") and not _right("Delhi", "Mumbai")

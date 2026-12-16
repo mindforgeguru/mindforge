@@ -425,7 +425,8 @@ def _build_prompt(
     if params.vsa_count > 0:
         question_spec_lines.append(
             f"- {params.vsa_count} One-Word / Very Short Answer (VSA) questions — 1 mark each. "
-            "Answer should be 1-3 words or a single sentence."
+            "The answer must be the 1-3 word answer itself, not a sentence: "
+            "online it is matched word for word against the student's answer."
         )
     if params.short_answer_count > 0:
         gen_sa = params.short_answer_count + 1

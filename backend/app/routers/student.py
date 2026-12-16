@@ -489,6 +489,21 @@ def _grade_submission(
     ) + 0.0
 
 
+def _singular(word: str) -> str:
+    """A plain English plural's singular, for short-answer keyword matching:
+    "chloroplasts" -> "chloroplast", "boxes" -> "box". Short words, "-ss"
+    ("glass") and non-Latin words are left as they are."""
+    if len(word) <= 3 or not word.isascii() or word.endswith("ss"):
+        return word
+    if word.endswith("ies") and len(word) > 4:
+        return word[:-3] + "y"
+    if word.endswith(("ches", "shes", "xes", "sses")):
+        return word[:-2]
+    if word.endswith("s") and not word.endswith(("us", "is")):
+        return word[:-1]
+    return word
+
+
 def _question_results(
     test: Test, answers: dict, *, student_id: int, test_id: int
 ) -> dict[str, bool]:
@@ -523,8 +538,10 @@ def _question_results(
             if student_answer and correct_answer:
                 stop_words = {"the", "a", "an", "is", "are", "was", "were",
                               "of", "in", "on", "at", "to", "for", "it", "its"}
-                correct_words = set(normalize_answer(correct_answer).split()) - stop_words
-                student_words = set(normalize_answer(student_answer).split()) - stop_words
+                # Singular and plural count alike ("chloroplast" for a key of
+                # "chloroplasts" scored 0; QA 2026-12-16).
+                correct_words = {_singular(w) for w in normalize_answer(correct_answer).split()} - stop_words
+                student_words = {_singular(w) for w in normalize_answer(student_answer).split()} - stop_words
                 # A pasted list of a chapter's keywords matched half of any
                 # key, so one dump scored every short answer (QA 2026-12-13).
                 # A real answer may run to three times the key's words, or six
