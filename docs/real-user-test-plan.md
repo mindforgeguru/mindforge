@@ -3414,3 +3414,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 ### 2026-12-16 — paper instructions; offline papers kept from students (one small fix)
 - **Fixed:** a paper with "Attempt any 1 of 2" sections still said "2. Attempt all questions." It now says "Attempt all questions, except where a section says how many to attempt." when the paper has a choice section. Test added.
 - **Checked:** student and parent test lists strip the paper and answer-key links and show only published tests; an offline test can't be started online; there is no student review of an offline test.
+
+### 2026-12-16 — optional subjects and MPIN changes (checked, no bug)
+- Optional-subject tests and homework are hidden from students and parents of students who don't take the subject (lists, sweeps and "missed" marking all use `hide_untaken` / `takes_subject`). Timetables do show an optional subject's period to everyone in the grade: a grade has one subject per period, so this is a limit of the timetable model, not a filter bug.
+- MPIN changes (admin, teacher, student, parent) check the current MPIN, revoke every session and issue a fresh one; an admin's reset of another user's MPIN revokes theirs.
