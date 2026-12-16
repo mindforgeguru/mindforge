@@ -819,8 +819,8 @@ class _EditableQuestionCard extends StatelessWidget {
             // MCQ options
             if (options != null) ...[
               const SizedBox(height: 6),
-              ...['A', 'B', 'C', 'D']
-                  .where((k) => options.containsKey(k))
+              // Every option, not only A-D (a fifth was hidden, 2026-12-16).
+              ...(options.keys.toList()..sort())
                   .map(
                     (k) => Padding(
                       padding: const EdgeInsets.only(left: 12, top: 2),
@@ -965,6 +965,11 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
           'A': _optACtrl, 'B': _optBCtrl, 'C': _optCCtrl, 'D': _optDCtrl,
         }.entries)
           if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim(),
+        // The dialog edits A-D; options past D are kept as they were rather
+        // than dropped on save (2026-12-16).
+        for (final e in ((widget.question['options'] as Map?) ?? {}).entries)
+          if (!const {'A', 'B', 'C', 'D'}.contains(e.key.toString().toUpperCase()))
+            e.key.toString(): e.value.toString(),
       };
     }
     return q;

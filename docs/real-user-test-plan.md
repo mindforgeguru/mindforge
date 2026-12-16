@@ -3393,3 +3393,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Found:** a fraction was read as two numbers. Against a key of "1/2", "0.5" and "2/4" were wrong; "2 1/2" was wrong against "5/2", "2.5" against "2 1/2", "0.33" against "1/3".
 - **Fixed (server and the app's copy):** a fraction of whole numbers, and a mixed number like "2 1/2", is read as its exact value before matching; "/0" and a unit's slash ("m/s") are left alone. 16 cases checked; tests on both sides.
 - **Still open, for the user:** the "less precise of the two" rule means "1" is right against a key of 0.5 or 0.6, and 9.6 against 10 (already noted above).
+
+### 2026-12-16 — MCQs with more than four options (one fix)
+- **Found:** students see every option of an MCQ (the generator and editor allow more than four), but the printed paper, the answer key and the teacher's test view listed only A–D. A fifth option "(E) Oxygen" was missing from the paper while the answer key said "Answer: E". The teacher's edit dialog has boxes for A–D only and dropped any option past D on save.
+- **Fixed:** the paper, answer key and teacher view list every option in order; the dialog keeps options past D as they were. Live: a temporary offline test with options A–E printed "(E) Oxygen" on both PDFs (test deleted). `test_pdf_five_options.py`.

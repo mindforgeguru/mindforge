@@ -507,7 +507,9 @@ async def generate_offline_test_pdf(
 
             if q_type == "mcq" and q.get("options"):
                 opts = _options_map(q["options"])
-                for key in ("A", "B", "C", "D"):
+                # Every option, not only A-D: a fifth one (E) was missing from
+                # the paper while students saw it (QA 2026-12-16).
+                for key in sorted(opts):
                     if key in opts:
                         story.append(Paragraph(f"({key}) {_safe(opts[key])}", styles["option"]))
                 story.append(Paragraph("Answer: ( __ )", styles["answer_line"]))
@@ -671,7 +673,9 @@ async def generate_answer_key_pdf(
             # Show options for MCQ
             if q_type == "mcq" and q.get("options"):
                 opts = _options_map(q["options"])
-                for key in ("A", "B", "C", "D"):
+                # Every option, not only A-D: a fifth one (E) was missing from
+                # the paper while students saw it (QA 2026-12-16).
+                for key in sorted(opts):
                     if key in opts:
                         story.append(Paragraph(f"({key}) {_safe(opts[key])}", styles["option"]))
 
