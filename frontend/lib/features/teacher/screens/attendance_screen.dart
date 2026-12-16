@@ -558,7 +558,8 @@ class _TeacherAttendanceScreenState
     final configAsync = ref.watch(teacherTimetableConfigProvider);
     final periodsPerDay = configAsync.valueOrNull?.periodsPerDay ?? 8;
 
-    final studentsAsync = ref.watch(studentsInGradeProvider(_selectedGrade));
+    final studentsAsync = ref.watch(periodStudentsProvider(
+        (grade: _selectedGrade, date: _dateStr, period: _selectedPeriod)));
     final existingAsync = ref.watch(
         teacherAttendanceProvider((_selectedGrade, _dateStr)));
 
@@ -623,13 +624,14 @@ class _TeacherAttendanceScreenState
               loading: () => const ShimmerList(),
               error: (e, _) => ErrorView(
                 error: e,
-                onRetry: () => ref.invalidate(studentsInGradeProvider(_selectedGrade)),
+                onRetry: () => ref.invalidate(periodStudentsProvider(
+                    (grade: _selectedGrade, date: _dateStr, period: _selectedPeriod))),
               ),
               data: (students) {
                 if (students.isEmpty) {
                   return Center(
                     child: Text(
-                      'No active students found in this grade.',
+                      'No students to mark for this period.',
                       style: GoogleFonts.poppins(
                           fontSize: _fs(context, 13, min: 11, max: 15),
                           color: AppColors.textMuted),
@@ -673,7 +675,8 @@ class _TeacherAttendanceScreenState
                           child: RefreshIndicator(
                             onRefresh: () async {
                               ref.invalidate(teacherAttendanceProvider((_selectedGrade, _dateStr)));
-                              ref.invalidate(studentsInGradeProvider(_selectedGrade));
+                              ref.invalidate(periodStudentsProvider(
+                    (grade: _selectedGrade, date: _dateStr, period: _selectedPeriod)));
                             },
                             child: ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(),

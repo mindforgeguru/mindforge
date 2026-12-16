@@ -21,3 +21,22 @@ def test_roster_filters_by_subject():
     src = inspect.getsource(teacher.get_students_in_grade)
     assert "subject: Optional[str]" in src
     assert "takes_subject_clause(StudentProfile.additional_subjects, subject)" in src
+
+
+def test_optional_period_attendance_is_for_takers_only():
+    # User decision 2026-12-16: an Economics period's sheet lists only the
+    # students who take Economics; the rest get no mark for it.
+    from app.routers import teacher
+    roster = inspect.getsource(teacher.get_students_in_grade)
+    assert "_period_subject(" in roster
+    save = inspect.getsource(teacher.mark_attendance)
+    assert "_period_subject(" in save
+    assert "mark only the" in save
+    assert save.index("_period_subject(") < save.index("existing_result = await db.execute(")
+
+
+def test_untaken_optional_period_does_not_block_the_workflow():
+    from app.routers import teacher
+    src = inspect.getsource(teacher)
+    assert "An optional-subject period nobody in the grade takes" in src
+    assert "expected_periods.remove(s.period_number)" in src

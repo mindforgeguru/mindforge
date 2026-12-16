@@ -222,10 +222,26 @@ async def change_teacher_mpin(
 
 # ─── Students ──────────────────────────────────────────────────────────────────
 
+async def _period_subject(db: AsyncSession, school_id: int, grade: int,
+                          day: date, period: int) -> Optional[str]:
+    """The subject timetabled for this grade's period on `day`, if any."""
+    return (await db.execute(
+        select(TimetableSlot.subject).where(
+            TimetableSlot.school_id == school_id,
+            TimetableSlot.grade == grade,
+            TimetableSlot.slot_date == day,
+            TimetableSlot.period_number == period,
+            TimetableSlot.is_holiday == False,  # noqa: E712
+        )
+    )).scalar_one_or_none()
+
+
 @router.get("/students", response_model=List[UserResponse])
 async def get_students_in_grade(
     grade: int = Query(...),
     subject: Optional[str] = Query(None, max_length=100),
+    date: Optional[str] = Query(None, description="With period: list who takes that period's subject."),
+    period: Optional[int] = Query(None, ge=1, le=20),
     db: AsyncSession = Depends(get_db),
     current_teacher: User = Depends(get_current_teacher),
 ):
@@ -247,6 +263,11 @@ async def get_students_in_grade(
         )
         .order_by(func.lower(User.username), User.username)
     )
+    # An optional-subject period's attendance lists only the students who
+    # take it; the rest get no mark for that period (user decision 2026-12-16).
+    if subject is None and date is not None and period is not None:
+        subject = await _period_subject(
+            db, current_teacher.school_id, grade, parse_iso_date(date), period)
     clause = takes_subject_clause(StudentProfile.additional_subjects, subject)
     if clause is not None:
         query = query.where(clause)
@@ -392,6 +413,21 @@ async def mark_attendance(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="One or more students were not found.",
             )
+        # An optional-subject period is marked only for the students who take
+        # it: the rest were marked absent for a class they don't attend
+        # (user decision 2026-12-16).
+        period_subject = await _period_subject(
+            db, current_teacher.school_id, payload.grade, payload.date, payload.period)
+        clause = takes_subject_clause(StudentProfile.additional_subjects, period_subject)
+        if clause is not None:
+            takers = {row[0] for row in (await db.execute(
+                select(StudentProfile.user_id).where(
+                    StudentProfile.user_id.in_(student_ids), clause)
+            )).all()}
+            if set(student_ids) - takers:
+                raise HTTPException(status_code=422, detail=(
+                    f"Period {payload.period} is {period_subject}: mark only the "
+                    f"students who take it."))
 
     # Batch-fetch all existing records for this date/period in one query.
     # There may be duplicates per (student, date, period) from past races
@@ -2827,6 +2863,27 @@ async def get_today_workflow(
         expected_periods = sorted({
             s.period_number for s in slots if not s.is_holiday
         })
+        # An optional-subject period nobody in the grade takes can't be
+        # marked (only takers are), so it doesn't hold the step open.
+        for s in slots:
+            clause = None if s.is_holiday else takes_subject_clause(
+                StudentProfile.additional_subjects, s.subject)
+            if clause is None:
+                continue
+            has_taker = (await db.execute(
+                select(StudentProfile.user_id)
+                .join(User, User.id == StudentProfile.user_id)
+                .where(
+                    StudentProfile.school_id == current_teacher.school_id,
+                    StudentProfile.grade == grade,
+                    User.is_active == True,  # noqa: E712
+                    User.is_approved == True,  # noqa: E712
+                    User.deleted_at.is_(None),
+                    clause,
+                ).limit(1)
+            )).scalar_one_or_none()
+            if has_taker is None and s.period_number in expected_periods:
+                expected_periods.remove(s.period_number)
         attendance_applicable = len(expected_periods) > 0
 
         recorded_periods = []

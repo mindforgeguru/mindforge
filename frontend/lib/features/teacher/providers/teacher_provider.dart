@@ -46,6 +46,20 @@ final studentsForTestProvider = FutureProvider.family<List<UserModel>,
   return list;
 });
 
+/// Who to mark for one period: an optional-subject period lists only the
+/// students who take it (user decision 2026-12-16).
+final periodStudentsProvider = FutureProvider.family<List<UserModel>,
+    ({int grade, String date, int period})>((ref, key) async {
+  final api = ref.watch(apiClientProvider);
+  final raw = await api.getStudentsInGrade(key.grade,
+      date: key.date, period: key.period);
+  final list = raw
+      .map((e) => UserModel.fromJson(e as Map<String, dynamic>))
+      .toList();
+  list.sort((a, b) => a.username.toLowerCase().compareTo(b.username.toLowerCase()));
+  return list;
+});
+
 final studentsInGradeProvider =
     FutureProvider.family<List<UserModel>, int>((ref, grade) async {
   final api = ref.watch(apiClientProvider);

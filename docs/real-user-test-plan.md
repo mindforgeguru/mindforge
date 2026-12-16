@@ -3458,4 +3458,17 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 
 ### 2026-12-16 — other grade-wide lists for optional subjects
 - **Already right:** homework review rosters, the review gate and completion saves all use `_takers_of(subject)`; the online-test submissions list shows only who submitted.
-- **Open (design decision, not changed):** the timetable allows one slot per grade per period (`uq_timetable_slot_period`), so optional subjects can't run side by side. The attendance sheet for an Economics period lists the whole grade, and attendance has no subject, so non-takers are marked absent (lowering their %) or present for a class they don't attend. Options: list only takers on an optional period's sheet (non-takers get no mark for it), or allow parallel optional slots. Asked the user.
+- **Open (design decision, not changed):** the timetable allows one slot per grade per period (`uq_timetable_slot_period`), so optional subjects can't run side by side. The attendance sheet for an Economics period lists the whole grade, and attendance has no subject, so non-takers are marked absent (lowering their %) or present for a class they don't attend. **User chose: list only takers** (done below).
+
+### 2026-12-16 — optional-subject periods: attendance for takers only (user decision)
+- **Server:**
+  - `GET /teacher/students?grade&date&period` looks up the period's timetabled subject and, if it's optional, lists only the students who take it.
+  - Saving attendance refuses anyone else: "Period 2 is Economics: mark only the students who take it."
+  - In today's workflow, an optional period that nobody in the grade takes doesn't hold the Attendance step open.
+- **App:** the attendance sheet asks for that period's roster (`periodStudentsProvider`, reset on account switch). The empty-roster text is now "No students to mark for this period."
+- **Non-takers** get no mark for that period, so their period % is unaffected. Student and parent views only count marks that exist.
+- **Live (temporary grade-9 periods today: P1 Mathematics, P2 Economics):**
+  - P1 listed student_a; P2 listed nobody; marking student_a on P2 was refused.
+  - Workflow Attendance was done after P1 alone. After a temporary Economics opt-in, P2 listed student_a and the workflow waited for P2 until it was marked.
+  - **iPhone SE:** the teacher's workflow showed Gr. 9 Attendance done; Attendance → Grade 9 → P1 showed student_a, P2 showed "No students to mark for this period."
+  - Cleanup: slots, attendance and the two +5 XP rows removed; student_a XP 280, subjects [].
