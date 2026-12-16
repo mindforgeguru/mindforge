@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from app.core.fee_math import balance_due
 from app.core.payment_details import payable
-from app.core.optional_subjects import hide_untaken
+from app.core.optional_subjects import hide_untaken, takes_subject
 from app.core.database import get_db
 from app.core.security import get_current_parent
 from app.core.academic_year import since, year_started_at
@@ -284,9 +284,11 @@ async def get_child_presentations(
     from app.routers.presentations import in_progress_presentation_items
 
     profile = await _get_child_profile(current_parent, db, child_id)
-    return await in_progress_presentation_items(
+    items = await in_progress_presentation_items(
         db, school_id=profile.school_id, grade=profile.grade
     )
+    # Not an optional subject the child didn't choose (QA 2026-12-16).
+    return [i for i in items if takes_subject(profile.additional_subjects, i.subject)]
 
 
 # ─── Tests ─────────────────────────────────────────────────────────────────────

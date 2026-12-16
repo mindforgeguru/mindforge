@@ -288,9 +288,11 @@ async def get_my_presentations(
     profile = await get_student_profile_cached(current_student.id, db)
     if not profile:
         return []
-    return await in_progress_presentation_items(
+    items = await in_progress_presentation_items(
         db, school_id=current_student.school_id, grade=profile.grade
     )
+    # Not an optional subject the student didn't choose (QA 2026-12-16).
+    return [i for i in items if takes_subject(profile.additional_subjects, i.subject)]
 
 
 # ─── Faculty ──────────────────────────────────────────────────────────────────

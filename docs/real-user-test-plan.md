@@ -3472,3 +3472,9 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - Workflow Attendance was done after P1 alone. After a temporary Economics opt-in, P2 listed student_a and the workflow waited for P2 until it was marked.
   - **iPhone SE:** the teacher's workflow showed Gr. 9 Attendance done; Attendance → Grade 9 → P1 showed student_a, P2 showed "No students to mark for this period."
   - Cleanup: slots, attendance and the two +5 XP rows removed; student_a XP 280, subjects [].
+
+### 2026-12-16 — presentations for optional subjects (small fix)
+- **Found:** the student's and parent's "which chapter each teacher is on" list showed every in-progress deck for the grade, including an optional subject the student doesn't take.
+- **Fixed:** both lists drop decks whose subject the student didn't choose (`takes_subject` on the cached profile).
+- **Testing:** a test covers it. The live probe couldn't show it: school A's only deck (118) last moved before this school year, so it isn't "in progress" (empty either way). The deck's subject and student_a's subjects were restored.
+- **Checked, no change needed:** student grades need no filter now that non-takers can't be given optional-subject marks.

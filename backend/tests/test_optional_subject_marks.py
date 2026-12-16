@@ -40,3 +40,10 @@ def test_untaken_optional_period_does_not_block_the_workflow():
     src = inspect.getsource(teacher)
     assert "An optional-subject period nobody in the grade takes" in src
     assert "expected_periods.remove(s.period_number)" in src
+
+
+def test_presentations_hide_untaken_optional_subjects():
+    from app.routers import parent, student
+    for fn in (student.get_my_presentations, parent.get_child_presentations):
+        src = inspect.getsource(fn)
+        assert "takes_subject(profile.additional_subjects, i.subject)" in src
