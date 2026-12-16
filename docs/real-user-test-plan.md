@@ -3455,3 +3455,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - "No homework" markers have no duplicate guard, but they are left out of every student, parent, list and review query, so a duplicate is harmless.
   - A homework's linked test can be a draft, but the app never shows or opens that link.
   - Duplicate students and NaN marks in a marks save are already refused.
+
+### 2026-12-16 — other grade-wide lists for optional subjects
+- **Already right:** homework review rosters, the review gate and completion saves all use `_takers_of(subject)`; the online-test submissions list shows only who submitted.
+- **Open (design decision, not changed):** the timetable allows one slot per grade per period (`uq_timetable_slot_period`), so optional subjects can't run side by side. The attendance sheet for an Economics period lists the whole grade, and attendance has no subject, so non-takers are marked absent (lowering their %) or present for a class they don't attend. Options: list only takers on an optional period's sheet (non-takers get no mark for it), or allow parallel optional slots. Asked the user.
