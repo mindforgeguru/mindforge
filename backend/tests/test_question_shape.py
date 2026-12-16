@@ -28,3 +28,7 @@ def test_match_following_columns_kept_as_text():
     assert clean_edited_question(q, 1) is None and q["column_a"] == ["a", "2"]
     q["column_a"] = [{"x": 1}]
     assert clean_edited_question(q, 1) is not None
+
+
+def test_match_following_needs_both_columns():
+    assert clean_edited_question({"type": "match_following", "question": "Match", "answer": "A-1", "marks": 1}, 1)

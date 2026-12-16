@@ -3401,3 +3401,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 ### 2026-12-16 — answer box and an end-to-end online test (checked, no bug)
 - The answer box is a plain text keyboard (5,000 characters), so fractions, minus signs and units can be typed. Class high/low counts everyone who sat a test, including students removed later (they were in the class then).
 - End to end as student_a, one online test with an "MCQ"-typed shuffled question, a "T" true/false key, a "1/2" numerical key answered "0.5", a sentence-long short answer, and a "Delhi / New Delhi" blank answered "Delhi": start → save → submit scored 5/5; review after close `correct` all true; marks row 5/5; XP 280 → 400; deleting the test returned XP to 280.
+
+### 2026-12-16 — match the following on paper (two small fixes)
+- **Found:** with three items in Column A and four in Column B, the paper printed a fourth answer blank "D — ___" for an item that doesn't exist. A match question saved without its columns (possible through the editor's save) printed an empty table.
+- **Fixed:** answer blanks only for Column A items; the editor's save needs at least two items in each column ("match the following needs at least two items in each column."). The answer key was already right. Tests added.

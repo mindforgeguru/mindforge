@@ -537,7 +537,10 @@ async def generate_offline_test_pdf(
                     table_data.append([
                         Paragraph(a_val, styles["option"]),
                         Paragraph(b_val, styles["option"]),
-                        Paragraph(f"{letters[i]} — ___", styles["answer_line"]),
+                        # Only Column A items get an answer blank: a longer
+                        # Column B printed "D — ___" for an item that isn't there.
+                        Paragraph(f"{letters[i]} — ___" if i < len(col_a) else "",
+                                  styles["answer_line"]),
                     ])
                 match_table = Table(table_data, colWidths=[6.5 * cm, 6.5 * cm, 4 * cm])
                 match_table.setStyle(TableStyle([

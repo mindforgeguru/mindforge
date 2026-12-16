@@ -109,6 +109,11 @@ def clean_edited_question(q: Dict[str, Any], number: int) -> Optional[str]:
                 return f"{where}: each matching item must be text, at most {OPTION_MAX} characters."
             q[col] = texts
 
+    if q["type"] == "match_following" and (
+            len(q.get("column_a") or []) < 2 or len(q.get("column_b") or []) < 2):
+        # Without its columns the paper printed an empty table (2026-12-16).
+        return f"{where}: match the following needs at least two items in each column."
+
     src = q.get("source_category")
     if src is not None and not isinstance(src, (str, int)):
         q["source_category"] = None
