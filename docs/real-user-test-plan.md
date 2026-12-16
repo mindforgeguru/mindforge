@@ -3397,3 +3397,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 ### 2026-12-16 — MCQs with more than four options (one fix)
 - **Found:** students see every option of an MCQ (the generator and editor allow more than four), but the printed paper, the answer key and the teacher's test view listed only A–D. A fifth option "(E) Oxygen" was missing from the paper while the answer key said "Answer: E". The teacher's edit dialog has boxes for A–D only and dropped any option past D on save.
 - **Fixed:** the paper, answer key and teacher view list every option in order; the dialog keeps options past D as they were. Live: a temporary offline test with options A–E printed "(E) Oxygen" on both PDFs (test deleted). `test_pdf_five_options.py`.
+
+### 2026-12-16 — answer box and an end-to-end online test (checked, no bug)
+- The answer box is a plain text keyboard (5,000 characters), so fractions, minus signs and units can be typed. Class high/low counts everyone who sat a test, including students removed later (they were in the class then).
+- End to end as student_a, one online test with an "MCQ"-typed shuffled question, a "T" true/false key, a "1/2" numerical key answered "0.5", a sentence-long short answer, and a "Delhi / New Delhi" blank answered "Delhi": start → save → submit scored 5/5; review after close `correct` all true; marks row 5/5; XP 280 → 400; deleting the test returned XP to 280.
