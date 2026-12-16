@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/marks.dart';
 import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/test.dart';
@@ -1275,7 +1276,7 @@ class _TestTileState extends ConsumerState<_TestTile> {
                     : isFailed
                         ? (test.generationError ??
                             "Couldn't generate a quiz — tap Delete to dismiss.")
-                        : '${test.subject} • Grade ${test.grade} • ${test.questionCount} Qs • ${test.totalMarks.toInt()} marks',
+                        : '${test.subject} • Grade ${test.grade} • ${test.questionCount} Qs • ${fmtMarks(test.totalMarks)} marks',
                 overflow: TextOverflow.ellipsis,
                 maxLines: 3,
             ),

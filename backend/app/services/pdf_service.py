@@ -3,6 +3,7 @@ PDF Generation Service using ReportLab.
 Generates printable offline test papers with MIND FORGE branding.
 """
 
+from app.core.paper_marks import paper_total
 from app.core.fee_math import unset_fee_grades
 from app.core.money import inr
 import io
@@ -366,6 +367,20 @@ SECTION_LABELS = {
     "numerical": "Section I — Numerical Problems",
 }
 
+
+
+def _section_heading(index: int, label: str) -> str:
+    """"Section B — True / False" for the paper's second section, whatever its
+    type: letters ran by type, so a paper of MCQs and short answers printed
+    Sections A and F (QA 2026-12-16)."""
+    return f"Section {chr(65 + index)} — {label.split(' — ', 1)[-1]}"
+
+
+def _marks_text(value: float) -> str:
+    v = int(value) if float(value).is_integer() else round(float(value), 2)
+    return f"{v} mark" if v == 1 else f"{v} marks"
+
+
 # For short/long answer sections, stores n+1 context to show choice instruction.
 # Key = q_type, value = (questions_to_attempt, total_questions)
 # This is populated dynamically per test generation in the PDF function.
@@ -418,7 +433,7 @@ async def generate_offline_test_pdf(
     if subject:
         meta_items.append(f"Subject: {_safe(subject)}")
     if total_marks:
-        meta_items.append(f"Total Marks: {int(total_marks)}")
+        meta_items.append(f"Total Marks: {_marks_text(total_marks).split()[0]}")  # 9.5 printed as 9 (2026-12-16)
     if time_limit_minutes:
         meta_items.append(f"Time Allowed: {time_limit_minutes} minutes")
     meta_items.append(f"Date: {school_today().strftime('%d %B %Y')}")
@@ -479,13 +494,19 @@ async def generate_offline_test_pdf(
     # ── Questions by section ──────────────────────────────────────────────────
     grouped = _group_questions_by_type(questions)
     q_counter = 1
+    section_no = 0
 
     for q_type, section_label in SECTION_LABELS.items():
         section_qs = grouped.get(q_type, [])
         if not section_qs:
             continue
+        section_label = _section_heading(section_no, section_label)
+        section_no += 1
 
-        section_marks = sum(q.get("marks", 1) for q in section_qs)
+        # What the section counts towards the total: in an "attempt any n-1
+        # of n" section one answer doesn't count, so the headings added up to
+        # more than the paper's Total Marks (QA 2026-12-16; see paper_marks).
+        section_marks = paper_total(section_qs, offline=True)
 
         # Short / long answer choice instruction (n+1 questions generated)
         choice_note = ""
@@ -496,7 +517,7 @@ async def generate_offline_test_pdf(
             attempt = len(section_qs) - 1
             choice_note = f"  (Attempt any {attempt} of {len(section_qs)})"
 
-        label_with_marks = f"{section_label}{choice_note}  [{section_marks} marks]"
+        label_with_marks = f"{section_label}{choice_note}  [{_marks_text(section_marks)}]"
         story.append(Paragraph(label_with_marks, styles["section_header"]))
 
         for q in section_qs:
@@ -651,7 +672,7 @@ async def generate_answer_key_pdf(
     if subject:
         meta_items.append(f"Subject: {_safe(subject)}")
     if total_marks:
-        meta_items.append(f"Total Marks: {int(total_marks)}")
+        meta_items.append(f"Total Marks: {_marks_text(total_marks).split()[0]}")  # 9.5 printed as 9 (2026-12-16)
     if meta_items:
         story.append(Paragraph("  |  ".join(meta_items), styles["meta"]))
 
@@ -660,11 +681,14 @@ async def generate_answer_key_pdf(
     # ── Questions with answers ─────────────────────────────────────────────────
     grouped = _group_questions_by_type(questions)
     q_counter = 1
+    section_no = 0
 
     for q_type, section_label in SECTION_LABELS.items():
         section_qs = grouped.get(q_type, [])
         if not section_qs:
             continue
+        section_label = _section_heading(section_no, section_label)
+        section_no += 1
 
         story.append(Paragraph(section_label, styles["section_header"]))
 

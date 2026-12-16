@@ -3405,3 +3405,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 ### 2026-12-16 — match the following on paper (two small fixes)
 - **Found:** with three items in Column A and four in Column B, the paper printed a fourth answer blank "D — ___" for an item that doesn't exist. A match question saved without its columns (possible through the editor's save) printed an empty table.
 - **Fixed:** answer blanks only for Column A items; the editor's save needs at least two items in each column ("match the following needs at least two items in each column."). The answer key was already right. Tests added.
+
+### 2026-12-16 — printed paper headings and totals (one fix)
+- **Found (paper of MCQ, fill-blank ½ mark, 2 short and 2 long answers):** sections were lettered by type, so they read A, C, F, G; each "attempt any 1 of 2" section showed the marks of both questions ([6 marks], [10 marks]), so the headings added up to 17.5 against "Total Marks: 9"; and the header cut 9.5 to 9 (`int()`), as did the teacher's test list. "[1 marks]".
+- **Fixed:** sections lettered A, B, C… in order on the paper and the answer key; a section's marks are what it counts (`paper_total`, the same rule as the header); the header and the teacher's list print 9.5; "[1 mark]". Test added.
