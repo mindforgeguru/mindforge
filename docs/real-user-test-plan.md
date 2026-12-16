@@ -3478,3 +3478,4 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Fixed:** both lists drop decks whose subject the student didn't choose (`takes_subject` on the cached profile).
 - **Testing:** a test covers it. The live probe couldn't show it: school A's only deck (118) last moved before this school year, so it isn't "in progress" (empty either way). The deck's subject and student_a's subjects were restored.
 - **Checked, no change needed:** student grades need no filter now that non-takers can't be given optional-subject marks.
+- Also checked, no bug: an admin's change to a student's optional subjects clears the cached profile at once and only accepts known subject codes; online-test answers sent after the time limit don't count.
