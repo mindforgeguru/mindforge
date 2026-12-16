@@ -3437,3 +3437,8 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Found:** an account number could be saved without an IFSC (or an IFSC without an account), and parents were shown it as a way to pay; a bank transfer needs both. Two local test schools already hold such an option.
 - **Fixed:** saving a payment option refuses a half bank pair, judged after merging with what's stored (saves are partial): "Add the IFSC code for this bank account." / "Add the account number for this IFSC code." Clearing both, or editing only the label, still works. Existing half-filled options are left as they are. Live on school A slot 3 (restored to none). `bank_pair_problem` + test.
 - Fee payments are summed over all of a student's payments, not per year. Checked that this is right: Close Year removes every non-admin account and students register again, so a new year's account starts with no payments.
+
+### 2026-12-16 — the review screen on iPhone (no bug)
+- **Checked on the iPhone SE simulator (debug build of `create_school`):** a temporary online test for student_a, answered "chloroplast" (key "Chloroplasts"), "Delhi" (key "Delhi / New Delhi") and "0.5" (key "1/2"), then closed. Completed → the test → **Score 3/3, 100%**, and each question shows **Correct** with the student's answer and the key, matching the server's verdict (the app no longer re-marks these itself).
+- Attendance XP corrections (present → absent) take the award back; read in the code, already covered by tests.
+- Cleanup: test deleted (submission and XP with it); student_a XP back to 280.
