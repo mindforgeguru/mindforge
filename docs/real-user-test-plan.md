@@ -3496,3 +3496,11 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - Admin feedback is scoped to the school, and 10/minute is enforced quietly.
   - Usernames compare by an NFKC / case / look-alike skeleton.
   - Marking a holiday re-syncs attendance XP.
+
+### 2026-12-16 — leaderboards; web build with today's changes (no bug)
+- **Leaderboards:** the XP board takes active, non-deleted students of the school (and the student's grade for "class"). It has no `is_approved` filter, but a student awaiting approval has no XP row (none locally), since XP needs approval first. The attendance board is scoped to the grade, school and current year, and skips holidays.
+- **Removing a teacher with future periods:** already warns and leaves them unassigned (2026-12-12).
+- **Web:**
+  - `flutter build web --release` compiles with all of today's changes.
+  - In the browser pane, as admin_a: Fees → Payment Info → Option 1 with only an account number → confirm dialog shows "IFSC: —" → Save → red bar "Error: Add the IFSC code for this bank account."
+  - Nothing saved (school A still has no payment options).
