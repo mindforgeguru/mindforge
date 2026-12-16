@@ -3514,3 +3514,16 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - A temporary grade-10 notice from teacher_a didn't show to a grade-9 student.
   - The student's delete was refused (403), a made-up id → 404, teacher_a's delete → 204, deleting again → 404; no errors in the log.
   - (`expire_on_commit=False`, so the audit line reading the deleted row is safe.)
+
+### 2026-12-16 — MPIN checks; error replies echoed MPINs (two fixes)
+- **Checked:**
+  - Media links are unguessable by design (reviewed 2026-10).
+  - The weak-MPIN rule refuses 123456, 654321, 987654, 111111, 000000, 121212, 123123 and 202020, and allows 112233, 135790, 246810, 102938 and 123321.
+- **Bug 1 — full-width digits accepted as an MPIN.**
+  - The format check used `\d`, so "１３５７９０" (or Arabic or Devanagari digits) could be set as an MPIN through the API. The app's keypad only types 0-9, so that account could never log in.
+  - Now ASCII 0-9 only (`[0-9]{6}`). Live: changing student_a's MPIN to "１３５７９０" → 422, and student_a still logs in.
+- **Bug 2 — validation errors echoed the MPIN typed.**
+  - FastAPI's 422 puts each rejected value in `"input"`, so the new MPIN came back in the reply. For a missing field, `input` is the **whole body**, so a login without a username returned `{"mpin": "135790"}` (and registration returned `mpin` and `parent_mpin`). Replies like these can end up in logs and crash reports.
+  - Now `validation_error` replaces the value with `"***"` when the field is an MPIN, password, token, secret or OTP, and masks such keys at any depth inside an echoed body.
+  - Live: the change-MPIN, login and register 422s show `***`. The app never reads `input`.
+- Tests: `test_mpin_ascii.py` (3). Backend 1,203 passed.

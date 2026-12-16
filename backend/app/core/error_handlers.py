@@ -115,8 +115,38 @@ def _finite(value: Any) -> Any:
     return value
 
 
+_SECRET_FIELD_PARTS = ("mpin", "password", "token", "secret", "otp")
+
+
+def _redact_secrets(errors: list) -> list:
+    """FastAPI echoes each rejected value as "input"; for an MPIN that put the
+    PIN just typed into the reply, where logs and crash reports can keep it
+    (QA 2026-12-16). The message still says what was wrong."""
+    def secret(name) -> bool:
+        return any(k in str(name).lower() for k in _SECRET_FIELD_PARTS)
+
+    def scrub(value):
+        # A missing field's "input" is the whole body ({"mpin": ...} when the
+        # username was left out), so secrets are masked at any depth.
+        if isinstance(value, dict):
+            return {k: ("***" if secret(k) else scrub(v)) for k, v in value.items()}
+        if isinstance(value, list):
+            return [scrub(v) for v in value]
+        return value
+
+    out = []
+    for err in errors:
+        if "input" in err:
+            if any(secret(part) for part in err.get("loc", ())):
+                err = {**err, "input": "***"}
+            else:
+                err = {**err, "input": scrub(err["input"])}
+        out.append(err)
+    return out
+
+
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(
         status_code=422,
-        content={"detail": _finite(jsonable_encoder(exc.errors()))},
+        content={"detail": _finite(jsonable_encoder(_redact_secrets(exc.errors())))},
     )

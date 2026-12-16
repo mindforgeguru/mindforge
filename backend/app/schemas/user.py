@@ -85,7 +85,10 @@ _WEAK_MPIN_MSG = (
 
 def _validate_mpin_format(v: str) -> str:
     """Shape only: 6 digits. Used at verification sites (login, current MPIN)."""
-    if not re.fullmatch(r"\d{6}", v):
+    # ASCII digits only: \d also took other scripts' digits (e.g. full-width
+    # "１３５７９０"), which the app's keypad can never type, so the account
+    # could not log in (QA 2026-12-16).
+    if not re.fullmatch(r"[0-9]{6}", v):
         raise ValueError("MPIN must be exactly 6 digits.")
     return v
 
