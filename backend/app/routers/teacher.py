@@ -72,7 +72,7 @@ from app.core.test_timing import (
 from app.core.mpin_guard import mpin_matches
 from app.services.broadcast_service import BROADCAST_PAGE_SIZE
 from app.services.realtime_service import (
-    announce_test_to_students, publish_to_grade, publish_to_school,
+    announce_test_to_students, publish_to_grade, publish_to_school, publish_to_users,
 )
 
 
@@ -1408,69 +1408,27 @@ async def generate_test(
         except Exception:
             pass  # Storage unavailable — test is saved without PDF files
 
-    # Broadcast new test to the grade plus staff, so every teacher's Tests
-    # list picks it up without a manual refresh.
-    await publish_to_grade(
-        db,
-        school_id=current_teacher.school_id,
-        grade=grade,
-        include_staff=True,
-        payload={
-            "event": "new_test_available",
-            "test_id": test.id,
-            "title": title,
-            "subject": subject,
-            "test_type": test_type,
-        },
-    )
-
-    # ── Push notifications for new test ───────────────────────────────────────
-    # Fetch all students in this grade + their parent links
-    sp_result = await db.execute(
-        select(StudentProfile)
-        .join(User, User.id == StudentProfile.user_id)
-        .where(
-            StudentProfile.grade == grade,
-            StudentProfile.school_id == current_teacher.school_id,
-            User.is_active == True,
-            User.is_approved == True,
+    # A generated test is an unpublished draft: tell staff, so every teacher's
+    # Tests list picks it up, but not the grade. Students and parents used to
+    # get a "New Test Available" push (and the draft's title on their socket)
+    # for a test they couldn't see, then a second one at publish, which is
+    # where they are told — skipping students who don't take an optional
+    # subject (QA 2026-12-16).
+    staff_ids = [row.id for row in (await db.execute(
+        select(User.id).where(
+            User.school_id == current_teacher.school_id,
+            User.role.in_([UserRole.teacher, UserRole.admin]),
+            User.is_active == True,  # noqa: E712
             User.deleted_at.is_(None),
         )
-    )
-    profiles = sp_result.scalars().all()
-
-    all_user_ids = {p.user_id for p in profiles}
-    parent_ids = {p.parent_user_id for p in profiles if p.parent_user_id}
-    all_user_ids.update(parent_ids)
-
-    token_result = await db.execute(
-        select(User.id, User.fcm_token)
-        .where(User.id.in_(all_user_ids), can_receive_push())
-    )
-    token_map = {row.id: row.fcm_token for row in token_result}
-
-    student_tokens = [token_map[p.user_id] for p in profiles if p.user_id in token_map]
-    parent_tokens  = [token_map[p.parent_user_id] for p in profiles if p.parent_user_id and p.parent_user_id in token_map]
-
-    notif_title = "New Test Available"
-    notif_body  = f"A new {test_type} test '{title}' has been added for Grade {grade} — {subject}."
-    route = "/student/tests"
-
-    if student_tokens:
-        asyncio.create_task(notification_service.send_to_tokens(
-            tokens=student_tokens,
-            title=notif_title,
-            body=notif_body,
-            data={"route": route},
-        ))
-    if parent_tokens:
-        asyncio.create_task(notification_service.send_to_tokens(
-            tokens=parent_tokens,
-            title=notif_title,
-            body=f"A new {test_type} test '{title}' has been added for your child (Grade {grade} — {subject}).",
-            # Parents have no tests screen; new tests are flagged on Grades.
-            data={"route": "/parent/grades"},
-        ))
+    ))]
+    await publish_to_users(staff_ids, {
+        "event": "new_test_available",
+        "test_id": test.id,
+        "title": title,
+        "subject": subject,
+        "test_type": test_type,
+    })
 
     return test
 

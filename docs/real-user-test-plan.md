@@ -3426,3 +3426,7 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 ### 2026-12-16 — Hindi short answers (one small fix)
 - **Found:** short-answer matching dropped English filler words ("the", "of", "is"…) but not Hindi ones, so "का" alone matched half of a key like "जल का" and was marked right.
 - **Fixed:** common Hindi fillers (का की के है हैं था थे थी में से को पर और एक यह वह) are dropped the same way. "जल" still matches "जल का"; "भारत राजधानी" matches "भारत की राजधानी". Test added.
+
+### 2026-12-16 — "New Test Available" sent for drafts (one fix)
+- **Found (code reading):** `generate_test` creates the test unpublished (a teacher must review and publish it), yet it pushed "New Test Available … Grade 9 — Economics" to every student and parent in the grade, including students who don't take that optional subject, and sent the draft's title on their live connection. Tapping showed nothing (drafts are hidden). Publishing then announced it again through `announce_test_to_students`, which does skip non-takers. So students got two pushes, the first for a test they couldn't open.
+- **Fixed:** at generation only teachers and admins get the live refresh; no push. Students and parents are told once, at publish. `test_generate_no_draft_push.py` (2, read from source). **Not checked live:** generation needs a paid AI call, so this is verified by code and tests only. Backend 1,194.
