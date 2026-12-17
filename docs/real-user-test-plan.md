@@ -3905,3 +3905,16 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - Present mode's canvas fits 14 lines at full size, so its pieces are now 14 lines. After: full width.
 - **Clean-up:** slide 1414 restored from the snapshot (418 characters, matches), snapshot dropped, device turned back upright.
 - **Tests:** Flutter 483; analyze 34.
+
+### 2026-12-17 — text limits counted as the server counts (one fix, app-wide)
+- **The slide edit route is fine:** any teacher in the school may edit, by design, and title, body and notes are capped (300, 10,000, 5,000; QA 2026-12-12).
+- **Found: the letters-versus-code-points mismatch was app-wide.**
+  - 23 fields have a `maxLength`, which Flutter counts in visible letters. The server's limits mirror database columns, and Postgres counts code points.
+  - So a Hindi homework title, slide title, slide body, notes, broadcast and so on could show 150/300 and then be refused on save.
+  - The server can't simply allow more, because the columns are VARCHAR(n).
+- **Fix:** `core/utils/text_limit.dart` adds a `CodePointLimit(n)` input formatter, which stops typing at the server's count, and a `codePointCounter`, which shows "n/max" in the same count and turns red at the limit.
+  - It's applied to the 14 free-text fields: report a problem, teacher bio, broadcast message, homework title and description, period notes (two places), slide title, body and notes, timetable reason and comment, old-paper chapter, test title.
+  - Three of them keep their text in an `onChanged` variable; the counter reads it, and a test shows it keeps up.
+  - Left as they were: the 6-digit PIN fields; the board name (its server rule counts letters); special instructions (the server allows 6,000).
+  - English text counts the same as before.
+- **Tests:** 2 new widget tests (Hindi stops at 12 code points; the counter keeps up for an `onChanged` field). Flutter 485; analyze 34.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/constants.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 /// Set an old test paper's grade, subject and chapter by hand — for a paper the
 /// AI couldn't classify, or got wrong.
@@ -121,6 +122,8 @@ class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog> {
               controller: _chapter,
               enabled: !_saving,
               maxLength: 200,
+              inputFormatters: const [CodePointLimit(200)],
+              buildCounter: codePointCounter(() => _chapter.text, 200),
               decoration: const InputDecoration(
                 labelText: 'Chapter (optional)',
                 isDense: true,

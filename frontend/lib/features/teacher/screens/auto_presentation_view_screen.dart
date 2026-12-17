@@ -17,6 +17,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../providers/presentation_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 // ── Grade colour palette ─────────────────────────────────────────────────────
 // Same hues the dashboard's Today's Workflow card uses for grade pills, so
@@ -2005,6 +2006,8 @@ Future<void> _showPeriodLogDialog(
               controller: notesCtrl,
               maxLines: 3,
               maxLength: 500,
+              inputFormatters: const [CodePointLimit(500)],
+              buildCounter: codePointCounter(() => notesCtrl.text, 500),
               decoration: const InputDecoration(
                 labelText: 'Notes (optional)',
                 isDense: true,
@@ -2160,6 +2163,8 @@ Future<void> _showEditPeriodLogDialog(
               controller: notesCtrl,
               maxLines: 3,
               maxLength: 500,
+              inputFormatters: const [CodePointLimit(500)],
+              buildCounter: codePointCounter(() => notesCtrl.text, 500),
               decoration: const InputDecoration(
                 labelText: 'Notes (optional)',
                 isDense: true,
@@ -2279,6 +2284,8 @@ Future<void> _showEditSlideDialog(
                   controller: titleCtrl,
                   // Same limits as the server (PresentationSlidePatch).
                   maxLength: 300,
+                  inputFormatters: const [CodePointLimit(300)],
+                  buildCounter: codePointCounter(() => titleCtrl.text, 300),
                   decoration: const InputDecoration(labelText: 'Title'),
                 ),
                 const SizedBox(height: 8),
@@ -2289,6 +2296,8 @@ Future<void> _showEditSlideDialog(
                   ),
                   maxLines: 6,
                   maxLength: 10000,
+                  inputFormatters: const [CodePointLimit(10000)],
+                  buildCounter: codePointCounter(() => bodyCtrl.text, 10000),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -2297,6 +2306,8 @@ Future<void> _showEditSlideDialog(
                       const InputDecoration(labelText: 'Speaker notes'),
                   maxLines: 3,
                   maxLength: 5000,
+                  inputFormatters: const [CodePointLimit(5000)],
+                  buildCounter: codePointCounter(() => notesCtrl.text, 5000),
                 ),
               ],
             ),

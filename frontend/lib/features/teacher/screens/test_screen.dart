@@ -22,6 +22,7 @@ import '../widgets/teacher_scaffold.dart';
 import 'test_detail_screen.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 class TeacherTestScreen extends ConsumerStatefulWidget {
   /// Opens on Offline Tests, for the link from Enter Offline Marks.
@@ -256,6 +257,8 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
           // the AI call); the title also names the chapter by default.
           TextField(controller: _titleCtrl,
               maxLength: 300,
+              inputFormatters: const [CodePointLimit(300)],
+              buildCounter: codePointCounter(() => _titleCtrl.text, 300),
               decoration: const InputDecoration(labelText: 'Test Title')),
           const SizedBox(height: 8),
 

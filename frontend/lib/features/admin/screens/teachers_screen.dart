@@ -12,6 +12,7 @@ import '../providers/admin_provider.dart';
 import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 class AdminTeachersScreen extends ConsumerWidget {
   const AdminTeachersScreen({super.key});
@@ -348,6 +349,8 @@ class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
                 controller: _bioCtrl,
                 maxLines: 5,
                 maxLength: 500,
+                inputFormatters: const [CodePointLimit(500)],
+                buildCounter: codePointCounter(() => _bioCtrl.text, 500),
                 decoration: InputDecoration(
                   hintText:
                       'Short bio shown to students and parents on the Faculty page.',

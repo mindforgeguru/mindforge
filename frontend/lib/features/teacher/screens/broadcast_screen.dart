@@ -15,6 +15,7 @@ import '../../../core/widgets/shimmer_list.dart';
 import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 // ─── Responsive helpers ───────────────────────────────────────────────────────
 double _s(BuildContext ctx, double base, {double min = 0, double max = double.infinity}) {
@@ -222,6 +223,8 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
                   decoration: const InputDecoration(labelText: 'Message'),
                   maxLines: 4,
                   maxLength: 2000,
+                  inputFormatters: const [CodePointLimit(2000)],
+                  buildCounter: codePointCounter(() => _message, 2000),
                   onChanged: (v) => _message = v,
                   validator: (v) =>
                       v == null || v.trim().isEmpty ? 'Required' : null,

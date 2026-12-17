@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api/api_client.dart';
 import '../utils/constants.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 /// Show a "Report a problem" modal. Submits the message + the user's current
 /// route to /api/feedback so the admin can see where the user was.
@@ -92,6 +93,8 @@ class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
             controller: _controller,
             maxLines: 5,
             maxLength: 4000,
+            inputFormatters: const [CodePointLimit(4000)],
+            buildCounter: codePointCounter(() => _controller.text, 4000),
             autofocus: true,
             enabled: !_submitting,
             decoration: const InputDecoration(

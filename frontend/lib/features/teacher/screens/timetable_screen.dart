@@ -20,6 +20,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/a11y.dart';
 import '../../../core/utils/unassigned_classes.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 class TeacherTimetableScreen extends ConsumerStatefulWidget {
   const TeacherTimetableScreen({super.key});
@@ -769,6 +770,8 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
             TextField(
               controller: reasonCtrl,
               maxLength: 100,
+              inputFormatters: const [CodePointLimit(100)],
+              buildCounter: codePointCounter(() => reasonCtrl.text, 100),
               decoration: const InputDecoration(
                 labelText: 'Reason (optional)',
                 hintText: 'e.g. Diwali, Sports Day',
@@ -1658,6 +1661,8 @@ class _PeriodRowState extends State<_PeriodRow> {
                   EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
             maxLength: 300,
+            inputFormatters: const [CodePointLimit(300)],
+            buildCounter: codePointCounter(() => _commentCtrl.text, 300),
             onChanged: onCommentChanged,
           ),
         ],

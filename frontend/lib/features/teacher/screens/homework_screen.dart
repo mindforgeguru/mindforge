@@ -16,6 +16,7 @@ import '../../../core/api/api_client.dart';
 import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 // ─── Responsive helpers (local) ───────────────────────────────────────────────
 // Scale a base value linearly with screen width (reference = 390 px).
@@ -449,6 +450,8 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
                 TextFormField(
                   decoration: const InputDecoration(labelText: 'Title'),
                   maxLength: 300,
+                  inputFormatters: const [CodePointLimit(300)],
+                  buildCounter: codePointCounter(() => _title, 300),
                   onChanged: (v) => _title = v,
                   validator: (v) =>
                       v == null || v.trim().isEmpty ? 'Required' : null,
@@ -495,6 +498,8 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
                   ),
                   maxLines: 3,
                   maxLength: 2000,
+                  inputFormatters: const [CodePointLimit(2000)],
+                  buildCounter: codePointCounter(() => _description, 2000),
                   onChanged: (v) => _description = v,
                 ),
                 SizedBox(height: _s(context, 10, min: 8, max: 14)),
