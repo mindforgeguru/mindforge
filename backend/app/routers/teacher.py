@@ -631,7 +631,9 @@ async def get_my_timetable(
     db: AsyncSession = Depends(get_db),
     current_teacher: User = Depends(get_current_teacher),
 ):
-    """Return all upcoming timetable slots assigned to the current teacher."""
+    """Every slot assigned to the current teacher this year, past and upcoming:
+    the calendar marks days with classes and lets the teacher browse back.
+    Close Year clears the timetable, so this stays bounded to one year."""
     result = await db.execute(
         select(TimetableSlot)
         .where(

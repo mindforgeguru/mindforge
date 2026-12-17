@@ -3595,3 +3595,9 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **Small fix:** notes made only of invisible characters (zero-width spaces) were saved and shown as a blank note, and direction-flip characters were kept. Notes now use the shared cleaned-text type (`Text(1000)`) on create and edit, and an empty result is stored as no note. Live: "​​" → no note; "  ok ‮ note " → "ok  note".
 - Logs and teacher progress were restored from the snapshot (0 differences) and the `qa_*` tables dropped.
 - Tests: `test_period_log_notes.py` (3). Backend 1,220 passed.
+
+### 2026-12-17 — teacher timetable routes; attendance class board (no bug)
+- **`/teacher/my-timetable`** returns every slot the teacher has this year, past and upcoming (teacher 11940: 53). That's deliberate: the calendar marks days with classes and lets the teacher browse back, and Close Year clears the timetable, so it's bounded to a year. Its docstring said "upcoming"; corrected.
+- **`/teacher/timetable-config`** is the teacher's own school's only; teachers only.
+- **`/student/attendance/class-leaderboard`** is scoped to the student's own school and grade, counts live accounts only and the current year only, skips holidays, and `limit` is 1–20. Attendance has only present/absent, so it can't count "late" differently from the student's own summary.
+- Fee-payment double taps were already covered (idempotency key; J-08).
