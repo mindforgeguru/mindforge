@@ -3684,3 +3684,16 @@ The user supplied two Claude skills (question-paper-generator, lecture-video-to-
 - **Maths checked:** a script checked the deck's arithmetic and every hit was a false match. The speaker notes deliberately quote common wrong answers ("a common mistake is writing ∛0.008 = 0.02") to warn the class. Spot checks by hand of exercise answers (3072 × 36 = 48³, 10584 × 7 = 42³, 4104 = 16³ + 2³ = 15³ + 9³) are all correct.
 - **Speaker notes:** 2–4 sentences in plain teacher language, each with a question to ask the class and a common mistake to watch for.
 - Nothing to fix.
+
+### 2026-12-17 — editing choice papers; Present mode on older decks (two fixes)
+- **Fix: a paper's total was below what a student could score when choice questions had different marks.**
+  - The total left out the highest-marked spare questions. With long answers of 6, 4, 4 and 4 marks ("attempt any 2"), the paper said 8 for that section, but a student who picks the 6 can score 10. Marks entry refuses anything above the total, so that score couldn't be saved.
+  - Unequal marks now happen through the teacher's special instructions or an edit.
+  - The total now counts the best questions a student can choose. Live on test 696 (snapshot first, restored, 0 differences): it now gives 26, with the section "Long Answer Questions (marks as shown) [10]". Equal-marks papers are unchanged, and none of the 3 local offline papers changes.
+  - Prod's stored totals come from the old app and aren't recomputed.
+- **Fix (today's Fly In code, never pushed): Present mode showed "$1" for every bold word, italic word and inline code.**
+  - Dart's `replaceAll` with `r'$1'` inserts a literal "$1".
+  - 75 of 593 local slides have bold text and 82 have inline code.
+  - Now `replaceAllMapped`. "2 * 3 * 4" is no longer read as italics.
+- **Checked, fine:** the app downloads papers and keys through the routes that rebuild the PDF each time, so an edited paper prints as edited. `/pdf-urls` still hands out the PDFs from generation time, but the app no longer calls it.
+- Tests: one more in `test_paper_skill.py`, one more in `present_mode_fly_in_test.dart`. Backend 1,242; Flutter 473; analyze 34.

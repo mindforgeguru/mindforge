@@ -66,4 +66,22 @@ void main() {
     expect(_opacityOf(t, 'A list holds'), 1);
     expect(_opacityOf(t, 'nums = [1, 2, 3]'), 1);
   });
+
+  testWidgets('bold, italics and code show as plain words, not "\$1"', (t) async {
+    await t.pumpWidget(const MaterialApp(
+      home: FullscreenSlideOverlay(
+        slides: [
+          {'title': 'Cover', 'body_md': '- x'},
+          {'title': 'Words', 'body_md': '- **Bold** word, *slanted* and `code`\n- 2 * 3 * 4 = 24'},
+          {'title': 'End', 'body_md': '- y'},
+        ],
+        initialIndex: 1,
+        accentColor: Colors.blue,
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('Bold word, slanted and code'), findsOneWidget);
+    expect(find.text('2 * 3 * 4 = 24'), findsOneWidget);
+    expect(find.textContaining(r'$1'), findsNothing);
+  });
 }

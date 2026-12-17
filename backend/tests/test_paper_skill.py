@@ -65,6 +65,13 @@ def test_paper_total_counts_only_attempted():
     assert paper_total(qs, offline=False) == 4 + 12 + 25
 
 
+def test_unequal_choice_marks_total_is_the_best_a_student_can_score():
+    # Long answers 6, 4, 4, 4 marks, attempt any 2: a student who picks the
+    # 6 can score 10, and marks entry refuses more than the total (2026-12-17).
+    qs = [{"type": "long_answer", "marks": m} for m in (4, 6, 4, 4)]
+    assert paper_total(qs, offline=True, choices={"long_answer": 2}) == 10
+
+
 def test_instructions_choice_overrides_counts_and_is_removed():
     p = _params(instructions="long answers: attempt any 2 of 5")
     qs = [{"type": "long_answer", "attempt_any": 2}] * 5

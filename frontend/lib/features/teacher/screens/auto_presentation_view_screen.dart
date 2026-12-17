@@ -987,14 +987,19 @@ List<_SlideBlock> _slideBlocks(String markdown) {
     } else if (text.startsWith('#')) {
       text = text.replaceAll(RegExp(r'^#+\s*'), '');
     }
-    text = text
-        .replaceAll(RegExp(r'\*\*(.*?)\*\*'), r'$1')
-        .replaceAll(RegExp(r'\*(.*?)\*'), r'$1')
-        .replaceAll(RegExp(r'`(.*?)`'), r'$1');
-    blocks.add(_SlideBlock(text, bullet: bullet));
+    blocks.add(_SlideBlock(_plainInline(text), bullet: bullet));
   }
   return blocks;
 }
+
+/// Markdown emphasis and inline code shown as plain text. (replaceAll with
+/// r'$1' inserts a literal "$1" in Dart, so every bold word showed as "$1";
+/// and "2 * 3 * 4" isn't italics.)
+String _plainInline(String text) => text
+    .replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => m[1]!)
+    .replaceAllMapped(RegExp(r'(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])'), (m) => m[1]!)
+    .replaceAllMapped(RegExp(r'`([^`]+)`'), (m) => m[1]!);
+
 
 class _SlideBody extends StatelessWidget {
   final String markdown;

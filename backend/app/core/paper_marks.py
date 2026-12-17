@@ -9,7 +9,11 @@ short answers ("attempt any 3 of 4") became 8 after fixing a typo (found
 
 Short- and long-answer sections are printed as "Attempt any k of n"
 (core/paper_choices), so the spare questions' marks don't count towards the
-total: the highest-marked n-k are left out.
+total. The total is the most a student can score: the k highest-marked
+questions count. (Until 2026-12-17 the highest-marked spares were left out
+instead; with unequal marks, from an edit or the teacher's instructions, a
+student who chose the 6-mark question could score above the paper's total,
+and marks entry refused it.)
 """
 from typing import Any, Dict, Iterable, Optional
 
@@ -29,9 +33,8 @@ def paper_total(questions: Iterable[Dict[str, Any]], *, offline: bool,
     total = sum(_marks(q) for q in qs)
     if offline:
         for section in CHOICE_SECTIONS:
-            in_section = sorted((_marks(q) for q in qs
-                                 if str(q.get("type", "")).lower() == section),
-                                reverse=True)
+            in_section = sorted(_marks(q) for q in qs
+                                if str(q.get("type", "")).lower() == section)
             spare = len(in_section) - attempt_count(section, len(in_section), choices)
             total -= sum(in_section[:spare])
     return total
