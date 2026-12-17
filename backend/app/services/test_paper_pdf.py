@@ -283,6 +283,13 @@ def _build(story_fn: Callable[[_Kit], list], decorate, kit_args: tuple) -> bytes
     return pdf
 
 
+def _keep_heading_with_first(story: list, start: int) -> None:
+    """A section's heading (and its "Attempt …" line) moves to the next page
+    with its first question instead of being left alone at the bottom of a
+    page (found 2026-12-17: 16 of 60 test layouts)."""
+    story[start:] = [KeepTogether(story[start:])]
+
+
 def build_question_paper(questions: List[Dict[str, Any]], title: str, *, grade: int,
                          subject: str, minutes: int, school: Optional[Dict[str, Any]],
                          choices: Optional[Dict[str, Any]], labels: Dict[str, str],
@@ -304,11 +311,12 @@ def build_question_paper(questions: List[Dict[str, Any]], title: str, *, grade: 
         for head, q_type, qs in _sections(questions, labels, group, heading):
             attempt = attempt_count(q_type, len(qs), choices)
             sec_total = paper_total(qs, offline=True, choices=choices)
+            start = len(s)
             s.append(k.P(f"{k.safe(head)} ({_marks_each(qs, q_type)}) "
                          f"<font size='-1'>[{_fmt(sec_total)}]</font>", k.section))
             s.append(k.P("Attempt all questions." if attempt == len(qs) else
                          f"Attempt any {attempt} out of {len(qs)} questions.", k.note))
-            for q in qs:
+            for i, q in enumerate(qs):
                 block = [_question_row(k, number, k.text(q.get("question")), q.get("marks", 1))]
                 if q_type == "mcq" and q.get("options"):
                     block += _option_lines(k, options_map(q["options"]))
@@ -316,6 +324,8 @@ def build_question_paper(questions: List[Dict[str, Any]], title: str, *, grade: 
                     block += [k.sp(0.08), _match_table(k, q)]
                 block.append(k.sp(k.gap))
                 s.append(KeepTogether(block))
+                if i == 0:
+                    _keep_heading_with_first(s, start)
                 number += 1
         s.append(k.sp(0.2))
         s.append(k.P("— End of Question Paper —", k.sub))
@@ -339,8 +349,9 @@ def build_answer_key(questions: List[Dict[str, Any]], title: str, *, grade: int,
         for head, q_type, qs in _sections(questions, labels, group, heading):
             attempt = attempt_count(q_type, len(qs), choices)
             note = "" if attempt == len(qs) else f" — attempt any {attempt} of {len(qs)}"
+            start = len(s)
             s.append(k.P(f"{k.safe(head)}{note}", k.section))
-            for q in qs:
+            for i, q in enumerate(qs):
                 answer = str(q.get("answer") or "")
                 tag = source_tag(q)
                 if q_type == "mcq":
@@ -368,6 +379,8 @@ def build_answer_key(questions: List[Dict[str, Any]], title: str, *, grade: int,
                         point = re.sub(r"^\d+[.)]\s*", "", point)
                         block.append(k.P(f"•&nbsp; {k.safe(point)}", k.point))
                     s.append(KeepTogether(block))
+                if i == 0:
+                    _keep_heading_with_first(s, start)
                 s.append(k.sp(k.gap))
                 number += 1
         return s

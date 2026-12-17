@@ -3714,3 +3714,15 @@ Driven in the browser pane (web build, `LOCAL_DEV`) as admin A, then as teacher 
 - **Wording:** the teacher dashboard said "No presentations yet" when the teacher's own deck was in the school library waiting to be adopted. It now says "No presentations in progress", like the Presentations screen's "Nothing in progress".
 - Teacher A's test adoption of deck 153 was removed after.
 - Tests: two more in `present_mode_fly_in_test.dart`. Flutter 475; analyze 34.
+
+### 2026-12-17 — the new paper layout under stress (one fix)
+No AI calls. Built in the container.
+- **All nine question types in one paper:**
+  - 26 questions: a fifth MCQ option, long MCQ stems, a 4×5 match table, choices on short and long answers, long sub-part questions, diagram and numerical.
+  - A 55-character school name with "&" and "'".
+  - Paper and key are 3 pages each, total 52. Options sit two per row when long, the match table is drawn, each question stays whole across pages, the long name wraps in the header and shrinks in the watermark.
+  - Key: MCQ letters with their text, the T/F correction, match pairs, sub-part headers with bullet points.
+- **Fix — a section heading could be left alone at the foot of a page.**
+  - The heading and its "Attempt any …" line weren't tied to the first question. Over 60 layouts (10–39 MCQs before short and long sections, paper and key), 16 pages ended on a heading whose questions started overleaf.
+  - Both PDFs now keep the heading with its first question: 0 of 60.
+- Tests: one more in `test_paper_skill.py`. Backend 1,243.

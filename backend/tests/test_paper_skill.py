@@ -155,3 +155,30 @@ def test_file_names():
     assert paper_file_base(10, "Refraction of Light") == "grade-10_refraction-of-light_test"
     assert paper_file_base(9, "Chapter 3 Test") == "grade-9_chapter-3_test"
     assert paper_file_base(8, "!!!") == "grade-8_paper_test"
+
+
+def test_section_heading_never_ends_a_page():
+    # 13, 14 and 17 MCQs used to leave a heading alone at a page's foot.
+    import fitz
+    from app.services import pdf_service
+
+    def qs(n):
+        out = [{"type": "mcq", "question": f"Question number {i} about lenses and mirrors?",
+                "answer": "A", "marks": 1,
+                "options": {"A": "Option one is here", "B": "Option two",
+                            "C": "Option three", "D": "Option four"}} for i in range(n)]
+        out += [{"type": "short_answer", "question": "State three uses of a convex lens in daily life.",
+                 "answer": "1. a\n2. b\n3. c", "marks": 3}] * 4
+        out += [{"type": "long_answer", "question": "(a) Describe refraction. [2]\n(b) Explain dispersion with an example. [3]",
+                 "answer": "(a) 1. a\n2. b\n(b) 1. c\n2. d\n3. e", "marks": 5}] * 5
+        return out
+
+    school = {"name": "Test School", "logo": None}
+    ch = {"short_answer": 3, "long_answer": 3}
+    for n in (13, 14, 17):
+        for pdf in (pdf_service.generate_offline_test_pdf(qs(n), "T", grade=9, subject="S", school=school, choices=ch),
+                    pdf_service.generate_answer_key_pdf(qs(n), "T", grade=9, subject="S", school=school, choices=ch)):
+            doc = fitz.open(stream=asyncio.run(pdf), filetype="pdf")
+            for page in list(doc)[:-1]:
+                lines = [l for l in page.get_text().split("\n") if l.strip() and "Test School" not in l]
+                assert not lines[-1].startswith(("Section", "Attempt")), (n, lines[-2:])
