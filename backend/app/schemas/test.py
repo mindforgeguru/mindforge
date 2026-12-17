@@ -25,8 +25,9 @@ class TestGenerationParams(BaseModel):
     match_following_count: int = 0  # pairs, 1 mark each
     vsa_count: int = 2              # Very Short Answer / One-Word (1 mark)
     # Offline-only question types
-    short_answer_count: int = 0     # 2 marks each (n+1 generated for choice)
-    long_answer_count: int = 0      # 3 marks each (n+1 generated for choice)
+    # Counts the student ATTEMPTS; the paper offers spares (core/paper_choices).
+    short_answer_count: int = 0     # 3 marks each, attempt any n of n+1
+    long_answer_count: int = 0      # 5 marks each, attempt any n of n+2
     diagram_count: int = 0          # 5 marks each
     include_numericals: bool = False
     time_limit_minutes: Optional[int] = None
@@ -37,6 +38,12 @@ class TestGenerationParams(BaseModel):
     src_pct_np: int = 20   # [~P] AI-like past paper
     src_pct_ne: int = 20   # [~E] AI-like exercise
     src_pct_ai: int = 20   # [AI] fully AI-generated
+    # The school's exam board (ICSE / CBSE / typed), set by the server.
+    board: str = "ICSE"
+    # Offline only: the teacher's own instructions for the paper (kinds of
+    # questions, marks, topics...). They win over the counts above where they
+    # differ; the question-paper skill's rules still apply.
+    instructions: str = ""
 
 
 class TestCreate(BaseModel):

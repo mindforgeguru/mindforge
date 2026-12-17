@@ -297,6 +297,8 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _GradesTaughtCard(),
+                const SizedBox(height: 12),
+                const _BoardCard(),
                 const SizedBox(height: 16),
 
                 // ── Periods per day ────────────────────────────────────
@@ -566,6 +568,122 @@ class _GradesTaughtCardState extends ConsumerState<_GradesTaughtCard> {
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The exam board the AI writes this school's tests and slides for: ICSE,
+/// CBSE, or a board the admin types (e.g. a state board).
+class _BoardCard extends ConsumerStatefulWidget {
+  const _BoardCard();
+
+  @override
+  ConsumerState<_BoardCard> createState() => _BoardCardState();
+}
+
+class _BoardCardState extends ConsumerState<_BoardCard> {
+  final _customCtrl = TextEditingController();
+  bool _saving = false;
+  // 'ICSE' | 'CBSE' | 'Other'; null until the school has loaded.
+  String? _choice;
+
+  @override
+  void dispose() {
+    _customCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(String board) async {
+    setState(() => _saving = true);
+    try {
+      await ref.read(apiClientProvider).setSchoolBoard(board);
+      ref.invalidate(currentSchoolProvider);
+      await ref.read(currentSchoolProvider.future);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Board set to $board')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(apiErrorMessage(e)),
+          backgroundColor: AppColors.error,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final school = ref.watch(currentSchoolProvider).valueOrNull;
+    final saved = (school?['board'] as String?) ?? 'ICSE';
+    if (_choice == null && school != null) {
+      _choice = (saved == 'ICSE' || saved == 'CBSE') ? saved : 'Other';
+      if (_choice == 'Other') _customCtrl.text = saved;
+    }
+    final choice = _choice ?? 'ICSE';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: mindForgeCardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Board',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          const SizedBox(height: 4),
+          Text(
+            'The AI writes tests and slides for this board. Now: $saved',
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final b in const ['ICSE', 'CBSE', 'Other'])
+                ChoiceChip(
+                  label: Text(b == 'Other' ? 'Other (type it)' : b),
+                  selected: choice == b,
+                  onSelected: _saving
+                      ? null
+                      : (_) {
+                          setState(() => _choice = b);
+                          if (b != 'Other' && b != saved) _save(b);
+                        },
+                ),
+            ],
+          ),
+          if (choice == 'Other') ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _customCtrl,
+                    maxLength: 60,
+                    onChanged: (_) => setState(() {}),
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Board name',
+                      hintText: 'e.g. Maharashtra State Board, IB, IGCSE',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _saving || _customCtrl.text.trim().isEmpty
+                      ? null
+                      : () => _save(_customCtrl.text.trim()),
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

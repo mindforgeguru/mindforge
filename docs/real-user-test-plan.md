@@ -3611,3 +3611,57 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - The subject is accepted in any case ("mathematics" → "Mathematics") in the edit and in the list's filter, which had returned nothing for lower case.
   - No existing local paper or chapter name contains such characters.
 - Tests: `test_old_paper_details.py` (2). Backend 1,222 passed.
+
+### 2026-12-17 — the user's two skills drive offline papers and chapter slides (feature)
+The user supplied two Claude skills (question-paper-generator, lecture-video-to-slides). Their rules are now built into the app's own generators. They are not run as Agent Skills. User decisions:
+- each school's own name on papers;
+- "attempt any" choices on;
+- board per school (ICSE, CBSE or a typed name);
+- the teacher's special instructions on offline tests.
+
+**Offline papers (question-paper skill)**
+- Short answers are 3 marks, "attempt any n of n+1". Long answers are 5 marks, "attempt any n of n+2".
+  - The teacher's count is what a student attempts.
+  - The attempt counts are stored on the test (`tests.choices`, migration 048), so edits keep the rule.
+  - Older papers keep one spare per section.
+- The prompt requires:
+  - marks = points asked, with countable wording ("State three…"), sub-parts marked [n];
+  - plausible same-kind MCQ distractors;
+  - true/false mixed, with the corrected statement for the key;
+  - no fact tested twice;
+  - answers with exactly as many points as marks.
+- Questions are shuffled within each section, and MCQ options with their answer letter, in code before saving. Paper and key share one order.
+- New layout (`services/test_paper_pdf.py`):
+  - school name, one subtitle line, one Time | Date | Max Marks row, Name/Roll No.;
+  - no answer lines; marks right-aligned as [N]; options inline or two per line;
+  - "Attempt any k out of n" notes;
+  - faint diagonal school-name watermark and the logo bottom-right on every page (no watermark for Hindi/Gujarati names, which the canvas can't shape);
+  - rebuilt tighter when the last page holds only a few lines.
+- The key has "ANSWER KEY — NOT FOR STUDENTS" in red, "Q1. c) answer", bullet points, and source tags (no longer on the student paper).
+- Files are named `grade-10_refraction-of-light_test.pdf` / `…_answer_key.pdf`.
+
+**Teacher's special instructions (offline only, ≤1,500 characters)**
+- They go into the prompt and win over the counts where they differ; the skill's rules still apply.
+- Written-answer marks then come from the AI (≤20). A different choice comes back as `attempt_any` and is stored.
+- Instructions alone may describe the paper (all counts 0). Without either → 422. The 100-question cap holds.
+
+**Board**
+- `schools.board`: ICSE, CBSE or a typed name (2–60 characters; letters, digits, spaces and . , & ( ) / ' - only, since it goes into prompts).
+- `PUT /admin/school/board`; shown in the public school list.
+- The Timetable settings screen has a Board card (ICSE / CBSE / Other + text box).
+- Test, quiz and slide prompts name the board; CBSE falls back on NCERT.
+
+**Chapter slides (slides skill)**
+- The outline covers the whole chapter in its order, with the book's own examples, programs and definitions copied into each slide's `source`, because the slide-writing pass doesn't see the PDF.
+- Structure: cover, roadmap, topics, "From the {board} syllabus · not in the chapter" where needed, practice with answers on their own click, summary, 2 quick-check MCQs, closing.
+- The old fixed periods × slides grid cut the end of long chapters off. The whole outline is now kept and periods follow from length.
+- Slide fill runs at medium effort with every output worked out. Speaker notes are in simple teacher language.
+- Present mode (fullscreen): each box flies in from the bottom in 0.5 s, one per → / Space / tap, with a yellow outline on the newest. Cover and closing show at once; going back shows a slide complete. Code and output blocks are drawn as dark and green boxes.
+
+**Checks**
+- No AI calls: no new api.anthropic.com lines; the 3 in the log are from 12 December.
+- Sample and existing papers rendered and viewed (test 478, Hindi, with a logo).
+- Board endpoint live: an injection-like name and a 61-character name → 422; teacher → 403; the school was set back to ICSE.
+- Generate with no questions and no instructions → 422; 1,501 characters → 422.
+- Tests: `test_paper_skill.py` (16), `test_slides_skill.py` (3), `present_mode_fly_in_test.dart` (2); 3 old tests updated to the new layout and marks. Backend 1,241 passed; Flutter 472 passed; analyze 34.
+- **Not verified:** a real paid generation, i.e. how well Claude follows the new prompts. That needs the user's go-ahead to spend credits.

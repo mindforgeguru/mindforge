@@ -743,7 +743,7 @@ class _SlideViewer extends StatelessWidget {
                 barrierColor: Colors.black,
                 fullscreenDialog: true,
                 transitionDuration: const Duration(milliseconds: 180),
-                pageBuilder: (_, __, ___) => _FullscreenSlideOverlay(
+                pageBuilder: (_, __, ___) => FullscreenSlideOverlay(
                   slides: slides,
                   initialIndex: viewerIndex,
                   accentColor: accentColor,
@@ -764,32 +764,55 @@ class _SlideViewer extends StatelessWidget {
 // scaled up to the available width/height. Prev/next arrows + a close X
 // in the corner. Keyboard ←/→/Esc also navigate / dismiss.
 
-class _FullscreenSlideOverlay extends StatefulWidget {
+/// Public for the Present-mode widget test only.
+@visibleForTesting
+class FullscreenSlideOverlay extends StatefulWidget {
   final List<Map<String, dynamic>> slides;
   final int initialIndex;
   final Color accentColor;
 
-  const _FullscreenSlideOverlay({
+  const FullscreenSlideOverlay({
+    super.key,
     required this.slides,
     required this.initialIndex,
     required this.accentColor,
   });
 
   @override
-  State<_FullscreenSlideOverlay> createState() =>
+  State<FullscreenSlideOverlay> createState() =>
       _FullscreenSlideOverlayState();
 }
 
-class _FullscreenSlideOverlayState extends State<_FullscreenSlideOverlay> {
+class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
   late PageController _ctrl;
   late int _idx;
   final FocusNode _focus = FocusNode();
+  // Present mode (the slides skill's Fly In): boxes showing on each slide.
+  // Each click reveals the next box; the label and title already show, and
+  // the cover and closing slides show everything at once.
+  final Map<int, int> _shown = {};
+
+  int _boxes(int i) =>
+      _slideBlocks(widget.slides[i]['body_md']?.toString() ?? '').length;
+
+  bool _animated(int i) => i != 0 && i != widget.slides.length - 1;
+
+  int _revealOf(int i) => _animated(i) ? (_shown[i] ?? 0) : _boxes(i);
 
   @override
   void initState() {
     super.initState();
     _idx = widget.initialIndex;
     _ctrl = PageController(initialPage: _idx);
+  }
+
+  /// → / Space / tap: the next box, or the next slide once all show.
+  void _advance() {
+    if (_animated(_idx) && _revealOf(_idx) < _boxes(_idx)) {
+      setState(() => _shown[_idx] = _revealOf(_idx) + 1);
+      return;
+    }
+    _go(1);
   }
 
   @override
@@ -802,6 +825,9 @@ class _FullscreenSlideOverlayState extends State<_FullscreenSlideOverlay> {
   void _go(int delta) {
     final target = (_idx + delta).clamp(0, widget.slides.length - 1);
     if (target == _idx) return;
+    // Going forward a slide starts with its boxes hidden; going back shows
+    // the slide as it was left, complete.
+    _shown[target] = delta > 0 ? 0 : _boxes(target);
     _ctrl.animateToPage(
       target,
       duration: const Duration(milliseconds: 180),
@@ -811,8 +837,14 @@ class _FullscreenSlideOverlayState extends State<_FullscreenSlideOverlay> {
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
-    if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
-      _go(1);
+    if (e.logicalKey == LogicalKeyboardKey.arrowRight ||
+        e.logicalKey == LogicalKeyboardKey.space ||
+        e.logicalKey == LogicalKeyboardKey.pageDown) {
+      _advance();
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.pageUp) {
+      _go(-1);
       return KeyEventResult.handled;
     }
     if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
@@ -843,12 +875,21 @@ class _FullscreenSlideOverlayState extends State<_FullscreenSlideOverlay> {
                 child: PageView.builder(
                   controller: _ctrl,
                   itemCount: total,
-                  onPageChanged: (i) => setState(() => _idx = i),
-                  itemBuilder: (_, i) => _SlideCard(
-                    index: i,
-                    total: total,
-                    slide: widget.slides[i],
-                    accentColor: widget.accentColor,
+                  onPageChanged: (i) => setState(() {
+                    // A swipe forward starts the slide hidden, like →.
+                    _shown.putIfAbsent(i, () => i > _idx ? 0 : _boxes(i));
+                    _idx = i;
+                  }),
+                  itemBuilder: (_, i) => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _advance,
+                    child: _SlideCard(
+                      index: i,
+                      total: total,
+                      slide: widget.slides[i],
+                      accentColor: widget.accentColor,
+                      reveal: _revealOf(i),
+                    ),
                   ),
                 ),
               ),
@@ -878,7 +919,10 @@ class _FullscreenSlideOverlayState extends State<_FullscreenSlideOverlay> {
                     tooltip: 'Next slide',
                     iconSize: 36,
                     icon: const Icon(Icons.chevron_right, color: Colors.white70),
-                    onPressed: _idx >= total - 1 ? null : () => _go(1),
+                    onPressed: _idx >= total - 1 &&
+                            _revealOf(_idx) >= _boxes(_idx)
+                        ? null
+                        : _advance,
                   ),
                 ),
               ),
@@ -886,7 +930,7 @@ class _FullscreenSlideOverlayState extends State<_FullscreenSlideOverlay> {
                 bottom: 16, left: 0, right: 0,
                 child: Center(
                   child: Text(
-                    'Slide ${_idx + 1} of $total   ·   Esc to exit',
+                    'Slide ${_idx + 1} of $total   ·   tap, → or Space for the next box   ·   Esc to exit',
                     style: GoogleFonts.poppins(
                       fontSize: 12, color: Colors.white60,
                     ),
@@ -901,82 +945,151 @@ class _FullscreenSlideOverlayState extends State<_FullscreenSlideOverlay> {
   }
 }
 
+/// One box of a slide body: a point, or a fenced code / output block. The
+/// presenter reveals boxes one per click (the slides skill's Fly In).
+class _SlideBlock {
+  final String text;
+  final bool bullet;
+  final String kind; // 'text' | 'code' | 'output'
+  const _SlideBlock(this.text, {this.bullet = false, this.kind = 'text'});
+}
+
+List<_SlideBlock> _slideBlocks(String markdown) {
+  final blocks = <_SlideBlock>[];
+  final lines = markdown.trim().split('\n');
+  var i = 0;
+  while (i < lines.length) {
+    final line = lines[i].trimRight();
+    final t = line.trim();
+    if (t.startsWith('```')) {
+      final kind = t.substring(3).trim().toLowerCase() == 'output' ? 'output' : 'code';
+      final body = <String>[];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        body.add(lines[i].trimRight());
+        i++;
+      }
+      i++; // the closing fence (or the end)
+      if (body.any((l) => l.trim().isNotEmpty)) {
+        blocks.add(_SlideBlock(body.join('\n'), kind: kind));
+      }
+      continue;
+    }
+    i++;
+    if (t.isEmpty) continue;
+    var text = t;
+    var bullet = false;
+    if (text.startsWith('- ') || text.startsWith('* ')) {
+      text = text.substring(2);
+      bullet = true;
+    } else if (RegExp(r'^\d+[.)]\s').hasMatch(text)) {
+      bullet = true;
+    } else if (text.startsWith('#')) {
+      text = text.replaceAll(RegExp(r'^#+\s*'), '');
+    }
+    text = text
+        .replaceAll(RegExp(r'\*\*(.*?)\*\*'), r'$1')
+        .replaceAll(RegExp(r'\*(.*?)\*'), r'$1')
+        .replaceAll(RegExp(r'`(.*?)`'), r'$1');
+    blocks.add(_SlideBlock(text, bullet: bullet));
+  }
+  return blocks;
+}
+
 class _SlideBody extends StatelessWidget {
   final String markdown;
   final Color accentColor;
-  const _SlideBody({required this.markdown, required this.accentColor});
+
+  /// How many boxes are showing (Present mode); null shows them all.
+  final int? reveal;
+  const _SlideBody({required this.markdown, required this.accentColor, this.reveal});
 
   @override
   Widget build(BuildContext context) {
-    // The AI's body_md is "- bullet\n- bullet\n…" markdown. Render it as a
-    // proper bullet column instead of dumping raw markdown into a Text() —
-    // a single long unwrapped line was painting Flutter's yellow-and-black
-    // overflow indicator over the slide.
-    final raw = markdown.trim();
-    if (raw.isEmpty) return const SizedBox.shrink();
-
-    final lines = raw
-        .split('\n')
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
-        .toList();
-    final blocks = <Widget>[];
-    for (final line in lines) {
-      String text = line;
-      bool bullet = false;
-      // Strip common markdown bullet markers
-      if (text.startsWith('- ') || text.startsWith('* ')) {
-        text = text.substring(2);
-        bullet = true;
-      } else if (RegExp(r'^\d+[.)]\s').hasMatch(text)) {
-        // Numbered list — keep the number but treat as bullet for layout
-        bullet = true;
-      } else if (text.startsWith('#')) {
-        // Drop headings — the slide already has a title
-        text = text.replaceAll(RegExp(r'^#+\s*'), '');
-      }
-      // Strip a few inline markdown markers so they don't appear as raw chars.
-      text = text
-          .replaceAll(RegExp(r'\*\*(.*?)\*\*'), r'$1')
-          .replaceAll(RegExp(r'\*(.*?)\*'), r'$1')
-          .replaceAll(RegExp(r'`(.*?)`'), r'$1');
-
-      blocks.add(Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (bullet) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 7, right: 8),
-                child: Container(
-                  width: 7, height: 7,
-                  decoration: BoxDecoration(
-                    color: accentColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
-            Expanded(
-              child: Text(
-                text,
-                softWrap: true,
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  color: AppColors.textPrimary,
-                  height: 1.5,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ));
-    }
+    // The AI's body_md is "- bullet\n- bullet\n…" markdown, with fenced
+    // blocks for programs and their outputs. Each line or block is a box —
+    // a single long unwrapped line used to paint Flutter's overflow stripes.
+    final blocks = _slideBlocks(markdown);
+    if (blocks.isEmpty) return const SizedBox.shrink();
+    final shown = reveal ?? blocks.length;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      children: blocks,
+      children: [
+        for (var i = 0; i < blocks.length; i++)
+          // Fly In, from bottom, 0.5 s: the box and its text together.
+          AnimatedSlide(
+            offset: i < shown ? Offset.zero : const Offset(0, 0.8),
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOut,
+            child: AnimatedOpacity(
+              opacity: i < shown ? 1 : 0,
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeOut,
+              child: _box(blocks[i], current: reveal != null && i == shown - 1),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _box(_SlideBlock b, {required bool current}) {
+    final Color bg;
+    final Color fg;
+    TextStyle style;
+    switch (b.kind) {
+      case 'code':
+        bg = const Color(0xFF1E2738);
+        fg = Colors.white;
+        style = GoogleFonts.jetBrainsMono(fontSize: 13, color: fg, height: 1.45);
+        break;
+      case 'output':
+        bg = const Color(0xFFE3F2E8);
+        fg = const Color(0xFF154D31);
+        style = GoogleFonts.jetBrainsMono(fontSize: 13, color: fg, height: 1.45);
+        break;
+      default:
+        bg = accentColor.withValues(alpha: 0.07);
+        fg = AppColors.textPrimary;
+        style = GoogleFonts.poppins(fontSize: 14, color: fg, height: 1.5);
+    }
+    final isCode = b.kind != 'text';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        // The box just revealed wears a yellow outline.
+        border: Border.all(
+          color: current ? const Color(0xFFF2B134) : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: isCode
+          // Programs and tables keep their lines; scroll sideways if wide.
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Text(b.text, style: style, softWrap: false),
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (b.bullet) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7, right: 8),
+                    child: Container(
+                      width: 7, height: 7,
+                      decoration: BoxDecoration(
+                        color: accentColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ],
+                Expanded(child: Text(b.text, softWrap: true, style: style)),
+              ],
+            ),
     );
   }
 }
@@ -987,11 +1100,15 @@ class _SlideCard extends StatelessWidget {
   final Map<String, dynamic> slide;
   final Color accentColor;
 
+  /// Boxes showing in Present mode (fullscreen); null shows them all.
+  final int? reveal;
+
   const _SlideCard({
     required this.index,
     required this.total,
     required this.slide,
     required this.accentColor,
+    this.reveal,
   });
 
   @override
@@ -1088,7 +1205,7 @@ class _SlideCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SlideBody(markdown: body, accentColor: accentColor),
+                  _SlideBody(markdown: body, accentColor: accentColor, reveal: reveal),
                   if (notes.trim().isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Divider(color: accentColor.withValues(alpha: 0.2)),

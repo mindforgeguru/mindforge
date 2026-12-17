@@ -6,7 +6,7 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.encoders import jsonable_encoder
@@ -17,6 +17,8 @@ from sqlalchemy.exc import IntegrityError
 
 from sqlalchemy import func as sqlfunc
 
+from app.core.board import BoardError, clean_board
+from app.services.school_branding import school_branding
 from app.core.downloads import attachment
 from app.core.year_label import make_year_label, next_year_label
 from app.core.grades_offered import GradesOfferedError, checked_grades_offered
@@ -131,6 +133,33 @@ async def upload_admin_photo(
     await db.commit()
     await storage_service.delete_by_media_url(old_url)
     return {"profile_pic_url": public_url}
+
+
+class SchoolBoardUpdate(BaseModel):
+    board: str = Field(..., max_length=200)
+
+
+@router.put("/school/board")
+async def update_school_board(
+    payload: SchoolBoardUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    """Set the exam board the AI writes this school's tests and slides for:
+    ICSE, CBSE, or a board name the admin types (e.g. a state board)."""
+    try:
+        board = clean_board(payload.board)
+    except BoardError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    school = (await db.execute(
+        select(School).where(School.id == current_admin.school_id).with_for_update()
+    )).scalar_one()
+    before = school.board
+    school.board = board
+    await _audit(db, current_admin.id, "update_school_board", "school", school.id,
+                 {"before": before, "after": board})
+    await db.commit()
+    return {"board": board}
 
 
 class SchoolGradesUpdate(BaseModel):
@@ -2408,17 +2437,8 @@ async def download_student_ledger(
 
 
 async def _report_school(db: AsyncSession, school_id: int) -> dict:
-    """The school's name and logo bytes for a report header (#28). A logo
-    that can't be fetched is left off rather than failing the report."""
-    school = (await db.execute(select(School).where(School.id == school_id))).scalar_one()
-    logo = None
-    located = storage_service.parse_media_url(school.logo_url)
-    if located:
-        try:
-            logo = await storage_service.download_file(*located)
-        except Exception:  # noqa: BLE001
-            logger.warning("School %s logo unavailable for a report", school_id)
-    return {"name": school.name, "logo": logo}
+    """The school's name and logo bytes for a report header (#28)."""
+    return await school_branding(db, school_id)
 
 
 async def _report_window(db: AsyncSession, school_id: int,

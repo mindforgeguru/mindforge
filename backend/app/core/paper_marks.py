@@ -7,13 +7,13 @@ every question, choice questions included, so a paper made as 6 marks of
 short answers ("attempt any 3 of 4") became 8 after fixing a typo (found
 2026-12-10).
 
-Short- and long-answer sections with more than one question are printed as
-"Attempt any n-1 of n" (pdf_service), so one question's marks in each don't
-count towards the total.
+Short- and long-answer sections are printed as "Attempt any k of n"
+(core/paper_choices), so the spare questions' marks don't count towards the
+total: the highest-marked n-k are left out.
 """
-from typing import Any, Dict, Iterable
+from typing import Any, Dict, Iterable, Optional
 
-_CHOICE_SECTIONS = ("short_answer", "long_answer")
+from app.core.paper_choices import CHOICE_SECTIONS, attempt_count
 
 
 def _marks(q: Dict[str, Any]) -> float:
@@ -23,13 +23,15 @@ def _marks(q: Dict[str, Any]) -> float:
         return 1.0
 
 
-def paper_total(questions: Iterable[Dict[str, Any]], *, offline: bool) -> float:
+def paper_total(questions: Iterable[Dict[str, Any]], *, offline: bool,
+                choices: Optional[Dict[str, Any]] = None) -> float:
     qs = list(questions or [])
     total = sum(_marks(q) for q in qs)
     if offline:
-        for section in _CHOICE_SECTIONS:
-            in_section = [_marks(q) for q in qs
-                          if str(q.get("type", "")).lower() == section]
-            if len(in_section) > 1:
-                total -= max(in_section)
+        for section in CHOICE_SECTIONS:
+            in_section = sorted((_marks(q) for q in qs
+                                 if str(q.get("type", "")).lower() == section),
+                                reverse=True)
+            spare = len(in_section) - attempt_count(section, len(in_section), choices)
+            total -= sum(in_section[:spare])
     return total

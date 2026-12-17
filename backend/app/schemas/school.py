@@ -32,6 +32,8 @@ class SchoolPublic(BaseModel):
     logo_url: Optional[str] = None
     # Shown so registration only offers grades the school teaches (#5).
     grades_offered: List[int] = [8, 9, 10]
+    # The exam board the AI writes for (ICSE or CBSE).
+    board: str = "ICSE"
 
     model_config = {"from_attributes": True}
 

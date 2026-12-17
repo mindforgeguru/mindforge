@@ -27,6 +27,7 @@ from fastapi import (
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.school_branding import school_board
 from app.core.push_recipients import can_receive_push
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, get_db
@@ -300,6 +301,7 @@ async def _run_auto_test_job(
                 diagram_count=0,
                 include_numericals=False,
                 time_limit_minutes=_auto_test_time_limit(_AUTO_TEST_MCQ_COUNT),
+                board=await school_board(db, pres.school_id),
             )
 
             try:

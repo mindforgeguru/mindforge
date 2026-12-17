@@ -381,19 +381,6 @@ def _marks_text(value: float) -> str:
     return f"{v} mark" if v == 1 else f"{v} marks"
 
 
-# For short/long answer sections, stores n+1 context to show choice instruction.
-# Key = q_type, value = (questions_to_attempt, total_questions)
-# This is populated dynamically per test generation in the PDF function.
-
-ANSWER_LINES = {
-    "vsa": 2,
-    "short_answer": 5,
-    "long_answer": 10,
-    "diagram": 14,
-    "numerical": 3,
-}
-
-
 async def generate_offline_test_pdf(
     questions: List[Dict[str, Any]],
     test_title: str,
@@ -401,215 +388,21 @@ async def generate_offline_test_pdf(
     subject: str = "",
     total_marks: float = 0,
     time_limit_minutes: int = 0,
+    *,
+    school: Optional[Dict[str, Any]] = None,
+    choices: Optional[Dict[str, Any]] = None,
 ) -> bytes:
-    """
-    Generate a branded, printable test paper PDF using ReportLab.
-
-    Returns raw PDF bytes that can be stored in MinIO.
-    """
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=A4,
-        rightMargin=2 * cm,
-        leftMargin=2 * cm,
-        topMargin=2 * cm,
-        bottomMargin=2 * cm,
-    )
-
-    styles = _get_styles()
-    story = []
-
-    # ── Header ────────────────────────────────────────────────────────────────
-    story.append(Paragraph("MIND FORGE", styles["brand_title"]))
-    story.append(Paragraph("AI Assisted Learning", styles["tagline"]))
-    story.append(HRFlowable(width="100%", thickness=2, color=BRAND_PURPLE, spaceAfter=6))
-
-    # ── Test meta ─────────────────────────────────────────────────────────────
-    story.append(Paragraph(_safe(test_title.upper()), styles["test_title"]))
-    meta_items = []
-    if grade:
-        meta_items.append(f"Grade: {grade}")
-    if subject:
-        meta_items.append(f"Subject: {_safe(subject)}")
-    if total_marks:
-        meta_items.append(f"Total Marks: {_marks_text(total_marks).split()[0]}")  # 9.5 printed as 9 (2026-12-16)
-    if time_limit_minutes:
-        meta_items.append(f"Time Allowed: {time_limit_minutes} minutes")
-    meta_items.append(f"Date: {school_today().strftime('%d %B %Y')}")
-
-    if meta_items:
-        story.append(Paragraph("  |  ".join(meta_items), styles["meta"]))
-
-    story.append(Spacer(1, 4 * mm))
-    story.append(HRFlowable(width="100%", thickness=1, color=LIGHT_GRAY, spaceAfter=4))
-
-    # ── Student info box ──────────────────────────────────────────────────────
-    info_data = [
-        ["Name: _______________________________", "Roll No: ___________"],
-        ["Class / Division: ___________________", ""],
-    ]
-    info_table = Table(info_data, colWidths=[10 * cm, 7 * cm])
-    info_table.setStyle(TableStyle([
-        ("FONT", (0, 0), (-1, -1), _FONT, 10),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.append(info_table)
-    story.append(Spacer(1, 4 * mm))
-
-    # ── General Instructions ──────────────────────────────────────────────────
-    story.append(Paragraph("General Instructions:", styles["section_header"]))
-    # "Attempt all questions" contradicted a section's "Attempt any 1 of 2"
-    # (QA 2026-12-16).
-    has_choice = any(
-        sum(1 for q in questions if str(q.get("type", "")).lower() == t) > 1
-        for t in ("short_answer", "long_answer"))
-    instructions = [
-        "1. Read all questions carefully before answering.",
-        ("2. Attempt all questions, except where a section says how many to attempt. "
-         "Marks are indicated against each question.") if has_choice else
-        "2. Attempt all questions. Marks are indicated against each question.",
-        "3. Neatness and clarity of expression will be considered.",
-        "4. Use of calculator is not permitted unless specified.",
-        "5. Write your Name and Roll Number on the top of the answer sheet.",
-    ]
-    for inst in instructions:
-        story.append(Paragraph(inst, styles["instructions"]))
-
-    # ── Source legend (teacher reference — only shown when any question has a tag) ──
-    has_source_tags = any(q.get("source_category") is not None for q in questions)
-    if has_source_tags:
-        story.append(Spacer(1, 3 * mm))
-        legend_style = ParagraphStyle(
-            "legend",
-            parent=getSampleStyleSheet()["Normal"],
-            fontSize=7,
-            fontName=_FONT,
-            textColor=colors.HexColor("#888888"),
-            leftIndent=0,
-            spaceAfter=1,
-        )
-        story.append(Paragraph(
-            '<font color="#888888" size="7"><b>Source legend (teacher reference):</b>  '
-            + "  |  ".join(desc for _, (_, desc) in _SOURCE_TAGS.items())
-            + "</font>",
-            legend_style,
-        ))
-
-    story.append(HRFlowable(width="100%", thickness=1, color=BRAND_GOLD, spaceBefore=8, spaceAfter=8))
-
-    # ── Questions by section ──────────────────────────────────────────────────
-    grouped = _group_questions_by_type(questions)
-    q_counter = 1
-    section_no = 0
-
-    for q_type, section_label in SECTION_LABELS.items():
-        section_qs = grouped.get(q_type, [])
-        if not section_qs:
-            continue
-        section_label = _section_heading(section_no, section_label)
-        section_no += 1
-
-        # What the section counts towards the total: in an "attempt any n-1
-        # of n" section one answer doesn't count, so the headings added up to
-        # more than the paper's Total Marks (QA 2026-12-16; see paper_marks).
-        section_marks = paper_total(section_qs, offline=True)
-
-        # Short / long answer choice instruction (n+1 questions generated)
-        choice_note = ""
-        if q_type == "short_answer" and len(section_qs) > 1:
-            attempt = len(section_qs) - 1
-            choice_note = f"  (Attempt any {attempt} of {len(section_qs)})"
-        elif q_type == "long_answer" and len(section_qs) > 1:
-            attempt = len(section_qs) - 1
-            choice_note = f"  (Attempt any {attempt} of {len(section_qs)})"
-
-        label_with_marks = f"{section_label}{choice_note}  [{_marks_text(section_marks)}]"
-        story.append(Paragraph(label_with_marks, styles["section_header"]))
-
-        for q in section_qs:
-            marks = q.get("marks", 1)
-            marks_label = f"{marks} mark{'s' if marks > 1 else ''}"
-            q_text = f"Q{q_counter}. {_safe(q.get('question', ''))}  [{marks_label}]{_source_tag(q)}"
-            story.append(Paragraph(q_text, styles["question"]))
-
-            if q_type == "mcq" and q.get("options"):
-                opts = _options_map(q["options"])
-                # Every option, not only A-D: a fifth one (E) was missing from
-                # the paper while students saw it (QA 2026-12-16).
-                for key in sorted(opts):
-                    if key in opts:
-                        story.append(Paragraph(f"({key}) {_safe(opts[key])}", styles["option"]))
-                story.append(Paragraph("Answer: ( __ )", styles["answer_line"]))
-
-            elif q_type == "true_false":
-                story.append(Paragraph("Circle your answer:    True    /    False", styles["answer_line"]))
-
-            elif q_type == "fill_blank":
-                story.append(Paragraph("Answer: ___________________________________________", styles["answer_line"]))
-
-            elif q_type == "match_following":
-                col_a = q.get("column_a") or []
-                col_b = q.get("column_b") or []
-                n = max(len(col_a), len(col_b))
-                # Build two-column table
-                table_data = [
-                    [Paragraph("<b>Column A</b>", styles["option"]),
-                     Paragraph("<b>Column B</b>", styles["option"]),
-                     Paragraph("<b>Answer</b>", styles["option"])],
-                ]
-                letters = [chr(65 + i) for i in range(n)]
-                for i in range(n):
-                    a_val = f"({letters[i]})  {_safe(col_a[i])}" if i < len(col_a) else ""
-                    b_val = f"({i+1})  {_safe(col_b[i])}" if i < len(col_b) else ""
-                    table_data.append([
-                        Paragraph(a_val, styles["option"]),
-                        Paragraph(b_val, styles["option"]),
-                        # Only Column A items get an answer blank: a longer
-                        # Column B printed "D — ___" for an item that isn't there.
-                        Paragraph(f"{letters[i]} — ___" if i < len(col_a) else "",
-                                  styles["answer_line"]),
-                    ])
-                match_table = Table(table_data, colWidths=[6.5 * cm, 6.5 * cm, 4 * cm])
-                match_table.setStyle(TableStyle([
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#DDDDDD")),
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F0F4FF")),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("TOPPADDING", (0, 0), (-1, -1), 4),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ]))
-                story.append(match_table)
-                story.append(Spacer(1, 2 * mm))
-
-            else:
-                num_lines = ANSWER_LINES.get(q_type, 2)
-                for _ in range(num_lines):
-                    story.append(Paragraph(
-                        "____________________________________________________________________",
-                        styles["answer_line"]
-                    ))
-
-            q_counter += 1
-
-        story.append(Spacer(1, 3 * mm))
-
-    # ── Footer ────────────────────────────────────────────────────────────────
-    story.append(HRFlowable(width="100%", thickness=1, color=BRAND_PURPLE, spaceBefore=10, spaceAfter=4))
-    story.append(Paragraph(
-        "— End of Question Paper — MIND FORGE | AI Assisted Learning",
-        ParagraphStyle(
-            "footer",
-            parent=getSampleStyleSheet()["Normal"],
-            fontSize=8,
-            textColor=colors.gray,
-            alignment=1,
-        )
-    ))
-
-    doc.build(story)
-    pdf_bytes = buffer.getvalue()
-    buffer.close()
-    return pdf_bytes
+    """The printable question paper, laid out by the question-paper skill
+    (services/test_paper_pdf). `school` is {"name", "logo"} — the school's
+    own name and logo head it; `choices` are the paper's attempt counts.
+    Max Marks is worked out from the questions (total_marks is kept for
+    callers, and agrees with it)."""
+    from app.services import test_paper_pdf
+    return test_paper_pdf.build_question_paper(
+        questions, test_title, grade=grade, subject=subject,
+        minutes=time_limit_minutes or 0, school=school, choices=choices,
+        labels=SECTION_LABELS, group=_group_questions_by_type,
+        heading=_section_heading, kit_args=(Paragraph, _safe, _FONT, _BOLD, _ITALIC))
 
 
 async def generate_answer_key_pdf(
@@ -618,158 +411,17 @@ async def generate_answer_key_pdf(
     grade: int = 0,
     subject: str = "",
     total_marks: float = 0,
+    *,
+    school: Optional[Dict[str, Any]] = None,
+    choices: Optional[Dict[str, Any]] = None,
 ) -> bytes:
-    """
-    Generate a teacher-only answer key PDF with correct answers highlighted.
-    Returns raw PDF bytes.
-    """
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=A4,
-        rightMargin=2 * cm,
-        leftMargin=2 * cm,
-        topMargin=2 * cm,
-        bottomMargin=2 * cm,
-    )
-
-    styles = _get_styles()
-    base = getSampleStyleSheet()
-
-    answer_style = ParagraphStyle(
-        "answer",
-        parent=base["Normal"],
-        fontSize=10,
-        fontName=_BOLD,
-        textColor=colors.HexColor("#2E7D32"),
-        leftIndent=20,
-        spaceAfter=6,
-    )
-    explanation_style = ParagraphStyle(
-        "explanation",
-        parent=base["Normal"],
-        fontSize=9,
-        fontName=_ITALIC,
-        textColor=colors.HexColor("#1565C0"),
-        leftIndent=20,
-        spaceAfter=8,
-    )
-    confidential_style = ParagraphStyle(
-        "confidential",
-        parent=base["Normal"],
-        fontSize=11,
-        fontName=_BOLD,
-        textColor=colors.red,
-        alignment=1,
-        spaceAfter=6,
-    )
-
-    story = []
-
-    # ── Header ────────────────────────────────────────────────────────────────
-    story.append(Paragraph("MIND FORGE — ANSWER KEY", styles["brand_title"]))
-    story.append(Paragraph("STRICTLY CONFIDENTIAL — FOR TEACHER USE ONLY", confidential_style))
-    story.append(HRFlowable(width="100%", thickness=2, color=colors.red, spaceAfter=8))
-
-    # ── Test meta ─────────────────────────────────────────────────────────────
-    story.append(Paragraph(_safe(test_title.upper()), styles["test_title"]))
-    meta_items = []
-    if grade:
-        meta_items.append(f"Grade: {grade}")
-    if subject:
-        meta_items.append(f"Subject: {_safe(subject)}")
-    if total_marks:
-        meta_items.append(f"Total Marks: {_marks_text(total_marks).split()[0]}")  # 9.5 printed as 9 (2026-12-16)
-    if meta_items:
-        story.append(Paragraph("  |  ".join(meta_items), styles["meta"]))
-
-    story.append(HRFlowable(width="100%", thickness=1, color=BRAND_GOLD, spaceBefore=6, spaceAfter=8))
-
-    # ── Questions with answers ─────────────────────────────────────────────────
-    grouped = _group_questions_by_type(questions)
-    q_counter = 1
-    section_no = 0
-
-    for q_type, section_label in SECTION_LABELS.items():
-        section_qs = grouped.get(q_type, [])
-        if not section_qs:
-            continue
-        section_label = _section_heading(section_no, section_label)
-        section_no += 1
-
-        story.append(Paragraph(section_label, styles["section_header"]))
-
-        for q in section_qs:
-            marks = q.get("marks", 1)
-            q_text = f"Q{q_counter}. {_safe(q.get('question', ''))}  [{marks} mark{'s' if marks > 1 else ''}]"
-            story.append(Paragraph(q_text, styles["question"]))
-
-            # Show options for MCQ
-            if q_type == "mcq" and q.get("options"):
-                opts = _options_map(q["options"])
-                # Every option, not only A-D: a fifth one (E) was missing from
-                # the paper while students saw it (QA 2026-12-16).
-                for key in sorted(opts):
-                    if key in opts:
-                        story.append(Paragraph(f"({key}) {_safe(opts[key])}", styles["option"]))
-
-            # Match the following — show columns and correct answer
-            if q_type == "match_following":
-                col_a = q.get("column_a") or []
-                col_b = q.get("column_b") or []
-                n = max(len(col_a), len(col_b))
-                letters = [chr(65 + i) for i in range(n)]
-                table_data = [
-                    [Paragraph("<b>Column A</b>", styles["option"]),
-                     Paragraph("<b>Column B</b>", styles["option"])],
-                ]
-                for i in range(n):
-                    a_val = f"({letters[i]})  {_safe(col_a[i])}" if i < len(col_a) else ""
-                    b_val = f"({i+1})  {_safe(col_b[i])}" if i < len(col_b) else ""
-                    table_data.append([
-                        Paragraph(a_val, styles["option"]),
-                        Paragraph(b_val, styles["option"]),
-                    ])
-                match_table = Table(table_data, colWidths=[8 * cm, 8 * cm])
-                match_table.setStyle(TableStyle([
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#DDDDDD")),
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F0F4FF")),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("TOPPADDING", (0, 0), (-1, -1), 4),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ]))
-                story.append(match_table)
-                story.append(Spacer(1, 2 * mm))
-
-            # Correct answer (highlighted)
-            answer = q.get("answer", "")
-            story.append(Paragraph(f"✓ Answer: {_safe(answer)}", answer_style))
-
-            # Explanation if available
-            if q.get("explanation"):
-                story.append(Paragraph(f"Explanation: {_safe(q['explanation'])}", explanation_style))
-
-            q_counter += 1
-
-        story.append(Spacer(1, 3 * mm))
-
-    # ── Footer ────────────────────────────────────────────────────────────────
-    story.append(HRFlowable(width="100%", thickness=1, color=BRAND_PURPLE, spaceBefore=10, spaceAfter=4))
-    story.append(Paragraph(
-        "— Answer Key — MIND FORGE | AI Assisted Learning — CONFIDENTIAL",
-        ParagraphStyle(
-            "footer",
-            parent=base["Normal"],
-            fontSize=8,
-            textColor=colors.gray,
-            alignment=1,
-        )
-    ))
-
-    doc.build(story)
-    pdf_bytes = buffer.getvalue()
-    buffer.close()
-    return pdf_bytes
+    """The teacher's answer key, in the same order as the paper."""
+    from app.services import test_paper_pdf
+    return test_paper_pdf.build_answer_key(
+        questions, test_title, grade=grade, subject=subject, school=school,
+        choices=choices, labels=SECTION_LABELS, group=_group_questions_by_type,
+        heading=_section_heading, source_tag=_source_tag,
+        kit_args=(Paragraph, _safe, _FONT, _BOLD, _ITALIC))
 
 # ─── Shared report header ─────────────────────────────────────────────────────
 # Reports go to parents, boards and auditors as the school's own documents, so

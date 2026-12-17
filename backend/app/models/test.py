@@ -42,6 +42,10 @@ class Test(TenantMixin, Base):
     )
     # JSON structure: [{id, type, question, options?, answer, marks}, ...]
     questions: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    # Offline papers: how many questions a student attempts in each choice
+    # section, e.g. {"short_answer": 3, "long_answer": 3} ("attempt any 3 of
+    # 5"). None on papers made before 048 (one spare question per section).
+    choices: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     total_marks: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     time_limit_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

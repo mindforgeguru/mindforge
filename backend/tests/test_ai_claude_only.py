@@ -233,12 +233,13 @@ class TestPresentationGenerateText:
         with pytest.raises(ValueError, match="empty response"):
             _deck_text()
 
-    def test_slide_fill_runs_at_low_effort(self, key, claude_text):
+    def test_slide_fill_runs_at_medium_effort(self, key, claude_text):
+        # Medium since 2026-12-17: the slides skill has outputs worked out.
         claude_text.outcome = json.dumps([{"title": "A", "body_md": "- x"}])
         slides = asyncio.run(presentation_service.generate_slides(
             8, "Physics", "Force", [{"title": "A"}]))
         assert slides[0]["title"] == "A"
-        assert claude_text.calls[0][1]["effort"] == "low"
+        assert claude_text.calls[0][1]["effort"] == "medium"
 
     def test_deck_hang_times_out(self, key, claude_text, limits):
         limits("deck", 0.2)

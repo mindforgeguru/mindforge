@@ -26,7 +26,7 @@ def test_known_type_uses_the_enforced_table_ignoring_a_string():
 def test_uppercase_type_is_canonicalised_and_scored_from_the_table():
     out = _one({"type": "LONG_ANSWER", "marks": "3"})
     assert out[0]["type"] == "long_answer"
-    assert out[0]["marks"] == 3
+    assert out[0]["marks"] == 5  # the question-paper skill's scheme (2026-12-17)
 
 
 def test_unknown_type_with_string_marks_becomes_a_number():

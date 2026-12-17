@@ -1,0 +1,69 @@
+// Present mode reveals each box of a slide on one click (the slides skill's
+// Fly In, 2026-12-17): → / Space / tap reveal the next box, then move on; the
+// cover and closing slides show everything at once.
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:mindforge/features/teacher/screens/auto_presentation_view_screen.dart';
+
+final _slides = <Map<String, dynamic>>[
+  {'title': 'Cover', 'body_md': '- Grade 10 Computer Science'},
+  {
+    'title': 'Lists',
+    'body_md': '- A list holds many values\n'
+        '```\nnums = [1, 2, 3]\nprint(nums[0])\n```\n'
+        '```output\n1\n```',
+  },
+  {'title': 'Thanks', 'body_md': '- See you next class'},
+];
+
+double _opacityOf(WidgetTester t, String text) {
+  final op = find.ancestor(of: find.textContaining(text), matching: find.byType(AnimatedOpacity));
+  return t.widget<AnimatedOpacity>(op.first).opacity;
+}
+
+void main() {
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  testWidgets('boxes fly in one per click, then the next slide', (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: FullscreenSlideOverlay(slides: _slides, initialIndex: 1, accentColor: Colors.blue),
+    ));
+    await t.pumpAndSettle();
+    // Title shows, every box starts hidden.
+    expect(find.text('Lists'), findsWidgets);
+    expect(_opacityOf(t, 'A list holds'), 0);
+    expect(_opacityOf(t, 'nums = [1, 2, 3]'), 0);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(_opacityOf(t, 'A list holds'), 1);
+    expect(_opacityOf(t, 'nums = [1, 2, 3]'), 0);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight); // the program
+    await t.pumpAndSettle();
+    expect(_opacityOf(t, 'nums = [1, 2, 3]'), 1);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight); // its output
+    await t.pumpAndSettle();
+    expect(find.textContaining('Slide 2 of 3'), findsWidgets);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight); // all shown: next slide
+    await t.pumpAndSettle();
+    expect(find.textContaining('Slide 3 of 3'), findsWidgets);
+    // The closing slide shows everything at once.
+    expect(_opacityOf(t, 'See you next class'), 1);
+  });
+
+  testWidgets('going back shows the slide complete', (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: FullscreenSlideOverlay(slides: _slides, initialIndex: 2, accentColor: Colors.blue),
+    ));
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await t.pumpAndSettle();
+    expect(_opacityOf(t, 'A list holds'), 1);
+    expect(_opacityOf(t, 'nums = [1, 2, 3]'), 1);
+  });
+}

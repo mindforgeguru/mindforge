@@ -15,6 +15,10 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.downloads import attachment
 from app.core.paper_marks import paper_total
+from app.core.paper_choices import paper_choices
+from app.core.paper_shuffle import shuffle_paper
+from app.core.paper_files import paper_file_base
+from app.services.school_branding import school_board, school_branding
 from app.core.mcq_key import clean_edited_mcq
 from app.core.attempt_policy import is_missed
 from app.core.optional_subjects import optional_code_for, takes_subject, takes_subject_clause
@@ -1156,6 +1160,10 @@ _MAX_TEST_SOURCE_FILES = 3
 _MAX_TEST_SOURCE_BYTES = 25 * 1024 * 1024
 
 
+# Offline tests: the teacher's special instructions for the AI.
+_MAX_INSTRUCTIONS = 1500
+
+
 @router.post("/tests/generate", response_model=TestResponse, status_code=status.HTTP_201_CREATED)
 async def generate_test(
     title: str = Form(...),
@@ -1174,6 +1182,7 @@ async def generate_test(
     include_numericals: bool = Form(False),
     time_limit_minutes: Optional[int] = Form(None, ge=0, le=180),
     use_database: bool = Form(False),
+    instructions: str = Form("", max_length=_MAX_INSTRUCTIONS),
     src_pct_p: int = Form(20, ge=0, le=100),
     src_pct_e: int = Form(20, ge=0, le=100),
     src_pct_np: int = Form(20, ge=0, le=100),
@@ -1217,8 +1226,13 @@ async def generate_test(
     total_questions = (mcq_count + fill_blank_count + true_false_count
                        + match_following_count + vsa_count + short_answer_count
                        + long_answer_count + diagram_count)
-    if total_questions < 1:
-        raise HTTPException(status_code=422, detail="Choose at least one question.")
+    # An offline paper may be described entirely in the teacher's special
+    # instructions ("10 MCQs, 4 long answers of 6 marks…").
+    has_instructions = test_type == "offline" and bool(clean_text(instructions).strip())
+    if total_questions < 1 and not has_instructions:
+        raise HTTPException(status_code=422, detail=(
+            "Choose at least one question, or describe the paper in the "
+            "special instructions."))
     if total_questions > MAX_QUESTIONS_PER_TEST:
         raise HTTPException(
             status_code=422,
@@ -1305,6 +1319,9 @@ async def generate_test(
         src_pct_np=src_pct_np,
         src_pct_ne=src_pct_ne,
         src_pct_ai=src_pct_ai,
+        board=await school_board(db, current_teacher.school_id),
+        instructions=(clean_text(instructions).strip()
+                      if test_type == "offline" else ""),
     )
 
     source_file_url = None
@@ -1411,9 +1428,22 @@ async def generate_test(
                     "failing, let your school admin know."),
         )
 
+    # Instructions can ask for any number of questions; the paper's cap holds.
+    if len(questions) > MAX_QUESTIONS_PER_TEST:
+        questions = questions[:MAX_QUESTIONS_PER_TEST]
+
+    # ── Offline paper: shuffle and choices (question-paper skill) ─────────────
+    # Questions shuffled within each section and MCQ options shuffled, before
+    # anything is stored, so the paper and its answer key share one order.
+    # The teacher's short/long counts are what a student attempts.
+    choices = paper_choices(params, questions)
+    if test_type == "offline":
+        questions = shuffle_paper(questions)
+
     # ── Total marks calculation ────────────────────────────────────────────────
     # From the questions actually returned (core/paper_marks).
-    total_marks = paper_total(questions, offline=(test_type == "offline"))
+    total_marks = paper_total(questions, offline=(test_type == "offline"),
+                              choices=choices)
 
     # No deadline yet: the window opens when the teacher publishes (see
     # core/quiz_window.py), so review time isn't taken from the students.
@@ -1435,6 +1465,7 @@ async def generate_test(
         source_file_url=source_file_url,
         test_type=TestType(test_type),
         questions=questions,
+        choices=choices,
         total_marks=total_marks,
         time_limit_minutes=time_limit,
         expires_at=expires_at,
@@ -1455,21 +1486,25 @@ async def generate_test(
     # For offline tests, generate printable PDF + answer key and store them
     if test_type == "offline":
         try:
+            school = await school_branding(db, current_teacher.school_id)
             pdf_bytes = await pdf_service.generate_offline_test_pdf(
                 questions, title,
                 grade=grade, subject=subject,
                 total_marks=total_marks,
                 time_limit_minutes=params.time_limit_minutes or 0,
+                school=school, choices=choices,
             )
-            pdf_key = f"offline_tests/{test.id}/test_paper.pdf"
+            base = paper_file_base(grade, title)
+            pdf_key = f"offline_tests/{test.id}/{base}.pdf"
             pdf_url = await storage_service.upload_file("mindforge-pdfs", pdf_key, pdf_bytes)
             test.source_file_url = pdf_url
 
             ak_bytes = await pdf_service.generate_answer_key_pdf(
                 questions, title,
                 grade=grade, subject=subject, total_marks=total_marks,
+                school=school, choices=choices,
             )
-            ak_key = f"offline_tests/{test.id}/answer_key.pdf"
+            ak_key = f"offline_tests/{test.id}/{base}_answer_key.pdf"
             ak_url = await storage_service.upload_file("mindforge-pdfs", ak_key, ak_bytes)
             test.answer_key_url = ak_url
 
@@ -1590,7 +1625,8 @@ async def update_test_questions(
             if problem:
                 raise HTTPException(status_code=422, detail=problem)
 
-    total_marks = paper_total(questions, offline=(test.test_type == TestType.offline))
+    total_marks = paper_total(questions, offline=(test.test_type == TestType.offline),
+                              choices=test.choices)
     test.questions = questions
     test.total_marks = total_marks
     # Recalculate time for online tests using the same rule the test was made
@@ -1757,8 +1793,9 @@ async def download_test_pdf(
         grade=test.grade, subject=test.subject,
         total_marks=test.total_marks,
         time_limit_minutes=test.time_limit_minutes or 0,
+        school=await school_branding(db, test.school_id), choices=test.choices,
     )
-    filename = f"{test.title.replace(' ', '_')}_test.pdf"
+    filename = f"{paper_file_base(test.grade, test.title)}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -1787,8 +1824,9 @@ async def download_answer_key_pdf(
         test.questions, test.title,
         grade=test.grade, subject=test.subject,
         total_marks=test.total_marks,
+        school=await school_branding(db, test.school_id), choices=test.choices,
     )
-    filename = f"{test.title.replace(' ', '_')}_answer_key.pdf"
+    filename = f"{paper_file_base(test.grade, test.title)}_answer_key.pdf"
     return Response(
         content=ak_bytes,
         media_type="application/pdf",

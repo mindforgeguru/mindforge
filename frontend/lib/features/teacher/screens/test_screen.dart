@@ -100,6 +100,9 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
 
   // Generation form state
   final _titleCtrl = TextEditingController();
+  // Offline only: the teacher's own instructions for the AI (kinds of
+  // questions, marks, topics); they win over the counts below.
+  final _instructionsCtrl = TextEditingController();
   int? _selectedGrade;
   String? _selectedSubject;
   String? _selectedChapter;
@@ -132,6 +135,7 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
   void dispose() {
     _pollTimer?.cancel();
     _titleCtrl.dispose();
+    _instructionsCtrl.dispose();
     super.dispose();
   }
 
@@ -335,12 +339,35 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
           if (widget.testType == 'offline') ...[
             _CountRow(label: 'Match the Following (1 mark/pair)', value: _matchFollowingCount,
                 onChanged: (v) => setState(() => _matchFollowingCount = v)),
-            _CountRow(label: 'Short Answer (2 marks)', value: _shortAnswerCount,
+            // The count is what a student attempts; the paper adds spares
+            // ("attempt any 3 of 4" / "any 3 of 5").
+            _CountRow(label: 'Short Answer (3 marks, +1 choice)', value: _shortAnswerCount,
                 onChanged: (v) => setState(() => _shortAnswerCount = v)),
-            _CountRow(label: 'Long Answer (3 marks)', value: _longAnswerCount,
+            _CountRow(label: 'Long Answer (5 marks, +2 choice)', value: _longAnswerCount,
                 onChanged: (v) => setState(() => _longAnswerCount = v)),
             _CountRow(label: 'Diagram Based (5 marks)', value: _diagramCount,
                 onChanged: (v) => setState(() => _diagramCount = v)),
+          ],
+
+          if (widget.testType == 'offline') ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _instructionsCtrl,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 1500,
+              onChanged: (_) => setState(() {}),
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Special instructions for the AI (optional)',
+                hintText: 'e.g. 10 MCQs, 4 long answers of 6 marks each, '
+                    'focus on numericals, include a case study…',
+                helperText: 'Your instructions win over the counts above.',
+                helperMaxLines: 2,
+                alignLabelWithHint: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
           ],
 
           SwitchListTile(
@@ -405,8 +432,8 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
                 _fillBlankCount * 1 +
                 _matchFollowingCount * 1 +
                 _vsaCount * 1 +
-                _shortAnswerCount * 2 +
-                _longAnswerCount * 3 +
+                _shortAnswerCount * 3 +
+                _longAnswerCount * 5 +
                 _diagramCount * 5 +
                 (_includeNumericals ? 4 : 0); // 2 numericals × 2 marks
             return Container(
@@ -419,12 +446,16 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Total Marks',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: R.fs(context, 14, min: 12, max: 16),
-                      color: AppColors.primary,
+                  Flexible(
+                    child: Text(
+                      _instructionsCtrl.text.trim().isNotEmpty
+                          ? 'Total Marks (your instructions may change it)'
+                          : 'Total Marks',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: R.fs(context, 14, min: 12, max: 16),
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                   Text(
@@ -749,6 +780,8 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
       MapEntry('src_pct_ne', _srcPctNE.toString()),
       MapEntry('src_pct_ai', _srcPctAI.toString()),
       MapEntry('time_limit_minutes', _timeLimitMinutes.toString()),
+      if (widget.testType == 'offline')
+        MapEntry('instructions', _instructionsCtrl.text.trim()),
     ]);
 
     try {

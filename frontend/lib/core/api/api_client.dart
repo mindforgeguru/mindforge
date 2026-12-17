@@ -1299,6 +1299,13 @@ class ApiClient {
     ];
   }
 
+  /// Set the exam board the AI writes for: ICSE, CBSE or a typed name.
+  /// 422 with a reason when the typed name isn't usable.
+  Future<String> setSchoolBoard(String board) async {
+    final res = await _dio.put('/admin/school/board', data: {'board': board});
+    return (res.data as Map)['board'] as String;
+  }
+
   Future<Map<String, dynamic>?> getCurrentAcademicYear() async {
     final res = await _dio.get('/admin/academic-years/current');
     return res.data as Map<String, dynamic>?;

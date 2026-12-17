@@ -38,6 +38,11 @@ class School(Base):
     grades_offered: Mapped[List[int]] = mapped_column(
         ARRAY(Integer), nullable=False, server_default=text("'{8,9,10}'")
     )
+    # The exam board the AI writes tests and slides for: "ICSE", "CBSE", or
+    # a name the admin typed (e.g. a state board); see core/board.py.
+    board: Mapped[str] = mapped_column(
+        String(60), nullable=False, server_default="ICSE", default="ICSE"
+    )
     # Billing/subscription state for selling access. Free-form for now; a proper
     # billing model can replace these later.
     subscription_status: Mapped[str] = mapped_column(
