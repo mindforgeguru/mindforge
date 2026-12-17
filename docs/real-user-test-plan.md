@@ -3989,3 +3989,14 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - The link was set to NULL (default avatar) rather than left broken, and the probe's own file was deleted.
   - Lesson recorded: snapshot the stored file too before probing an upload route.
 - **Tests:** backend 1,267.
+
+### 2026-12-17 — AI calls and the shared thread pool (one fix)
+- **OK:** Claude calls already ran off the event loop, through `run_in_executor`.
+- **Found:** they ran on the shared default pool, which has CPUs + 4 threads (12 locally). That pool also carries `asyncio.to_thread`, so since the last two rounds it serves PDF builds, every storage call and every picture through `/api/media`.
+  - A deck call can stream for up to 15 minutes, and nothing caps concurrent AI jobs.
+  - With a dozen teachers generating at once, every download, upload and picture would have queued behind them.
+- **Fix:** Claude calls (upload, stream, file delete; 7 sites) use their own 32-thread pool, `_AI_POOL`.
+- **Tests:** 1 new. Claude's call is faked; nothing reaches the network or spends credits.
+  - With 16 calls stuck mid-stream, all 16 run and a side task still starts at once.
+  - On the old code only 12 of the 16 could start.
+  - Backend 1,268.

@@ -16,6 +16,7 @@ claude_error_reason), and the scans return empty results.
 """
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 import math
@@ -50,6 +51,13 @@ _TIME_LIMITS: Dict[str, float] = {
     # Deck generation, per call (outline, then each slide chunk) — background.
     "deck": 900,
 }
+
+
+# Claude calls get their own threads. A deck call can stream for up to 15
+# minutes; on the shared default pool (CPUs + 4 threads) a dozen at once
+# would queue every PDF download, upload and picture served behind them
+# (2026-12-17). Threads waiting on the network are cheap.
+_AI_POOL = ThreadPoolExecutor(max_workers=32, thread_name_prefix="claude")
 
 
 async def _with_time_limit(task: str, make_call):
@@ -252,19 +260,19 @@ async def claude_generate(
             if not fb:
                 continue
             fid, block = await loop.run_in_executor(
-                None, lambda fb=fb, ext=ext: _upload_file_to_claude(fb, ext)
+                _AI_POOL, lambda fb=fb, ext=ext: _upload_file_to_claude(fb, ext)
             )
             uploaded_ids.append(fid)
             content.append(block)
         content.append({"type": "text", "text": prompt})
         return await loop.run_in_executor(
-            None, lambda: _claude_stream_text(content, max_tokens, effort, timeout)
+            _AI_POOL, lambda: _claude_stream_text(content, max_tokens, effort, timeout)
         )
     finally:
         for fid in uploaded_ids:
             try:
                 await loop.run_in_executor(
-                    None, lambda fid=fid: client.beta.files.delete(fid)
+                    _AI_POOL, lambda fid=fid: client.beta.files.delete(fid)
                 )
             except Exception:
                 pass
@@ -885,7 +893,7 @@ async def _generate_with_claude(
                 if not fb:
                     continue
                 fid, block = await loop.run_in_executor(
-                    None, lambda fb=fb, ext=ext: _upload_file_to_claude(fb, ext)
+                    _AI_POOL, lambda fb=fb, ext=ext: _upload_file_to_claude(fb, ext)
                 )
                 uploaded_ids.append(fid)
                 content.append(block)
@@ -904,7 +912,7 @@ async def _generate_with_claude(
                 if not fb:
                     continue
                 fid, block = await loop.run_in_executor(
-                    None, lambda fb=fb, ext=ext: _upload_file_to_claude(fb, ext)
+                    _AI_POOL, lambda fb=fb, ext=ext: _upload_file_to_claude(fb, ext)
                 )
                 uploaded_ids.append(fid)
                 content.append(block)
@@ -925,7 +933,7 @@ async def _generate_with_claude(
                                               has_old_papers=has_old_papers)})
 
         raw_text = await loop.run_in_executor(
-            None, lambda: _claude_stream_text(content, 32000, "high", timeout)
+            _AI_POOL, lambda: _claude_stream_text(content, 32000, "high", timeout)
         )
         if not raw_text:
             raise ValueError("Claude returned an empty response.")
@@ -941,7 +949,7 @@ async def _generate_with_claude(
         for fid in uploaded_ids:
             try:
                 await loop.run_in_executor(
-                    None, lambda fid=fid: client.beta.files.delete(fid)
+                    _AI_POOL, lambda fid=fid: client.beta.files.delete(fid)
                 )
             except Exception:
                 pass
