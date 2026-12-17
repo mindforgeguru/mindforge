@@ -1716,6 +1716,20 @@ class ApiClient {
   }
 
   /// Full deck for one presentation. Auto-creates the caller's progress row.
+  /// The deck as a PowerPoint, with the server's file name
+  /// ("grade-8_cubes-and-cube-roots_presentation.pptx").
+  Future<({List<int> bytes, String? fileName})> downloadPresentationPptx(
+      int id) async {
+    final res = await _dio.get<List<int>>(
+      '/presentations/$id/pptx',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return (
+      bytes: res.data!,
+      fileName: fileNameFromDisposition(res.headers.value('content-disposition')),
+    );
+  }
+
   Future<Map<String, dynamic>> getPresentation(int id) async {
     final res = await _dio.get('/presentations/$id');
     return res.data as Map<String, dynamic>;
@@ -1802,4 +1816,20 @@ class ApiClient {
   Future<void> retryAutoQuiz(int testId) async {
     await _dio.post('/presentations/auto-quiz/$testId/retry');
   }
+}
+
+/// The file name in a Content-Disposition header (the UTF-8 `filename*`
+/// form first), or null.
+String? fileNameFromDisposition(String? header) {
+  if (header == null) return null;
+  final star = RegExp(r"filename\*=UTF-8''([^;]+)", caseSensitive: false)
+      .firstMatch(header);
+  if (star != null) {
+    try {
+      return Uri.decodeComponent(star[1]!.trim());
+    } catch (_) {}
+  }
+  final plain =
+      RegExp(r'filename="?([^";]+)"?', caseSensitive: false).firstMatch(header);
+  return plain?[1]?.trim();
 }

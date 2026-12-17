@@ -22,12 +22,16 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import (
-    APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status,
+    APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Response,
+    UploadFile, status,
 )
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.school_branding import school_board
+from app.services.deck_pptx import build_deck_pptx, deck_file_name
+from app.core.downloads import attachment
+from app.models.school import School
 from app.core.push_recipients import can_receive_push
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, get_db
@@ -1166,6 +1170,55 @@ async def get_presentation(
         my_slides_left=remaining["slides_left"],
         my_periods_left=remaining["periods_left"],
         my_slides_per_period_suggested=remaining["slides_per_period_suggested"],
+    )
+
+
+# ── GET /{id}/pptx ───────────────────────────────────────────────────────────
+
+_PPTX_TYPE = ("application/vnd.openxmlformats-officedocument."
+              "presentationml.presentation")
+
+
+@router.get("/{presentation_id}/pptx")
+async def download_presentation_pptx(
+    presentation_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """The deck as a PowerPoint file in the slides skill's look, each box
+    flying in on a click. Anyone who can open the deck can download it."""
+    _require_teacher_or_admin(current_user)
+    pres = (await db.execute(
+        select(ChapterPresentation).where(
+            ChapterPresentation.id == presentation_id,
+            ChapterPresentation.school_id == current_user.school_id)
+    )).scalar_one_or_none()
+    if pres is None:
+        raise HTTPException(status_code=404, detail="Presentation not found.")
+    if pres.status != PresentationStatus.READY:
+        raise HTTPException(
+            status_code=409,
+            detail="This presentation isn't ready yet. Try again when it has finished.")
+    slides = (await db.execute(
+        select(PresentationSlide)
+        .where(PresentationSlide.presentation_id == presentation_id)
+        .order_by(PresentationSlide.slide_index)
+    )).scalars().all()
+    if not slides:
+        raise HTTPException(status_code=409, detail="This presentation has no slides.")
+    school_name = (await db.execute(
+        select(School.name).where(School.id == pres.school_id))).scalar_one_or_none()
+    data = await asyncio.to_thread(
+        build_deck_pptx,
+        [{"title": s.title, "body_md": s.body_md, "speaker_notes": s.speaker_notes}
+         for s in slides],
+        grade=pres.grade, subject=pres.subject, chapter=pres.chapter_name,
+        school_name=school_name,
+    )
+    return Response(
+        content=data, media_type=_PPTX_TYPE,
+        headers={"Content-Disposition": attachment(
+            deck_file_name(pres.grade, pres.chapter_name))},
     )
 
 

@@ -82,6 +82,7 @@ dependencies:
   # Web URL strategy / plugin registrant, used from main.dart on web.
   flutter_web_plugins:
     sdk: flutter
+  share_plus: ^12.0.2
 
 dev_dependencies:
   flutter_test:

@@ -3742,3 +3742,24 @@ The user watched in the simulator. A fresh debug build (`LOCAL_DEV`) was signed 
   - Such a section now gets the skill's n of n+spare. The prompt now asks for `attempt_any` whenever the instructions add or change those sections, and `true` is no longer read as 1.
 - Simulator notes: the share sheet's Preview app reopened an old file (a simulator quirk); the file's thumbnail or Markup opens the real one. A swipe in Markup draws, so it was undone.
 - Tests: `test/unit/paper_file_name_test.dart` (2), one more and a stricter one in `test_paper_skill.py`. Backend 1,244; Flutter 477; analyze 34.
+
+### 2026-12-17 — chapter decks download as PowerPoint (the slides skill's look and Fly In)
+The user asked for decks to be downloadable. New `GET /api/presentations/{id}/pptx` (`services/deck_pptx.py`) and a download button in the deck's top bar.
+- **Look:** the skill's "fresh classroom look": Rubik / Nunito Sans / JetBrains Mono; ink, paper, tint, blue, yellow, code and output colours; 20 pt body (the skill's 40 px), 30 pt titles, 48 pt cover.
+  - Cover and closing slides are dark. "Answer" boxes get a yellow border. Speaker notes go into PowerPoint's notes.
+- **Animation:** the skill's `add_flyin.py` effect (Fly In, from bottom, 0.5 s, on click), one click per box. Boxes are split exactly as the app's Present mode splits them. Label and title already showing; cover and closing still.
+  - Deck 153: 76 slides, 379 clicks.
+- **Name:** the skill's 3b rule, `grade-8_cubes-and-cube-roots_presentation.pptx`, from Content-Disposition. The app reads it and shares through the new `share_plus` package; `printing`'s share labels every file a PDF on Android.
+- **Checked in Microsoft PowerPoint:** opened deck 153 and exported all 76 slides to PDF to look at them.
+  - First pass: nothing ran off a slide, but the 10–13-line factor ladders shrank whole slides to about 11 pt.
+  - Fix: a tall ladder goes in a right-hand column when that gives bigger text. The click order doesn't change.
+  - Result: 72 of 74 content slides at the full 20 pt, and 6 slides in two columns.
+- **Access (live probes):**
+  - teacher A and admin A: 200;
+  - student A and parent A: 403;
+  - school B's teacher and admin: 404 (another school's deck is "not found");
+  - no login: 401; a missing deck: 404.
+- **On the SE simulator:** the button showed a spinner, then the share sheet with a 297 KB PPTX. The file in the app's cache was `grade-8_cubes-and-cube-roots_presentation.pptx`, and it saved to Files under that name.
+- **Known limit:** fonts aren't embedded. This Mac has Nunito Sans, but PowerPoint showed Rubik and JetBrains Mono as Calibri; a school computer without them will too.
+  - The code font is marked fixed-width so Windows can fall back to a monospace font; PowerPoint for Mac ignored that and used Calibri.
+- **Tests:** `tests/test_deck_pptx.py` (9) and `test/unit/file_name_from_disposition_test.dart` (1). Backend 1,253; Flutter 478; analyze 34.

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_theme.dart';
@@ -56,6 +57,9 @@ String _subjectEmoji(String? subject) {
   if (s.contains('env')) return '🌱';
   return '📚';
 }
+
+const _pptxType =
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 class AutoPresentationViewScreen extends ConsumerStatefulWidget {
   final int presentationId;
@@ -144,6 +148,40 @@ class _AutoPresentationViewScreenState
     }
   }
 
+  bool _downloadingPptx = false;
+
+  /// The deck as a PowerPoint in the slides skill's look, each box flying in
+  /// on a click; shared (or, on the web, downloaded) under the server's name.
+  Future<void> _downloadPptx(BuildContext btnContext) async {
+    final box = btnContext.findRenderObject() as RenderBox?;
+    final origin =
+        box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _downloadingPptx = true);
+    try {
+      final file = await ref
+          .read(apiClientProvider)
+          .downloadPresentationPptx(widget.presentationId);
+      final name = file.fileName ?? 'presentation.pptx';
+      await SharePlus.instance.share(ShareParams(
+        files: [
+          XFile.fromData(Uint8List.fromList(file.bytes),
+              mimeType: _pptxType, name: name),
+        ],
+        fileNameOverrides: [name],
+        sharePositionOrigin: origin,
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Download failed: ${apiErrorMessage(e)}'),
+          backgroundColor: AppColors.error,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingPptx = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final detailAsync =
@@ -160,6 +198,23 @@ class _AutoPresentationViewScreenState
         ),
         backgroundColor: AppColors.primary,
         actions: [
+          if (detailAsync.valueOrNull?['status'] == 'READY')
+            _downloadingPptx
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white)),
+                  )
+                : Builder(
+                    builder: (btnContext) => IconButton(
+                      tooltip: 'Download as PowerPoint',
+                      icon: const Icon(Icons.download_outlined),
+                      onPressed: () => _downloadPptx(btnContext),
+                    ),
+                  ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
