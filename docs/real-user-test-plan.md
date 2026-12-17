@@ -3862,3 +3862,15 @@ I also put 13 board names through the custom-board check.
   - Storage keys stay ASCII (`ascii_only=True`), so stored URLs and the media proxy are unchanged.
   - The header's ASCII fallback for old clients is crude; the app reads the UTF-8 `filename*` first.
 - **Tests:** backend 1,263 (+1); Flutter 481 (+1); analyze 34.
+
+### 2026-12-17 — editing an offline paper after generation (no fixes needed)
+I copied the real paper (test 696: 17 questions, 24 marks, choices 2 of 3 short and 2 of 4 long) to a temporary test, 697, and drove the live routes as teacher A.
+- **Before the edit, the downloaded paper read:** Max Marks 24; "Attempt any 2 out of 3" (short) and "2 out of 4" (long).
+- **Edit:** I deleted two short answers and one long answer. The route returned 200 with total 21.
+- **After the edit, the downloaded paper read:** Max Marks 21; short answers "Attempt all" (a stored 2 can't exceed 1 question); long answers "Attempt any 2 out of 3".
+  - The marks match the edit route (paper_total with the stored choices).
+- **The stored copy made at generation goes stale after an edit,** but nothing shows it:
+  - both downloads are rebuilt from the current questions;
+  - students get the stored links blanked;
+  - the app never opens them.
+- **Clean-up:** I deleted 697 through the app's delete route (204), which also removes its files. 696 is unchanged (24 marks, 17 questions).
