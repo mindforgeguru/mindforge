@@ -3665,3 +3665,14 @@ The user supplied two Claude skills (question-paper-generator, lecture-video-to-
 - Generate with no questions and no instructions → 422; 1,501 characters → 422.
 - Tests: `test_paper_skill.py` (16), `test_slides_skill.py` (3), `present_mode_fly_in_test.dart` (2); 3 old tests updated to the new layout and marks. Backend 1,241 passed; Flutter 472 passed; analyze 34.
 - **Not verified:** a real paid generation, i.e. how well Claude follows the new prompts. That needs the user's go-ahead to spend credits.
+
+### 2026-12-17 — first real paid offline paper (user approved; one fix)
+- One Claude call (test 696, grade 9 Science "Light - Reflection"). The form asked for 4 MCQ, 2 fill-in, 2 true/false, 2 very-short, 2 short and 2 long. The special instructions asked for long answers of 4 marks with two sub-parts and a mirror-formula numerical among the short answers. 17 questions in 52 s.
+- **Followed:**
+  - Short answers: 3 generated, "attempt any 2 of 3", each 3 marks with 3 countable points.
+  - Long answers: 4 generated, "attempt any 2 of 4", 4 marks each as instructed, (a)/(b) sub-parts marked [2]+[2].
+  - Q11 is the mirror-formula numerical, with correct working.
+  - The false true/false item carries its correction; MCQ distractors are plausible; all answers checked correct.
+  - Total 24 = 10 + 6 + 8. Choices stored. Paper and key 2 pages each.
+- **Fix:** pure random option shuffling put the right answer at "d" in 3 of 4 MCQs. Right answers are now spread evenly over the letters (8 MCQs → each letter twice), still in random order.
+- Cosmetic, left: a sub-part's "[2]" can wrap onto its own line.

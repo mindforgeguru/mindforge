@@ -9,22 +9,23 @@ import random
 from typing import Any, Dict, List, Optional
 
 
-def shuffle_mcq_options(q: Dict[str, Any], rng: random.Random) -> Dict[str, Any]:
+def shuffle_mcq_options(q: Dict[str, Any], rng: random.Random,
+                        target: Optional[int] = None) -> Dict[str, Any]:
+    """Shuffle the options; with `target`, the right one lands at that
+    position (so a paper's answers can be spread over a, b, c, d)."""
     options = q.get("options")
     answer = str(q.get("answer") or "").strip().upper()
     if not isinstance(options, dict) or answer not in options or len(options) < 2:
         return q
     letters = sorted(options)
-    texts = [options[k] for k in letters]
-    right = options[answer]
-    order = list(range(len(texts)))
-    rng.shuffle(order)
-    new_texts = [texts[i] for i in order]
+    right_i = letters.index(answer)
+    wrong = [i for i in range(len(letters)) if i != right_i]
+    rng.shuffle(wrong)
+    pos = target % len(letters) if target is not None else rng.randrange(len(letters))
+    order = wrong[:pos] + [right_i] + wrong[pos:]
     q = dict(q)
-    q["options"] = {letters[i]: new_texts[i] for i in range(len(letters))}
-    # The right option's new letter (first match: a duplicate text would be
-    # wrong either way, and keeps its original letter's position semantics).
-    q["answer"] = letters[order.index(texts.index(right))] if right in texts else answer
+    q["options"] = {letters[i]: options[letters[j]] for i, j in enumerate(order)}
+    q["answer"] = letters[pos]
     return q
 
 
@@ -41,7 +42,12 @@ def shuffle_paper(questions: List[Dict[str, Any]],
         qs = list(qs)
         rng.shuffle(qs)
         if q_type == "mcq":
-            qs = [shuffle_mcq_options(q, rng) for q in qs]
+            # Spread the right answers evenly over the letters (pure chance
+            # put 3 of 4 on "d" in the first real paper, 2026-12-17).
+            n = max((len(q.get("options") or {}) for q in qs), default=4) or 4
+            slots = [i % n for i in range(len(qs))]
+            rng.shuffle(slots)
+            qs = [shuffle_mcq_options(q, rng, slots[i]) for i, q in enumerate(qs)]
         out.extend(qs)
     for i, q in enumerate(out):
         q["id"] = i + 1

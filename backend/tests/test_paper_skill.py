@@ -83,7 +83,8 @@ def test_shuffle_keeps_answers_with_their_options():
     out = shuffle_paper([dict(q) for q in qs], random.Random(1))
     mcqs = [q for q in out if q["type"] == "mcq"]
     assert all(q["options"][q["answer"]] == "right" for q in mcqs)
-    assert len({q["answer"] for q in mcqs}) > 1  # the right answer moves
+    # The right answers are spread evenly: 8 MCQs → each letter twice.
+    assert sorted(q["answer"] for q in mcqs) == list("AABBCCDD")
     assert [q["type"] for q in out] == ["mcq"] * 8 + ["short_answer"] * 4
     assert [q["id"] for q in out] == list(range(1, 13))
 
