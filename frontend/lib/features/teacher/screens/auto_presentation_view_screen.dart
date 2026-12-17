@@ -1273,7 +1273,9 @@ const double _presentSize = 20;
 const double _presentWidth = 874;
 // Shrinking to 70% is fine (the PowerPoint's 14 of 20 pt); beyond, split.
 const double _minScale = 0.7;
-const int _chunkLines = 18;
+// 14 lines of code fill the body at full size (18 pt mono, 1.4 line
+// height); 18, the PowerPoint's piece, came out at 84% on the simulator.
+const int _chunkLines = 14;
 
 double _blockHeight(_SlideBlock b, double width) {
   const size = _presentSize;
@@ -1309,9 +1311,11 @@ double _bodyRoom(String title) {
   return 540 - 29 - 22 - 17 - 6 - titleLines * 36 - 18;
 }
 
-bool _fitsPage(List<_SlideBlock> blocks, String title, {required bool columns}) =>
-    blocks.isEmpty ||
-    _bodyHeight(blocks, columns: columns) * _minScale <= _bodyRoom(title);
+/// Whether `blocks` fit at `scale` of full size or more. A slide shrinks to
+/// 70% before it splits; once split, each part fits at full size.
+bool _fitsPage(List<_SlideBlock> blocks, String title,
+        {required bool columns, double scale = 1}) =>
+    blocks.isEmpty || _bodyHeight(blocks, columns: columns) * scale <= _bodyRoom(title);
 
 /// A long program, output or table in slide-sized pieces (a table repeats
 /// its header row).
@@ -1343,7 +1347,7 @@ List<_SlideBlock> _splitBlock(_SlideBlock b) {
 List<Map<String, dynamic>> _presentPages(Map<String, dynamic> slide) {
   final title = _cleanText(slide['title']?.toString() ?? 'Untitled');
   final blocks = _slideBlocks(slide['body_md']?.toString() ?? '');
-  if (_fitsPage(blocks, title, columns: true)) return [slide];
+  if (_fitsPage(blocks, title, columns: true, scale: _minScale)) return [slide];
   final cont = '$title (continued)';
   final pieces = [for (final b in blocks) ..._splitBlock(b)];
   final out = <List<_SlideBlock>>[[]];

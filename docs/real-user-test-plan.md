@@ -3895,3 +3895,13 @@ I copied the real paper (test 696: 17 questions, 24 marks, choices 2 of 3 short 
   - Deck 153, all 76 slides through Present mode: no "(continued)" pages, the same as its PowerPoint.
 - **Not changed:** the small slide cards on the deck screen (a preview) still shrink to fit.
 - **Tests:** 2 new widget tests (split and numbering; a normal slide isn't split). Flutter 483; analyze 34.
+
+### 2026-12-17 — "(continued)" pages on the simulator (two tuning fixes)
+I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 24 long points and a 22-line program, and presented it as teacher A on the SE simulator, held sideways.
+- **Split works:** slide 2 became parts titled "Roadmap: What We Will Learn" and "… (continued)", every one numbered "Slide 2 of 76". All points and program lines appear once, in order, and boxes fly in one per tap or arrow key.
+- **Fix 1: the parts came out shrunk to about 70%** (boxes two-thirds of the width).
+  - Each part was packed right up to the 70% limit. That limit should only decide whether a slide splits; split parts now fit at full size. After: six points to a part, full width.
+- **Fix 2: an 18-line piece of code came out at 84%.** That piece size was taken from the PowerPoint.
+  - Present mode's canvas fits 14 lines at full size, so its pieces are now 14 lines. After: full width.
+- **Clean-up:** slide 1414 restored from the snapshot (418 characters, matches), snapshot dropped, device turned back upright.
+- **Tests:** Flutter 483; analyze 34.
