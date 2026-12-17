@@ -598,12 +598,18 @@ class _BoardCardState extends ConsumerState<_BoardCard> {
   Future<void> _save(String board) async {
     setState(() => _saving = true);
     try {
-      await ref.read(apiClientProvider).setSchoolBoard(board);
+      // The server tidies the name ("cbse" → CBSE, ’ → '): show and keep
+      // what it saved, not what was typed.
+      final saved = await ref.read(apiClientProvider).setSchoolBoard(board);
       ref.invalidate(currentSchoolProvider);
       await ref.read(currentSchoolProvider.future);
       if (mounted) {
+        setState(() {
+          _choice = (saved == 'ICSE' || saved == 'CBSE') ? saved : 'Other';
+          if (_choice == 'Other') _customCtrl.text = saved;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Board set to $board')));
+            SnackBar(content: Text('Board set to $saved')));
       }
     } catch (e) {
       if (mounted) {

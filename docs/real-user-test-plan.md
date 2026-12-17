@@ -3839,3 +3839,14 @@ I also put 13 board names through the custom-board check.
   - Whitespace-only instructions with no counts are refused (422).
   - A paper with no stored choices uses the documented legacy one-spare rule.
 - **Tests:** 3 new. Backend 1,261; Flutter unchanged at 480.
+
+### 2026-12-17 — the app's forms against the server's limits (three fixes)
+- **Fix: a Hindi or Gujarati teacher's special instructions were refused well short of the counter.**
+  - The app counts 1,500 *letters*; the server counted 1,500 code points. A Hindi letter like "क्षि" is four code points.
+  - At 375 letters, the app showed 375/1500 and the server answered with a 422.
+  - Checked in the container against the same Pydantic limit. The live probe was stopped because a request within the limit would have reached the paid AI call.
+  - The server now allows 6,000 code points (four per letter). The app also stops typing past 6,000 code points, which only emoji-heavy text could reach.
+- **Fix: the board's 60-character limit had the same mismatch.** It now counts letters, so vowel signs and viramas don't count (a 65-code-point Marathi name has 45 letters).
+- **Fix: after saving a board, the app repeated what was typed rather than what was saved.** For example, "cbse" typed under Other stayed under Other.
+  - It now shows the server's tidied name and selects the right chip.
+- **Tests:** 1 new (it fails without the fix). Backend 1,262; Flutter 480; analyze 34.

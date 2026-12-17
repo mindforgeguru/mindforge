@@ -205,3 +205,15 @@ def test_board_names_from_a_phone_and_in_indic_scripts():
     assert clean_board("St. Mary’s Board") == "St. Mary's Board"
     assert clean_board("Tamil Nadu – State Board") == "Tamil Nadu - State Board"
     assert clean_board("ICSE​") == "ICSE"
+
+
+def test_board_length_counts_letters_and_instructions_fit_hindi():
+    from app.core.board import clean_board
+    long_marathi = "महाराष्ट्र राज्य माध्यमिक व उच्च माध्यमिक शिक्षण मंडळ, पुणे विभाग"
+    assert len(long_marathi) > 60
+    assert clean_board(long_marathi) == long_marathi
+    import inspect
+    from app.routers import teacher
+    # 1,500 Hindi letters (the app's limit) are up to 6,000 code points.
+    assert teacher._MAX_INSTRUCTIONS >= 4 * 1500
+    assert "max_length=_MAX_INSTRUCTIONS" in inspect.getsource(teacher.generate_test)

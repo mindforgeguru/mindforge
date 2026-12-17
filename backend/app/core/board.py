@@ -44,7 +44,9 @@ def clean_board(board: Optional[str]) -> str:
         raise BoardError("Enter the board's name.")
     if b.upper() in BOARDS:
         return b.upper()
-    if len(b) < 2 or len(b) > MAX_BOARD_LENGTH:
+    # Counted in letters, as the app counts: a vowel sign or virama is part
+    # of its letter, so a long Marathi board name isn't refused early.
+    if len(_letters_only(b)) < 2 or len(_letters_only(b)) > MAX_BOARD_LENGTH:
         raise BoardError(f"Board name must be 2–{MAX_BOARD_LENGTH} characters.")
     if not _ALLOWED.match(_letters_only(b)) or not any(ch.isalpha() for ch in b):
         raise BoardError("Board name can use letters, numbers, spaces and . , & ( ) / ' - only.")

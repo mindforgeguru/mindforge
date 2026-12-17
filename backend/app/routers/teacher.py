@@ -1161,7 +1161,11 @@ _MAX_TEST_SOURCE_BYTES = 25 * 1024 * 1024
 
 
 # Offline tests: the teacher's special instructions for the AI.
-_MAX_INSTRUCTIONS = 1500
+# The app allows 1,500 letters. A Hindi or Gujarati letter is up to four
+# code points ("क्षि"), and this limit counts code points, so 1,500 refused a
+# Hindi teacher after about 375 letters (2026-12-17). The app also stops at
+# this many code points, which only emoji-heavy text could reach.
+_MAX_INSTRUCTIONS = 6000
 
 
 @router.post("/tests/generate", response_model=TestResponse, status_code=status.HTTP_201_CREATED)

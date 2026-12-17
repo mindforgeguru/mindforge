@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/marks.dart';
@@ -356,6 +357,12 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
               minLines: 3,
               maxLines: 6,
               maxLength: 1500,
+              // The counter is letters; the server counts code points (a
+              // Hindi letter is up to four) and allows 6,000.
+              inputFormatters: [
+                TextInputFormatter.withFunction(
+                    (old, next) => next.text.runes.length > 6000 ? old : next),
+              ],
               onChanged: (_) => setState(() {}),
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
