@@ -574,13 +574,13 @@ async def _push_attendance_alerts(db: AsyncSession, date_str: str, period_str: s
                 names.get(profile.user_id), date_str, period_str)
         student_token = token_map.get(profile.user_id)
         if student_token:
-            asyncio.create_task(notification_service.send_to_token(
+            notification_service.spawn(notification_service.send_to_token(
                 token=student_token, title=title, body=student_body,
                 data={"route": "/student/attendance"},
             ))
         parent_token = token_map.get(profile.parent_user_id) if profile.parent_user_id else None
         if parent_token:
-            asyncio.create_task(notification_service.send_to_token(
+            notification_service.spawn(notification_service.send_to_token(
                 token=parent_token, title=title, body=parent_body,
                 data={"route": "/parent/attendance"},
             ))
@@ -921,7 +921,7 @@ async def create_timetable_slot(
                 select(User.fcm_token).where(User.id.in_(user_ids), can_receive_push())
             )]
             if tokens:
-                asyncio.create_task(notification_service.send_to_tokens(
+                notification_service.spawn(notification_service.send_to_tokens(
                     tokens=tokens, title=alert[0], body=alert[1],
                     data={"route": route},
                 ))
@@ -3200,7 +3200,7 @@ async def send_broadcast(
             ))
         ]
         if tokens:
-            asyncio.create_task(notification_service.send_to_tokens(
+            notification_service.spawn(notification_service.send_to_tokens(
                 tokens=tokens,
                 title=notif_title,
                 body=notif_body,

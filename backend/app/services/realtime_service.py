@@ -220,7 +220,7 @@ async def announce_test_to_students(db: AsyncSession, test) -> None:
     ]
 
     if student_tokens:
-        asyncio.create_task(notification_service.send_to_tokens(
+        notification_service.spawn(notification_service.send_to_tokens(
             tokens=student_tokens,
             title="New Quiz Available",
             body=(f"A new quiz '{test.title}' is ready — Grade {test.grade} "
@@ -228,7 +228,7 @@ async def announce_test_to_students(db: AsyncSession, test) -> None:
             data={"route": "/student/tests"},
         ))
     if parent_tokens:
-        asyncio.create_task(notification_service.send_to_tokens(
+        notification_service.spawn(notification_service.send_to_tokens(
             tokens=parent_tokens,
             title="New Quiz Available",
             body=(f"A new quiz '{test.title}' was added for your child "

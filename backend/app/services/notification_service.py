@@ -8,6 +8,7 @@ If the env var is empty the service silently skips all sends — this keeps
 local dev and CI working without Firebase credentials.
 """
 
+import asyncio
 import json
 import logging
 from typing import Optional
@@ -48,6 +49,20 @@ def _init() -> bool:
         return False
 
 
+# Background pushes still running. asyncio keeps only a weak reference to a
+# task, so one started with create_task and not held could be collected
+# before it finished, and that push never went out (2026-12-17).
+_running: set = set()
+
+
+def spawn(coro) -> "asyncio.Task":
+    """Start a push in the background and hold it until it finishes."""
+    task = asyncio.create_task(coro)
+    _running.add(task)
+    task.add_done_callback(_running.discard)
+    return task
+
+
 async def send_to_token(
     token: str,
     title: str,
@@ -78,7 +93,9 @@ async def send_to_token(
                 ),
             ),
         )
-        _messaging.send(message)
+        # Off the event loop: the Firebase call blocks on the network, and
+        # held every other request on the server meanwhile (2026-12-17).
+        await asyncio.to_thread(_messaging.send, message)
         return True
     except Exception as exc:
         logger.warning("FCM send_to_token failed: %s", exc)
@@ -124,7 +141,9 @@ async def send_to_tokens(
                     ),
                 ),
             )
-            response = _messaging.send_each_for_multicast(message)
+            # 500 devices a call, seconds each: off the event loop.
+            response = await asyncio.to_thread(
+                _messaging.send_each_for_multicast, message)
             success_count += response.success_count
             if response.failure_count:
                 logger.warning(

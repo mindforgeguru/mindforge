@@ -4080,3 +4080,17 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - the student and parent subject pickers (four; schools can name their own subjects).
   - The other 18 list only grades or roles.
 - **Tests:** 1 source guard: any `DropdownButton(FormField)` whose items show a username or subject must set `isExpanded`. It failed before the fix, listing them. Flutter 491; analyze 34.
+
+### 2026-12-17 — push notifications to a whole school (one fix)
+- **OK:** pushes go out as FCM multicasts of 500, deduplicated per device. Callers start them in the background, so the teacher's request doesn't wait.
+- **Found:**
+  1. `messaging.send` and `send_each_for_multicast` are synchronous network calls made inside the async helpers. A school-wide broadcast (thousands of devices, several 500-batches taking seconds each) froze every request on the server while it sent.
+  2. The six background pushes were started with a bare `asyncio.create_task` and no reference kept. asyncio holds tasks weakly, so a push could be collected mid-send and silently never arrive.
+- **Fix:**
+  - Both sends go through `asyncio.to_thread`.
+  - A new `notification_service.spawn()` holds each background push in a set until it finishes. The six call sites use it: attendance alerts, homework, broadcasts and the realtime fan-out.
+  - The WebSocket manager's own tasks were already held.
+- **Tests:** 2 new; Firebase faked, nothing sent.
+  - 900 devices go out as 2 batches with the loop ticking throughout. The old code got 1 tick in the whole send.
+  - A spawned push with no caller reference survives `gc.collect()` and completes.
+  - Backend 1,274.
