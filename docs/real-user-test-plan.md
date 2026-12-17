@@ -4103,3 +4103,15 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - The PIL, fitz and pptx calls are inside threaded builds (papers, reports, the deck export, the photo clean-up, the deck parse), except the upload PDF check, which opens lazily (0 ms at 400 pages).
   - No sync HTTP or email anywhere.
 - **Today's off-loop work, together:** PDF builds, storage and media, photo and deck parsing, Claude (own pool), DB connections released during AI, and pushes (threaded and held).
+
+### 2026-12-17 — a burst of PDF downloads (one fix)
+- **Found:** downloads are covered only by the global per-user limit (`GLOBAL_MAX_PER_MINUTE`). Since today's moves, the builds ran on the shared default pool (CPUs + 4 threads), which also carries storage and `/api/media`. A burst of slow builds (a Hindi answer key takes ~9 s), whether from a script, an insider or repeated taps, could take every shared thread and stall pictures and uploads server-wide.
+- **Fix:** a new `app/core/cpu_pool.py` holds a 4-thread document pool (`run_cpu`) for:
+  - PDF papers and reports (`_off_loop`);
+  - the deck export;
+  - the photo clean-up;
+  - the deck parse.
+  - Python runs this work one piece at a time anyway, so 4 threads lose nothing, and a burst queues there.
+  - Storage, media and pushes keep the shared pool; Claude has its own.
+  - Three `import asyncio` lines left unused by the move were removed.
+- **Tests:** 1 new: 16 slow builds at once, and a shared-pool call still starts in under 0.2 s. Live: an answer-key download returns a 46 KB PDF. Backend 1,275.

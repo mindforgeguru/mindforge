@@ -2,7 +2,6 @@
 Admin router — all endpoints require admin role.
 """
 
-import asyncio
 import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
@@ -18,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from sqlalchemy import func as sqlfunc
 
+from app.core.cpu_pool import run_cpu
 from app.core.board import BoardError, clean_board
 from app.services.school_branding import school_branding
 from app.core.downloads import attachment
@@ -121,7 +121,7 @@ async def upload_admin_photo(
     """Upload or replace the admin's profile picture."""
     reject_if_oversize(file)
     raw = await file.read()
-    file_bytes, ext = await asyncio.to_thread(validate_and_strip_exif, raw, file.filename or "upload")
+    file_bytes, ext = await run_cpu(validate_and_strip_exif, raw, file.filename or "upload")
     bucket = "mindforge-profiles"
     key = storage_service.profile_object_key(f"profiles/admin/{current_admin.id}", ext)
     await storage_service.upload_file(bucket, key, file_bytes)
@@ -231,7 +231,7 @@ async def upload_school_logo(
     logo. Namespaced by school so one tenant can't overwrite another's."""
     reject_if_oversize(file)
     raw = await file.read()
-    file_bytes, ext = await asyncio.to_thread(validate_and_strip_exif, raw, file.filename or "upload")
+    file_bytes, ext = await run_cpu(validate_and_strip_exif, raw, file.filename or "upload")
     bucket = "mindforge-profiles"
     key = storage_service.profile_object_key(
         f"school/{current_admin.school_id}/logo", ext)
@@ -1149,7 +1149,7 @@ async def admin_upload_teacher_photo(
 
     reject_if_oversize(file)
     raw = await file.read()
-    file_bytes, ext = await asyncio.to_thread(validate_and_strip_exif, raw, file.filename or "upload")
+    file_bytes, ext = await run_cpu(validate_and_strip_exif, raw, file.filename or "upload")
     bucket = "mindforge-profiles"
     key = storage_service.profile_object_key(f"profiles/teacher/{teacher_id}", ext)
     await storage_service.upload_file(bucket, key, file_bytes)
@@ -1755,7 +1755,7 @@ async def upload_qr_code(
     # The same checks as the school logo: an image, under the size cap, EXIF
     # stripped. This took any file of any size.
     reject_if_oversize(file)
-    file_bytes, ext = await asyncio.to_thread(validate_and_strip_exif, await file.read(), file.filename or "upload")
+    file_bytes, ext = await run_cpu(validate_and_strip_exif, await file.read(), file.filename or "upload")
     bucket = "mindforge-profiles"
     # Namespaced by school, and a new name every upload: the old fixed name kept
     # the URL the same, so an app that had cached the old QR kept showing it.

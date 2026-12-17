@@ -15,7 +15,6 @@ teacher can read any presentation; only the period-log writer's own progress
 row is mutated by their period log.
 """
 
-import asyncio
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -28,6 +27,7 @@ from fastapi import (
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cpu_pool import run_cpu
 from app.services.school_branding import school_board
 from app.services.deck_pptx import build_deck_pptx, deck_file_name
 from app.core.downloads import attachment
@@ -566,7 +566,7 @@ async def upload_deck(
 
     # Parse first so a bad deck fails fast without leaving an orphan upload.
     try:
-        slides_payload = await asyncio.to_thread(pptx_service.parse_pptx, data)
+        slides_payload = await run_cpu(pptx_service.parse_pptx, data)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -1211,7 +1211,7 @@ async def download_presentation_pptx(
         raise HTTPException(status_code=409, detail="This presentation has no slides.")
     school_name = (await db.execute(
         select(School.name).where(School.id == pres.school_id))).scalar_one_or_none()
-    data = await asyncio.to_thread(
+    data = await run_cpu(
         build_deck_pptx,
         [{"title": s.title, "body_md": s.body_md, "speaker_notes": s.speaker_notes}
          for s in slides],

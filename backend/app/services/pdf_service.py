@@ -417,7 +417,8 @@ def _off_loop(build):
     """
     @functools.wraps(build)
     async def run(*args, **kwargs):
-        return await asyncio.to_thread(build, *args, **kwargs)
+        from app.core.cpu_pool import run_cpu
+        return await run_cpu(build, *args, **kwargs)
     return run
 
 
