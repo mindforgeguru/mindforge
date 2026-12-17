@@ -4013,3 +4013,9 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Fix:** `await db.commit()` just before each AI call. Nothing is pending at those points, only reads, and loaded rows stay usable.
   - In the test route the commit sits outside the `try` that reports AI failures, so a database error isn't misreported as an AI one.
 - **Tests:** 1 new, all faked. The deck job's transaction has ended when Claude starts; the old code fails this check. Not run live, since each path makes a paid Claude call. Backend 1,269.
+
+### 2026-12-17 — long-lived connections and per-row queries (no fix needed)
+- **WebSocket:** the account check opens its own short session, which closes at once. An open socket holds no database connection.
+- **Per-row queries:** I ran the app in-process inside the container with the role dependency overridden (no tokens, `SENTRY_DSN` blank), counted SQL statements per request, and compared schools 1 and 944, or a 64-submission test with an 8-submission one. 36 list endpoints across admin, teacher, student, parent and presentations: every one makes the same number of queries whatever the row count (1–6, dashboards 14–20). None queries per row.
+- **Noted, not changed:** `GET /teacher/attendance` without `date` returns the grade's whole attendance history. The app always sends a date, so only direct API callers in the same school can reach it.
+- **Probe note:** the first run sent one 422 event to Sentry before I blanked the DSN.
