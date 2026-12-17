@@ -1394,7 +1394,7 @@ async def create_period_log(
         period_number=payload.period_number,
         slides_covered_from=slides_from,
         slides_covered_to=to_idx,
-        notes=payload.notes,
+        notes=(payload.notes or "").strip() or None,
         school_id=current_user.school_id,
     )
     db.add(log)
@@ -1522,7 +1522,7 @@ async def update_period_log(
     if payload.period_number is not None:
         log.period_number = payload.period_number
     if payload.notes is not None:
-        log.notes = payload.notes or None
+        log.notes = payload.notes.strip() or None
     if payload.slides_covered_to is not None:
         to_idx = min(payload.slides_covered_to, pres.total_slides)
         if to_idx < log.slides_covered_from:

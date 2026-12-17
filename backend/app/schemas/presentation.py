@@ -6,6 +6,7 @@ from typing import Annotated, List, Optional
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 from app.core.school_time import school_today
+from app.schemas.bounds import Text
 
 
 # ── Responses ────────────────────────────────────────────────────────────────
@@ -159,7 +160,8 @@ class PresentationPeriodLogCreate(BaseModel):
     period_date: PeriodDate
     period_number: Optional[int] = Field(None, ge=1, le=12)
     slides_covered_to: int = Field(..., ge=0)
-    notes: Optional[str] = Field(None, max_length=1000)
+    # Invisible characters dropped, as in every typed note (QA 2026-12-17).
+    notes: Optional[Text(1000)] = None
 
 
 class PresentationPeriodLogPatch(BaseModel):
@@ -168,7 +170,8 @@ class PresentationPeriodLogPatch(BaseModel):
     period_date: Optional[PeriodDate] = None
     period_number: Optional[int] = Field(None, ge=1, le=12)
     slides_covered_to: Optional[int] = Field(None, ge=0)
-    notes: Optional[str] = Field(None, max_length=1000)
+    # Invisible characters dropped, as in every typed note (QA 2026-12-17).
+    notes: Optional[Text(1000)] = None
 
 
 # ── Pick-from-database flow ──────────────────────────────────────────────────

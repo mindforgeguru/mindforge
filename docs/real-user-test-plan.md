@@ -3585,3 +3585,13 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - **Small fix:** the year was printed as given, so 500 x's made a page-long heading. Fee years are free text up to 20 characters when saved, so the read routes now take at most 20: fee summary, fee structure list, pending-fees report, ledger, and the parent's and student's fee views (422 beyond that). An unknown year of valid length still says plainly that no fee is set.
 - **`/teacher/tests/{id}/pdf-urls`:** still unused by the app (left in place, as decided in an earlier round). Noted: its presigned links point at the internal `http://minio:9000` host, so they wouldn't open from a phone anyway.
 - Backend 1,217 passed.
+
+### 2026-12-17 — presentation period logs (one small fix)
+- **Not probed live:** logging a new period starts an auto-quiz, which is a paid AI call. Read only: the slide range must not go backwards, a 60-second double-tap guard applies, and quizzes are deduplicated by slide range.
+- **Editing a log (checked live on deck 118, snapshot first):**
+  - teacher B → 404, a student → 403, teacher A on the admin's log → 403, wrong presentation id → 404.
+  - Slides below the log's start → 422; 999 is clamped to 32. Period 0 or 13 → 422; a future date or one over a year ago → 422; notes over 1,000 characters → 422; an empty body → 200 with no change.
+  - There's no unique rule on logs, so moving a log onto an already-logged period can't cause a server error.
+- **Small fix:** notes made only of invisible characters (zero-width spaces) were saved and shown as a blank note, and direction-flip characters were kept. Notes now use the shared cleaned-text type (`Text(1000)`) on create and edit, and an empty result is stored as no note. Live: "​​" → no note; "  ok ‮ note " → "ok  note".
+- Logs and teacher progress were restored from the snapshot (0 differences) and the `qa_*` tables dropped.
+- Tests: `test_period_log_notes.py` (3). Backend 1,220 passed.
