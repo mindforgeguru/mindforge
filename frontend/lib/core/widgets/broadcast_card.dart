@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/homework.dart';
 import '../theme/app_theme.dart';
 import '../utils/api_error.dart';
+import 'package:mindforge/core/widgets/link_text.dart';
 
 double _s(BuildContext ctx, double base, {double min = 0, double max = double.infinity}) {
   final w = MediaQuery.of(ctx).size.width;
@@ -127,7 +128,7 @@ class BroadcastCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: _s(context, 4, min: 3, max: 6)),
-          Text(
+          LinkText(
             bc.message,
             style: GoogleFonts.poppins(
               fontSize: _fs(context, 12, min: 11, max: 14),

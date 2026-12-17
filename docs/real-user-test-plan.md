@@ -4044,3 +4044,13 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - test submit and autosave: every server 409 means "already submitted", so showing the stored result is right;
   - homework and timetable: they check a specific error code first.
 - **Fee `paid_at`:** future dates and dates before the minimum year are already refused.
+
+### 2026-12-17 — links typed by teachers (one fix)
+- **Safety:** the app opened exactly one link, the fixed privacy-policy URL. Teacher-typed text was never opened, so a `javascript:` or `intent:` link could not run.
+- **Found (usability):** the homework form's field is labelled "Test Link / Instructions", but students and parents saw it as plain `Text`: not tappable, not even selectable. A long form link had to be retyped by hand.
+- **Fix:** a new `core/widgets/link_text.dart` (`LinkText`) shows selectable text, and `http(s)://` links open in the browser.
+  - Only those two schemes match. Sentence punctuation is left out of the link.
+  - Used for homework descriptions (student, parent), broadcast messages (student screen, parent screen) and `BroadcastCard`.
+  - The one-line dashboard previews stay plain. None of these cards has its own tap action, so selection blocks nothing.
+- **Tests:** 4 new (a link in a sentence; query strings and Hindi; `javascript:`, `file:`, `intent:`, `tel:`, `mailto:`, `www.`, bare `https://` never linked; renders selectable). Flutter 489; analyze 34.
+  - Not checked on the simulator.

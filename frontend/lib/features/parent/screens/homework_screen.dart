@@ -11,6 +11,7 @@ import '../../../core/widgets/shimmer_list.dart';
 import '../providers/parent_provider.dart';
 import '../widgets/parent_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
+import 'package:mindforge/core/widgets/link_text.dart';
 
 // Responsive scale helper — base ref width 390 px
 double _s(BuildContext ctx, double base, {double min = 0, double max = double.infinity}) {
@@ -321,7 +322,7 @@ class _HomeworkCard extends StatelessWidget {
             if (hw.description != null &&
                 hw.description!.isNotEmpty) ...[
               SizedBox(height: _s(context, 6, min: 4, max: 10)),
-              Text(
+              LinkText(
                 hw.description!,
                 style: GoogleFonts.poppins(
                   fontSize: _fs(context, 12, min: 11, max: 14),
@@ -458,7 +459,7 @@ class _BroadcastCard extends StatelessWidget {
               ],
             ),
             SizedBox(height: _s(context, 8, min: 6, max: 12)),
-            Text(
+            LinkText(
               broadcast.message,
               style: GoogleFonts.poppins(
                 fontSize: _fs(context, 13, min: 11, max: 15),
