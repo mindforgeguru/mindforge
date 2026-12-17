@@ -21,6 +21,7 @@ from app.core.security import get_current_teacher
 from app.core.grade_guard import require_grade_offered
 from app.core.upload_scope import checked_chapter, checked_subject
 from app.core.subjects import GRADES, SUBJECTS, normalize_grade, normalize_subject
+from app.core.text_clean import clean_text
 from app.core.upload_utils import reject_if_oversize, validate_document
 from app.models.user import User
 from app.models.database_models import OldTestPaper, ChapterDocument, SyllabusEntry
@@ -247,7 +248,7 @@ async def list_old_test_papers(
     if grade is not None:
         q = q.where(OldTestPaper.grade == grade)
     if subject:
-        q = q.where(OldTestPaper.subject == subject)
+        q = q.where(OldTestPaper.subject == (normalize_subject(subject) or subject))
     q = q.order_by(OldTestPaper.created_at.desc())
     result = await db.execute(q)
     return [_paper_dict(r) for r in result.scalars().all()]
@@ -294,6 +295,7 @@ class OldTestPaperDetails(BaseModel):
     @field_validator("subject")
     @classmethod
     def _subject(cls, v: str) -> str:
+        v = normalize_subject(v) or v
         if v not in SUBJECTS:
             raise ValueError("subject must be one of the app's subjects")
         return v
@@ -301,7 +303,10 @@ class OldTestPaperDetails(BaseModel):
     @field_validator("chapter")
     @classmethod
     def _chapter(cls, v: Optional[str]) -> Optional[str]:
-        v = (v or "").strip() or None
+        # Invisible characters dropped, as in every chapter name: test
+        # generation matches chapters exactly, so "Ch 1" plus a zero-width
+        # space was never picked (QA 2026-12-17).
+        v = clean_text(v or "").strip() or None
         if v is not None and len(v) > 200:
             raise ValueError("chapter must be at most 200 characters")
         return v

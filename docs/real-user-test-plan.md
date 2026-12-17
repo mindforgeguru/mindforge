@@ -3601,3 +3601,13 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
 - **`/teacher/timetable-config`** is the teacher's own school's only; teachers only.
 - **`/student/attendance/class-leaderboard`** is scoped to the student's own school and grade, counts live accounts only and the current year only, skips holidays, and `limit` is 1–20. Attendance has only present/absent, so it can't count "late" differently from the student's own summary.
 - Fee-payment double taps were already covered (idempotency key; J-08).
+
+### 2026-12-17 — the old-test-paper library (one small fix)
+- **Not probed live:** uploading a paper starts an AI scan. A temporary paper row (no file) was used instead and deleted after.
+- **Checked:** teacher B's edit → 404 and B's list doesn't show it; grade 7, an unknown subject and a 201-character chapter → 422; delete → 204, again → 404.
+- **Small fix — hand-typed chapter kept invisible characters.**
+  - "Ch 1" plus a zero-width space was saved as typed. Test generation picks old papers by exact chapter name, so that paper would silently never be used.
+  - The chapter is now cleaned like every other chapter name (`clean_text`), and a chapter of only invisible characters becomes none.
+  - The subject is accepted in any case ("mathematics" → "Mathematics") in the edit and in the list's filter, which had returned nothing for lower case.
+  - No existing local paper or chapter name contains such characters.
+- Tests: `test_old_paper_details.py` (2). Backend 1,222 passed.
