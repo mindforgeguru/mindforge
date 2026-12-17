@@ -18,6 +18,7 @@ import '../providers/admin_provider.dart';
 import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key});
@@ -646,7 +647,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                 prefixIcon: Icon(Icons.person_outline),
                 isDense: true,
               ),
-              inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
+              inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s')), const CodePointLimit(100)],
             ),
 
             const SizedBox(height: 14),

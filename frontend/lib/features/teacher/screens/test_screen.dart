@@ -866,6 +866,7 @@ class _ChapterPicker extends ConsumerWidget {
         ),
       ),
       error: (_, __) => TextField(
+        inputFormatters: const [CodePointLimit(200)],
         decoration: const InputDecoration(labelText: 'Chapter / Topic'),
         onChanged: (v) => onChanged(v.isEmpty ? null : v),
       ),

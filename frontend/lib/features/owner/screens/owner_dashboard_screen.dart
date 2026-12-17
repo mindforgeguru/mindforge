@@ -318,7 +318,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             TextField(
               controller: userCtrl,
               decoration: const InputDecoration(labelText: 'Admin username *'),
-              inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
+              inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s')), const CodePointLimit(100)],
             ),
             const SizedBox(height: 8),
             TextField(

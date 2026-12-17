@@ -15,6 +15,7 @@ import '../widgets/old_paper_details_dialog.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 
 /// Narrower than this, the Knowledge Base tab labels scroll instead of
@@ -572,6 +573,8 @@ class _ChaptersTabState extends ConsumerState<_ChaptersTab> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _chapterCtrl,
+                    inputFormatters: const [CodePointLimit(200)],
+                    buildCounter: codePointCounter(() => _chapterCtrl.text, 200),
                     decoration: const InputDecoration(
                         labelText: 'Chapter Name', isDense: true),
                   ),

@@ -14,6 +14,7 @@ import '../../../core/widgets/shimmer_list.dart';
 import '../providers/presentation_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 class AutoPresentationUploadScreen extends ConsumerWidget {
   const AutoPresentationUploadScreen({super.key});
@@ -538,6 +539,8 @@ class _UploadNewTabState extends ConsumerState<_UploadNewTab> {
         const SizedBox(height: 14),
         TextField(
           controller: _chapterCtrl,
+          inputFormatters: const [CodePointLimit(300)],
+          buildCounter: codePointCounter(() => _chapterCtrl.text, 300),
           enabled: !_submitting,
           decoration: const InputDecoration(
             labelText: 'Chapter name',
@@ -787,6 +790,8 @@ class _UploadDeckTabState extends ConsumerState<_UploadDeckTab> {
         const SizedBox(height: 14),
         TextField(
           controller: _chapterCtrl,
+          inputFormatters: const [CodePointLimit(300)],
+          buildCounter: codePointCounter(() => _chapterCtrl.text, 300),
           enabled: !_submitting,
           decoration: const InputDecoration(
             labelText: 'Chapter / topic name',

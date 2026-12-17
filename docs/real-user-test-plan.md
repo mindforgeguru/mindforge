@@ -3939,3 +3939,14 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - the broadcast title (200).
   - Left alone: email (255) and phone (20), which are ASCII; the 6-digit PIN.
 - **Tidied:** three `flutter/services.dart` imports that were no longer needed. Analyze 34; Flutter 485.
+
+### 2026-12-17 — text fields with no limit at all (one fix)
+- **Swept:** every `TextField`/`TextFormField` with no length limit (37). These are fine without one:
+  - search filters, amounts, codes and PINs;
+  - ASCII bank details: refused by the server with a clear message, rarely typed;
+  - question and option editing: checked server-side per question, with a clear message.
+- **Fix: chapter names and usernames now stop at the server's limit and show a counter in its count.** These are often typed in Hindi.
+  - The deck upload's chapter name (two forms, 300) and the knowledge base's chapter name (200). The 300 is checked only after the chapter file has uploaded.
+  - The test screen's fallback chapter field (200, no counter: it has no controller).
+  - The admin's and owner's username fields (100, alongside the no-spaces rule).
+- **Tests:** Flutter 485; analyze 34.
