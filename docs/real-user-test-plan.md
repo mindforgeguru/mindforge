@@ -3552,3 +3552,16 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - Live: a one-slide deck's file was present after upload, still there after teacher B's delete attempt (404), and gone after teacher A's delete.
   - Local storage still holds 103 older unreferenced presentation files from before the fix (QA data; left alone). Prod may have some too; the fix doesn't sweep old ones.
 - Tests: `test_presentation_delete_file.py` (4). Backend 1,207 passed.
+
+### 2026-12-17 — files left behind; unchecked chapter files on test generation (two fixes)
+- **Mapped:** every place the backend stores a file, against its delete. Profile photos, the logo and payment QRs replace their old file. Database papers, chapters and syllabus files are deleted with their rows. Presentations were fixed in the previous round.
+- **Bug 1 — test generation took any file as a "chapter file".**
+  - `source_files` on `/teacher/tests/generate` had no type, size or count check. The bytes were stored under `sources/…` with whatever extension the filename claimed, then sent to Claude. A non-PDF/image failed only at the AI step, after storage and after the hourly limit was used.
+  - Now checked first, before the hourly limit, storage or the paid call, with the same rules as a database chapter upload: PDF, PNG, JPG or WebP by content (`validate_document`), 25 MB each, at most 3 (the app sends one). The stored name uses the detected type.
+  - Tested with the AI call and storage replaced by stubs that fail if reached: HTML named .pdf → 415, an .exe → 415, 4 files → 422, 26 MB → 413. No live probe (it would risk a paid call); 0 Anthropic calls.
+- **Bug 2 — deleting a test left its files.**
+  - An AI-generated offline test's printed paper and answer key (`offline_tests/{id}/`) and an uploaded chapter file (`sources/…`) stayed in storage after the test was deleted.
+  - Now `delete_test` removes both. A chapter file still used by another test is kept. A storage failure only logs.
+  - Live, with temporary tests copied from fixture 478 and fake files: teacher B's delete → 404 and files kept; teacher A's delete → 204, both PDFs gone and the test's own chapter file gone. A file shared by two tests stayed after the first delete and went with the second. The temporary tests are gone, and student_a's XP is 280.
+- **Not swept:** files orphaned before these fixes. Also, an offline test generated with a chapter file overwrites its link with the printed paper's, so that chapter file is never deleted; left as it is.
+- Tests: `test_generate_source_files.py` (7). Backend 1,214 passed.

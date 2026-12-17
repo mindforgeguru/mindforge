@@ -177,6 +177,14 @@ async def delete_file(bucket: str, key: str):
         raise
 
 
+async def delete_prefix(bucket: str, prefix: str) -> None:
+    """Delete every object under `prefix` (e.g. one test's generated PDFs)."""
+    client = _get_client()
+    for obj in client.list_objects(bucket, prefix=prefix, recursive=True):
+        client.remove_object(bucket_name=bucket, object_name=obj.object_name)
+        logger.info(f"Deleted from MinIO: {bucket}/{obj.object_name}")
+
+
 def profile_object_key(prefix: str, ext: str) -> str:
     """Build an *unguessable* object key for a profile picture.
 

@@ -40,7 +40,7 @@ from app.core.homework_review import locked_absent, review_day, reviewable
 from app.core.chapter_match import chapter_contains, exact_chapter
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
-from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif
+from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif, validate_document
 from app.models.attendance import Attendance, AttendanceStatus
 from app.models.grade import Grade, GradeType
 from app.models.test import Test, TestSubmission, TestType
@@ -1149,6 +1149,11 @@ async def get_tests(
     ]
 
 
+# A chapter file attached when generating a test (the app sends one).
+_MAX_TEST_SOURCE_FILES = 3
+_MAX_TEST_SOURCE_BYTES = 25 * 1024 * 1024
+
+
 @router.post("/tests/generate", response_model=TestResponse, status_code=status.HTTP_201_CREATED)
 async def generate_test(
     title: str = Form(...),
@@ -1240,6 +1245,29 @@ async def generate_test(
     subject = (normalize_subject(subject) or subject).strip()
     if not subject:
         raise HTTPException(status_code=422, detail="Choose a subject.")
+
+    # Uploaded chapter files are checked before the rate limit, storage or the
+    # paid call (QA 2026-12-17). They had no type, size or count check: any
+    # bytes were stored, named by whatever extension the filename claimed, and
+    # sent to Claude. Same rules as a chapter upload to the database.
+    real_sources = [f for f in (source_files or []) if f is not None]
+    if len(real_sources) > _MAX_TEST_SOURCE_FILES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Attach at most {_MAX_TEST_SOURCE_FILES} chapter files.")
+    checked_sources: list = []  # (bytes, ext)
+    for source_file in real_sources:
+        reject_if_oversize(source_file, _MAX_TEST_SOURCE_BYTES)
+        file_bytes = await source_file.read()
+        if not file_bytes:
+            continue
+        if len(file_bytes) > _MAX_TEST_SOURCE_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Each chapter file must be at most {_MAX_TEST_SOURCE_BYTES // (1024 * 1024)} MB.")
+        ext = validate_document(file_bytes, source_file.filename or "", {"pdf", "png", "jpg", "webp"})
+        checked_sources.append((file_bytes, ext))
+
     _AI_GEN_MAX_PER_HOUR = 20
     if await redis_manager.rate_limit(
         f"rate_limit:ai_gen:test:{current_teacher.id}",
@@ -1349,11 +1377,7 @@ async def generate_test(
             params.has_database_context = True
 
     # ── Freshly uploaded source files (legacy path — kept for compatibility) ──
-    for i, source_file in enumerate(source_files or []):
-        file_bytes = await source_file.read()
-        if not file_bytes:
-            continue
-        ext = source_file.filename.rsplit(".", 1)[-1].lower() if source_file.filename else "bin"
+    for i, (file_bytes, ext) in enumerate(checked_sources):
         try:
             storage_key = f"sources/{current_teacher.id}/{datetime.now(timezone.utc).timestamp()}_{i}.{ext}"
             file_url = await storage_service.upload_file(
@@ -1582,6 +1606,34 @@ async def update_test_questions(
     return test
 
 
+
+async def _delete_test_files(db: AsyncSession, test_id: int, source_file_url: Optional[str]) -> None:
+    """Remove the files a deleted test leaves in storage (QA 2026-12-17).
+
+    An offline test's printed paper and answer key live under
+    `offline_tests/{id}/`; a chapter file uploaded when generating it lives
+    under the tests bucket's `sources/`. Both stayed for good after the test
+    was deleted. A file another test still points at is kept. Best-effort: the
+    test is already gone, so a storage hiccup only logs.
+    """
+    try:
+        await storage_service.delete_prefix("mindforge-pdfs", f"offline_tests/{test_id}/")
+    except Exception:
+        logger.warning("Could not delete a deleted test's PDFs.", exc_info=True)
+    # Stored as "bucket/key" (what upload_file returns).
+    bucket, _, key = (source_file_url or "").partition("/")
+    if bucket != settings.MINIO_BUCKET_TESTS or not key.startswith("sources/"):
+        return
+    still_used = (await db.execute(
+        select(Test.id).where(Test.source_file_url == source_file_url).limit(1)
+    )).scalar_one_or_none()
+    if still_used is not None:
+        return
+    try:
+        await storage_service.delete_file(bucket, key)
+    except Exception:
+        logger.warning("Could not delete a deleted test's chapter file.", exc_info=True)
+
 @router.delete("/tests/{test_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_test(
     test_id: int,
@@ -1605,9 +1657,11 @@ async def delete_test(
     await db.execute(delete(Grade).where(Grade.test_id == test_id))
 
     school_id, test_grade = test.school_id, test.grade
+    source_file_url = test.source_file_url
     # Delete the test (submissions cascade via FK)
     await db.delete(test)
     await db.commit()
+    await _delete_test_files(db, test_id, source_file_url)
     # Its XP goes with it (see xp_service.revoke_reference).
     await xp_service.revoke_reference(db, f"test:{test_id}")
 
