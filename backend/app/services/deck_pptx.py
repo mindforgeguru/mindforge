@@ -62,9 +62,37 @@ def deck_file_name(grade, chapter: str) -> str:
 
 # ── Boxes: the app's _slideBlocks, in Python ────────────────────────────────
 
+_CONTROL = re.compile(r"[\x00-\x08\x0e-\x1f\x7f]")
+
+
+def clean(text: str) -> str:
+    """Text as a slide can show it: PowerPoint's soft line break (\\v) and
+    form feed become spaces, other control characters go (python-pptx
+    otherwise writes them as visible "_x000B_")."""
+    return _CONTROL.sub("", (text or "").replace("\v", " ").replace("\f", " "))
+
+
+def _is_table_row(line: str) -> bool:
+    return len(line) > 1 and line.startswith("|") and line.endswith("|")
+
+
+def _table_text(rows: List[str]) -> str:
+    """A markdown table as aligned columns (the skill's compact result
+    table); the |---| rule under the header is dropped."""
+    cells = [[c.strip() for c in r.strip("|").split("|")] for r in rows]
+    cells = [r for r in cells if not all(re.fullmatch(r":?-+:?", c) for c in r if c)]
+    if not cells:
+        return ""
+    n = max(len(r) for r in cells)
+    cells = [r + [""] * (n - len(r)) for r in cells]
+    widths = [max(len(r[k]) for r in cells) for k in range(n)]
+    return "\n".join("   ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip()
+                     for r in cells)
+
+
 def slide_blocks(markdown: str) -> List[dict]:
     blocks: List[dict] = []
-    lines = (markdown or "").strip().split("\n")
+    lines = clean(markdown).strip().split("\n")
     i = 0
     while i < len(lines):
         t = lines[i].rstrip().strip()
@@ -78,6 +106,15 @@ def slide_blocks(markdown: str) -> List[dict]:
             i += 1
             if any(b.strip() for b in body):
                 blocks.append({"kind": kind, "text": "\n".join(body)})
+            continue
+        if _is_table_row(t):
+            rows = []
+            while i < len(lines) and _is_table_row(lines[i].strip()):
+                rows.append(lines[i].strip())
+                i += 1
+            table = _table_text(rows)
+            if table:
+                blocks.append({"kind": "table", "text": table})
             continue
         i += 1
         if not t:
@@ -119,7 +156,7 @@ def _plain(text: str) -> str:
 # ── Layout ──────────────────────────────────────────────────────────────────
 
 def _lines_needed(block: dict, width_in: float, pt: float) -> int:
-    mono = block["kind"] in ("code", "output")
+    mono = block["kind"] in ("code", "output", "table")
     per_char = pt * (0.6 if mono else 0.46) / 72  # inches per character
     per_line = max(8, int(width_in / per_char))
     text = block["text"] if mono else _plain(block["text"])
@@ -134,13 +171,13 @@ def _box_height(block: dict, width: int, pt: float) -> int:
 
 def _column_fit(blocks: List[dict], width: int, pt: int):
     mono_pt = max(11, pt - 2)
-    heights = [_box_height(b, width, mono_pt if b["kind"] in ("code", "output") else pt)
+    heights = [_box_height(b, width, mono_pt if b["kind"] in ("code", "output", "table") else pt)
                for b in blocks]
     return heights, sum(heights) + GAP * max(len(heights) - 1, 0)
 
 
 def _is_tall(block: dict) -> bool:
-    return block["kind"] in ("code", "output") and block["text"].count("\n") >= 5
+    return block["kind"] in ("code", "output", "table") and block["text"].count("\n") >= 5
 
 
 def layout(blocks: List[dict]) -> tuple:
@@ -168,7 +205,8 @@ def layout(blocks: List[dict]) -> tuple:
             break
     tall = [(i, b) for i, b in enumerate(blocks) if _is_tall(b)]
     rest = [(i, b) for i, b in enumerate(blocks) if not _is_tall(b)]
-    if tall and rest:
+    # Pieces of one long program stay in reading order, one column.
+    if tall and rest and not any(b.get("part") for b in blocks):
         right_w = int(full * 0.4)
         left_w = full - right_w - Inches(0.3)
         for pt in SIZES:
@@ -242,24 +280,30 @@ def _box(slide, block: dict, left, top, width, height, pt) -> object:
     bg, fg, font = {
         "code": (CODE_BG, CODE_TEXT, MONO),
         "output": (OUT_BG, OUT_TEXT, MONO),
+        "table": (WHITE, INK, MONO),
         "answer": (ANSWER_BG, INK, BODY),
     }.get(kind, (TINT, INK, BODY))
     _fill(shape, bg)
     if kind == "answer":
         shape.line.color.rgb = YELLOW
         shape.line.width = Pt(2)
+    elif kind == "table":
+        shape.line.color.rgb = INK
+        shape.line.width = Pt(1)
     else:
         shape.line.fill.background()
     tf = shape.text_frame
     tf.word_wrap = True
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
     tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = PAD
-    mono = kind in ("code", "output")
+    mono = kind in ("code", "output", "table")
     size = max(11, pt - 2) if mono else pt
     for n, line in enumerate(block["text"].split("\n")):
         p = tf.paragraphs[0] if n == 0 else tf.add_paragraph()
         p.alignment = PP_ALIGN.LEFT
-        pieces = [(line, False, False, True)] if mono else list(_runs(line))
+        # A table's first row is its header: bold.
+        pieces = ([(line, kind == "table" and n == 0, False, True)] if mono
+                  else list(_runs(line)))
         for piece, b, it, m in pieces:
             r = p.add_run()
             r.text = piece if piece else " "
@@ -333,7 +377,7 @@ def _end_slide(prs, slide_data: dict, label: str, school: Optional[str]) -> None
     band.line.fill.background()
     _text(s, MARGIN, Inches(1.5), W - 2 * MARGIN, Inches(0.6), label,
           font=BODY, pt=13, color=YELLOW, bold=True, caps=True)
-    _text(s, MARGIN, Inches(2.65), W - 2 * MARGIN, Inches(1.9), slide_data.get("title") or "",
+    _text(s, MARGIN, Inches(2.65), W - 2 * MARGIN, Inches(1.9), clean(slide_data.get("title") or ""),
           font=HEAD, pt=48, color=WHITE, bold=True)
     lines = [_plain(b["text"]) for b in slide_blocks(slide_data.get("body_md") or "")
              if b["kind"] not in ("code", "output")]
@@ -347,25 +391,85 @@ def _end_slide(prs, slide_data: dict, label: str, school: Optional[str]) -> None
 
 
 def _notes(slide, slide_data: dict) -> None:
-    notes = (slide_data.get("speaker_notes") or "").strip()
+    notes = clean(slide_data.get("speaker_notes") or "").strip()
     if notes:
         slide.notes_slide.notes_text_frame.text = notes
 
 
-def _content_slide(prs, slide_data: dict, label: str) -> None:
-    s = prs.slides.add_slide(prs.slide_layouts[6])
-    _background(s, PAPER)
-    _text(s, MARGIN, Inches(0.4), W - 2 * MARGIN, Inches(0.35), label,
-          font=BODY, pt=13, color=BLUE, bold=True, caps=True)
-    _text(s, MARGIN, Inches(0.75), W - 2 * MARGIN, Inches(0.9), slide_data.get("title") or "",
-          font=HEAD, pt=30, color=INK, bold=True)
-    blocks = slide_blocks(slide_data.get("body_md") or "")
+MIN_PT = 14
+
+
+def title_pt(title: str) -> int:
+    """30 pt (the skill's 60 px); a long title steps down so it stays in
+    its two lines above the boxes."""
+    n = len(title)
+    return 30 if n <= 120 else 24 if n <= 150 else 20 if n <= 180 else 16
+CHUNK_LINES = 18
+
+
+def _fits(blocks: List[dict], min_pt: int = MIN_PT) -> bool:
+    if not blocks:
+        return True
     pt, places = layout(blocks)
-    ids = []
-    for block, (left, top, width, h) in zip(blocks, places):
-        ids.append(_box(s, block, left, top, width, h, pt).shape_id)
-    _add_timing(s, ids)
-    _notes(s, slide_data)
+    return pt >= min_pt and max(t + h for _, t, _, h in places) <= BODY_BOTTOM
+
+
+def _split_block(block: dict) -> List[dict]:
+    """A program, output or table too long for one slide, in slide-sized
+    pieces (a table repeats its header)."""
+    if block["kind"] not in ("code", "output", "table"):
+        return [block]
+    lines = block["text"].split("\n")
+    if len(lines) <= CHUNK_LINES:
+        return [block]
+    head, body = ([lines[0]], lines[1:]) if block["kind"] == "table" else ([], lines)
+    step = CHUNK_LINES - len(head)
+    return [dict(block, text="\n".join(head + body[k:k + step]), part=True)
+            for k in range(0, len(body), step)]
+
+
+def pages(blocks: List[dict]) -> List[List[dict]]:
+    """The skill: one idea per slide, split rather than shrink. A slide that
+    won't fit at 14 pt continues on the next slide, boxes kept in order."""
+    if _fits(blocks):
+        return [blocks]
+    pieces = [p for b in blocks for p in _split_block(b)]
+    out: List[List[dict]] = [[]]
+    for piece in pieces:
+        if out[-1] and not _fits(out[-1] + [piece]):
+            out.append([])
+        out[-1].append(piece)
+    # Spread the boxes evenly over that many slides when they fit, so one
+    # slide isn't crowded and the last nearly empty (same text size).
+    k = len(out)
+    sizes = [len(pieces) // k + (1 if j < len(pieces) % k else 0) for j in range(k)]
+    even, start = [], 0
+    for n in sizes:
+        even.append(pieces[start:start + n])
+        start += n
+    if all(page and _fits(page) for page in even):
+        return even
+    return out
+
+
+def _content_slide(prs, slide_data: dict, label: str) -> None:
+    title = clean(slide_data.get("title") or "")
+    parts = pages(slide_blocks(slide_data.get("body_md") or ""))
+    for n, blocks in enumerate(parts):
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        _background(s, PAPER)
+        _text(s, MARGIN, Inches(0.4), W - 2 * MARGIN, Inches(0.35), label,
+              font=BODY, pt=13, color=BLUE, bold=True, caps=True)
+        heading = title if n == 0 else f"{title} (continued)"
+        _text(s, MARGIN, Inches(0.75), W - 2 * MARGIN, Inches(0.9), heading,
+              font=HEAD, pt=title_pt(heading), color=INK, bold=True)
+        pt, places = layout(blocks)
+        ids = []
+        for block, (left, top, width, h) in zip(blocks, places):
+            ids.append(_box(s, block, left, top, width, h, pt).shape_id)
+        _add_timing(s, ids)
+        if n == 0:
+            _notes(s, slide_data)
 
 
 def build_deck_pptx(slides: List[dict], *, grade, subject: str, chapter: str,
@@ -373,9 +477,11 @@ def build_deck_pptx(slides: List[dict], *, grade, subject: str, chapter: str,
     """slides: [{title, body_md, speaker_notes}] in order."""
     prs = Presentation()
     prs.slide_width, prs.slide_height = W, H
-    prs.core_properties.title = chapter
-    prs.core_properties.subject = f"{subject} · Grade {grade}"
-    label = " · ".join(x for x in (subject, f"Grade {grade}" if grade else "", chapter) if x)
+    # Document properties allow 255 characters; a chapter name may be 300.
+    prs.core_properties.title = clean(chapter)[:255]
+    prs.core_properties.subject = clean(f"{subject} · Grade {grade}")[:255]
+    label = clean(" · ".join(
+        x for x in (subject, f"Grade {grade}" if grade else "", chapter) if x))
     last = len(slides) - 1
     for n, data in enumerate(slides):
         if n == 0 or (n == last and last > 0):

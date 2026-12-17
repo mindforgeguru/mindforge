@@ -168,3 +168,61 @@ def test_route_refuses_missing_unready_empty_and_students():
     with pytest.raises(HTTPException) as e:
         _get(_DB(), _user(UserRole.student))
     assert e.value.status_code == 403
+
+
+# ── Awkward decks (2026-12-17 stress round) ────────────────────────────────
+
+def _build(slides, **kw):
+    data = build_deck_pptx(slides, grade=kw.get("grade", 8), subject=kw.get("subject", "Maths"),
+                           chapter=kw.get("chapter", "Cubes"))
+    return Presentation(io.BytesIO(data))
+
+
+def _s(title, body, notes=""):
+    return {"title": title, "body_md": body, "speaker_notes": notes}
+
+
+def test_powerpoint_soft_breaks_are_spaces_not_x000b():
+    prs = _build([_s("A", "- a"), _s("T\x0bline", "- one\x0btwo\n- nul\x00here"), _s("E", "- e")])
+    xml = prs.slides[1]._element.xml
+    assert "_x00" not in xml
+    assert "T line" in xml and "one two" in xml and "nulhere" in xml
+
+
+def test_a_300_character_chapter_name_downloads():
+    prs = _build([_s("A", "- a"), _s("B", "- b")], chapter="C" * 300)
+    assert len(prs.core_properties.title) == 255
+
+
+def test_an_overfull_slide_continues_on_the_next():
+    program = "\n".join(f"line {i} = {i}*{i}*{i}" for i in range(40))
+    points = "\n".join(f"- point number {i} with some words to fill a line" for i in range(30))
+    prs = _build([_s("A", "- a"), _s("Big", f"- intro\n```\n{program}\n```"),
+                  _s("Many", points, "notes here"), _s("E", "- e")])
+    titles = [next(sh.text_frame.text for sh in sl.shapes if sh.has_text_frame
+                   and sh.text_frame.text and sh.top > 600000)
+              for sl in list(prs.slides)[1:-1]]
+    assert titles[0] == "Big" and titles[1] == "Big (continued)"
+    assert "Many (continued)" in titles
+    for sl in prs.slides:
+        for sh in sl.shapes:
+            assert sh.top + sh.height <= prs.slide_height
+    # Every line of the program and every point is still there, once.
+    text = "\n".join(sh.text_frame.text for sl in prs.slides for sh in sl.shapes if sh.has_text_frame)
+    assert all(text.count(f"line {i} = ") == 1 for i in range(40))
+    assert all(text.count(f"point number {i} ") == 1 for i in range(30))
+    # Notes stay with the first part only.
+    many = [sl for sl in prs.slides if sl.has_notes_slide
+            and sl.notes_slide.notes_text_frame.text == "notes here"]
+    assert len(many) == 1
+
+
+def test_a_markdown_table_is_one_aligned_box():
+    blocks = slide_blocks("| n | n³ |\n|---|---|\n| 2 | 8 |\n| 10 | 1000 |")
+    assert blocks == [{"kind": "table", "text": "n    n³\n2    8\n10   1000"}]
+
+
+def test_long_titles_step_down():
+    from app.services.deck_pptx import title_pt
+    assert title_pt("Cubes") == 30
+    assert title_pt("x" * 200) == 16

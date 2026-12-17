@@ -1078,19 +1078,54 @@ class _SlideBlock {
   /// The line as written, emphasis included, for bold and code runs.
   final String md;
   final bool bullet;
-  final String kind; // 'text' | 'answer' | 'code' | 'output'
+  final String kind; // 'text' | 'answer' | 'code' | 'output' | 'table'
   const _SlideBlock(this.text, {String? md, this.bullet = false, this.kind = 'text'})
       : md = md ?? text;
 
-  bool get mono => kind == 'code' || kind == 'output';
+  bool get mono => kind == 'code' || kind == 'output' || kind == 'table';
 
   /// A working ladder or long program: Present mode gives it its own column.
   bool get tall => mono && '\n'.allMatches(text).length >= 5;
 }
 
+/// PowerPoint's soft line break and form feed become spaces; other control
+/// characters (from imported decks) go.
+String _cleanText(String s) => s
+    .replaceAll(RegExp(r'[\v\f]'), ' ')
+    .replaceAll(RegExp(r'[\x00-\x08\x0e-\x1f\x7f]'), '');
+
+bool _isTableRow(String t) => t.length > 1 && t.startsWith('|') && t.endsWith('|');
+
+/// A markdown table as aligned columns (the skill's compact result table);
+/// the |---| rule under the header is dropped. Same as the PowerPoint.
+String _tableText(List<String> rows) {
+  var cells = [
+    for (final r in rows)
+      r.substring(1, r.length - 1).split('|').map((c) => c.trim()).toList(),
+  ];
+  final rule = RegExp(r'^:?-+:?$');
+  cells = cells.where((r) => !r.every((c) => c.isEmpty || rule.hasMatch(c))).toList();
+  if (cells.isEmpty) return '';
+  final n = cells.map((r) => r.length).reduce((a, b) => a > b ? a : b);
+  for (final r in cells) {
+    while (r.length < n) {
+      r.add('');
+    }
+  }
+  final widths = [
+    for (var k = 0; k < n; k++)
+      cells.map((r) => r[k].length).reduce((a, b) => a > b ? a : b),
+  ];
+  return cells
+      .map((r) => [for (var k = 0; k < n; k++) r[k].padRight(widths[k])]
+          .join('   ')
+          .trimRight())
+      .join('\n');
+}
+
 List<_SlideBlock> _slideBlocks(String markdown) {
   final blocks = <_SlideBlock>[];
-  final lines = markdown.trim().split('\n');
+  final lines = _cleanText(markdown).trim().split('\n');
   var i = 0;
   while (i < lines.length) {
     final line = lines[i].trimRight();
@@ -1107,6 +1142,16 @@ List<_SlideBlock> _slideBlocks(String markdown) {
       if (body.any((l) => l.trim().isNotEmpty)) {
         blocks.add(_SlideBlock(body.join('\n'), kind: kind));
       }
+      continue;
+    }
+    if (_isTableRow(t)) {
+      final rows = <String>[];
+      while (i < lines.length && _isTableRow(lines[i].trim())) {
+        rows.add(lines[i].trim());
+        i++;
+      }
+      final table = _tableText(rows);
+      if (table.isNotEmpty) blocks.add(_SlideBlock(table, kind: 'table'));
       continue;
     }
     i++;
@@ -1278,6 +1323,10 @@ class _SlideBody extends StatelessWidget {
         bg = _Look.outBg;
         style = _Look.mono(mono, _Look.outText);
         break;
+      case 'table':
+        bg = Colors.white;
+        style = _Look.mono(mono, _Look.ink);
+        break;
       case 'answer':
         bg = _Look.answerBg;
         style = _Look.body(size);
@@ -1289,7 +1338,11 @@ class _SlideBody extends StatelessWidget {
     // The box just revealed wears a thick yellow outline; answers a thin one.
     final Color edge = current
         ? _Look.yellow
-        : (b.kind == 'answer' ? _Look.yellow : Colors.transparent);
+        : b.kind == 'answer'
+            ? _Look.yellow
+            : b.kind == 'table'
+                ? _Look.ink.withValues(alpha: 0.5)
+                : Colors.transparent;
     return Container(
       margin: EdgeInsets.only(bottom: size * 0.5),
       padding: EdgeInsets.symmetric(horizontal: size * 0.8, vertical: size * 0.5),
@@ -1302,7 +1355,20 @@ class _SlideBody extends StatelessWidget {
           // Programs and working keep their lines; scroll sideways if wide.
           ? SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Text(b.text, style: style, softWrap: false),
+              child: b.kind == 'table'
+                  // The header row bold, as in the PowerPoint.
+                  ? Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                            text: b.text.split('\n').first,
+                            style: const TextStyle(fontWeight: FontWeight.w800)),
+                        if (b.text.contains('\n'))
+                          TextSpan(text: b.text.substring(b.text.indexOf('\n'))),
+                      ]),
+                      style: style,
+                      softWrap: false,
+                    )
+                  : Text(b.text, style: style, softWrap: false),
             )
           : Text.rich(
               TextSpan(children: _inlineSpans(b.md, style, mono)),
@@ -1331,7 +1397,7 @@ class _PresentSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = slide['title']?.toString() ?? 'Untitled';
+    final title = _cleanText(slide['title']?.toString() ?? 'Untitled');
     final body = slide['body_md']?.toString() ?? '';
     return ClipRRect(
       borderRadius: BorderRadius.circular(6),
@@ -1402,9 +1468,9 @@ class _SlideCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = slide['title']?.toString() ?? 'Untitled';
+    final title = _cleanText(slide['title']?.toString() ?? 'Untitled');
     final body = slide['body_md']?.toString() ?? '';
-    final notes = slide['speaker_notes']?.toString() ?? '';
+    final notes = _cleanText(slide['speaker_notes']?.toString() ?? '');
     // The cover and closing slides are dark, as in the skill and the PowerPoint.
     final dark = index == 0 || index == total - 1;
     final fg = dark ? Colors.white : _Look.ink;

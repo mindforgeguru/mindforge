@@ -165,4 +165,33 @@ void main() {
         (c) => c.color == const Color(0xFF1B2A41));
     expect(cover, isNotEmpty);
   });
+
+  testWidgets('a markdown table is one aligned box; PowerPoint soft breaks are spaces',
+      (t) async {
+    await t.pumpWidget(const MaterialApp(
+      home: FullscreenSlideOverlay(
+        slides: [
+          {'title': 'Cover', 'body_md': '- x'},
+          {
+            'title': 'Cubes\vtable',
+            'body_md': '- Learn\vthese\n| n | n³ |\n|---|---|\n| 2 | 8 |\n| 10 | 1000 |',
+          },
+          {'title': 'End', 'body_md': '- y'},
+        ],
+        initialIndex: 1,
+        accentColor: Colors.blue,
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('Cubes table'), findsOneWidget);
+    expect(find.text('Learn these'), findsOneWidget);
+    expect(find.text('n    n³\n2    8\n10   1000'), findsOneWidget);
+    expect(find.textContaining('---'), findsNothing);
+    // Two boxes, two clicks: the point, then the whole table.
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(_opacityOf(t, '10   1000'), 1);
+    expect(find.textContaining('Slide 2 of 3'), findsWidgets);
+  });
 }

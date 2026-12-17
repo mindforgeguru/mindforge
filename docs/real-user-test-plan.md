@@ -3778,3 +3778,33 @@ The slide card and Present mode now match the PowerPoint download. The page arou
 - **On the SE simulator:** checked the cover and slide 2 inline. In Present mode turned sideways, slide 2 showed label and title first; three taps flew in three boxes, the newest with the yellow outline.
   - Fonts load at run time through google_fonts, as Poppins already did.
 - **Tests:** one new widget test checks the label, that the ladder sits in a right column with the rest on the left, that bold is a real bold run, and that the cover is dark ink. Flutter 479; analyze 34.
+
+### 2026-12-17 — stress round: awkward decks through the PowerPoint download (five fixes)
+Sessions 3–5 of the plan still wait on the user (Railway login, Apple enrollment, HTTPS staging), so this round pushed 17 awkward decks through `build_deck_pptx`:
+- one-slide, two-slide and 100-slide decks;
+- empty bodies and empty titles;
+- Hindi, Arabic and emoji;
+- a 40-line program, 30 points, a 3,000-character line and a 600-character word;
+- a markdown table, an unclosed fence, empty fences;
+- a 300-character chapter name and a 200-character title;
+- a teacher's own .pptx imported and exported again.
+
+Where it mattered, I rendered the result through Microsoft PowerPoint (export to PDF) to look at it.
+- **Fix: a chapter name over 255 characters made the download fail with a 500.**
+  - Document properties cap at 255 characters; chapter names may be 300.
+  - Now capped at 255.
+- **Fix: PowerPoint's soft line break showed as literal "_x000B_" text.**
+  - Example: "one_x000B_two". Other control characters (e.g. NUL) showed the same way.
+  - Soft breaks and form feeds are now spaces; other control characters are dropped. Done in both the export and the app.
+- **Fix: overfull slides ran off the bottom.**
+  - A 40-line program reached 10.3 in on a 7.5 in slide; 30 points reached 20 in.
+  - The skill says split rather than shrink, so a slide that won't fit at 14 pt now continues on "… (continued)" slides.
+  - Long programs split every 18 lines (a table repeats its header), the boxes are spread evenly over the slides (8, 8, 7, 7), and notes stay with the first part.
+  - Pieces of one program stay in one column. The first try put the last piece left of the middle piece; seen in PowerPoint, fixed.
+  - Deck 153 is unchanged: 76 slides, 379 clicks.
+  - The app still shrinks such a slide to fit rather than splitting it.
+- **Fix: a markdown table came out as one box per row, including the `|---|---|` rule.** This happened in the PowerPoint and in the app.
+  - It is now one aligned box with a bold header, framed in ink, in both.
+- **Fix: a long title wrapped over the boxes.** It now steps down from 30 to 24, 20 or 16 pt by length.
+- **Known limit, unchanged:** table columns line up exactly only where JetBrains Mono is installed; PowerPoint for Mac uses Calibri.
+- **Tests:** `test_deck_pptx.py` 14 (5 new); one new Present-mode widget test (table, soft breaks). Backend 1,258; Flutter 480; analyze 34.
