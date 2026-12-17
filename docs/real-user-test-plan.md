@@ -3918,3 +3918,14 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - Left as they were: the 6-digit PIN fields; the board name (its server rule counts letters); special instructions (the server allows 6,000).
   - English text counts the same as before.
 - **Tests:** 2 new widget tests (Hindi stops at 12 code points; the counter keeps up for an `onChanged` field). Flutter 485; analyze 34.
+
+### 2026-12-17 — request limits against column sizes (one fix)
+- **Method:** for every Create/Update/Patch/Request schema, I compared each text field's limit, including limits nested in `Optional[...]`, with the VARCHAR size of the column it writes.
+- **Fields with no declared limit, tried directly with over-long values:**
+  - Refused by their own validators: school name (200), username (100), phone (7–15 digits), email.
+  - `TestCreate` and `TestUpdate` titles accept 400 characters against a 300 column, but no route uses those schemas (generation and edits have their own checks).
+- **Fix: a school slug the owner types had no length limit; `schools.slug` is VARCHAR(80).**
+  - The auto-made slug stops at 70, but a typed one went to the database and would come back as a 500.
+  - Now refused at 81+ with "Slug must be at most 80 characters."
+  - Not probed live, because a request that gets through creates a school.
+- **Tests:** 1 new. Backend 1,264.

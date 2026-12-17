@@ -83,6 +83,10 @@ class SchoolCreate(BaseModel):
         v = v.strip().lower()
         if v and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", v):
             raise ValueError("Slug may contain lowercase letters, numbers and hyphens only.")
+        # schools.slug is VARCHAR(80): a longer slug reached the database and
+        # came back as a 500 (2026-12-17).
+        if len(v) > 80:
+            raise ValueError("Slug must be at most 80 characters.")
         return v or None
 
 

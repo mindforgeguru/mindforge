@@ -116,3 +116,13 @@ def test_lookalike_refusal_names_the_existing_school():
     with pytest.raises(HTTPException) as exc:
         _refuse_duplicate_name("qa-spaces", ["QA Spaces"])
     assert "'QA Spaces'" in exc.value.detail
+
+
+def test_a_slug_longer_than_its_column_is_refused():
+    import pytest
+    from pydantic import ValidationError
+    from app.schemas.school import SchoolCreate
+    base = dict(name="Sunrise School", admin_username="admin_x", admin_mpin="482913")
+    assert SchoolCreate(slug="s" * 80, **base).slug == "s" * 80
+    with pytest.raises(ValidationError, match="at most 80"):
+        SchoolCreate(slug="s" * 81, **base)
