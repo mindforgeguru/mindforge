@@ -3881,3 +3881,17 @@ I copied the real paper (test 696: 17 questions, 24 marks, choices 2 of 3 short 
   - A student who answered every spare question still can't be given more than the paper's maximum.
 - Not run live: a save notifies the fixture students and parents. The route was hardened in earlier rounds (row lock against double taps, finite bounded marks, clearing a mark).
 - The unblocked areas around today's features are now covered. What remains in the plan waits on the user: Railway login (session 3), Apple enrollment (4) and HTTPS staging (5).
+
+### 2026-12-17 — Present mode splits crowded slides like the PowerPoint (one fix)
+- **Measured (sideways phone, 667x375):** a normal slide's text line was 12.8 px. A 30-point slide shrank to 4.2 px, unreadable. A 40-line program was about 5 px a line.
+  - The PowerPoint download already splits such slides (round 801fef8). Present mode used `FittedBox(scaleDown)`, which shrinks without limit.
+- **Fix:** Present mode now pages a crowded slide the way the PowerPoint does.
+  - It uses the same estimate (0.46 em, 0.6 em mono) and allows up to 70% shrink; beyond that the slide splits.
+  - Long programs split every 18 lines; a table repeats its header and rule.
+  - Boxes are spread evenly over the pages, and a split slide stays in one column so pieces keep their order.
+  - The parts are titled "… (continued)", keep the deck's own numbering ("Slide 2 of 3" on every part), and the notes stay on the first part.
+  - Each box now carries its source markdown, which is what makes this possible.
+  - After: 30 points are 15.7–18 px over 4 pages; 12 long points are twice their old size. Normal slides and the code-beside-points layout are unchanged.
+  - Deck 153, all 76 slides through Present mode: no "(continued)" pages, the same as its PowerPoint.
+- **Not changed:** the small slide cards on the deck screen (a preview) still shrink to fit.
+- **Tests:** 2 new widget tests (split and numbering; a normal slide isn't split). Flutter 483; analyze 34.

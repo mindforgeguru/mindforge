@@ -194,4 +194,66 @@ void main() {
     expect(_opacityOf(t, '10   1000'), 1);
     expect(find.textContaining('Slide 2 of 3'), findsWidgets);
   });
+
+  testWidgets('a crowded slide continues on "(continued)" pages, numbered as one slide',
+      (t) async {
+    final points = List.generate(30, (i) => '- point number $i with some words to fill a line');
+    await t.pumpWidget(MaterialApp(
+      home: FullscreenSlideOverlay(
+        slides: [
+          {'title': 'Cover', 'body_md': '- x'},
+          {'title': 'Many', 'body_md': points.join('\n'), 'speaker_notes': 'say this once'},
+          {'title': 'End', 'body_md': '- y'},
+        ],
+        initialIndex: 1,
+        accentColor: Colors.blue,
+      ),
+    ));
+    await t.pumpAndSettle();
+    final seen = <String>{};
+    final titles = <String>[];
+    var notesPages = 0;
+    for (var k = 0; k < 60 && find.text('End').evaluate().isEmpty; k++) {
+      expect(find.textContaining('Slide 2 of 3'), findsOneWidget);
+      final title = find.textContaining('Many').evaluate().isEmpty
+          ? null
+          : (find.textContaining('Many').evaluate().first.widget as Text).data!;
+      if (title != null && (titles.isEmpty || titles.last != title || seen.isEmpty)) {
+        if (titles.isEmpty || titles.last != title) titles.add(title);
+      }
+      for (var i = 0; i < 30; i++) {
+        if (find.textContaining('point number $i ', findRichText: true).evaluate().isNotEmpty) {
+          seen.add('$i');
+        }
+      }
+      await t.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await t.pumpAndSettle();
+      if (find.text('say this once').evaluate().isNotEmpty) notesPages++;
+      await t.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pumpAndSettle();
+    }
+    expect(seen.length, 30);
+    expect(titles.first, 'Many');
+    expect(titles.skip(1), everyElement('Many (continued)'));
+    expect(titles.length, greaterThan(1));
+    expect(find.textContaining('Slide 3 of 3'), findsOneWidget);
+    expect(notesPages, greaterThan(0));
+  });
+
+  testWidgets('a normal slide is not split', (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: FullscreenSlideOverlay(slides: _slides, initialIndex: 1, accentColor: Colors.blue),
+    ));
+    await t.pumpAndSettle();
+    for (var k = 0; k < 3; k++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pumpAndSettle();
+    }
+    expect(find.textContaining('(continued)'), findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Slide 3 of 3'), findsOneWidget);
+  });
 }

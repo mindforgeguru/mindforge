@@ -861,17 +861,35 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
   // Speaker notes stay off the projected slide unless the teacher shows them.
   bool _notes = false;
 
-  int _boxes(int i) =>
-      _slideBlocks(widget.slides[i]['body_md']?.toString() ?? '').length;
+  // What the pages show: each slide, or a crowded one in "(continued)"
+  // parts; _of[page] is the deck's own slide number for the counter.
+  late final List<Map<String, dynamic>> _pages;
+  late final List<int> _of;
 
-  bool _animated(int i) => i != 0 && i != widget.slides.length - 1;
+  int _boxes(int i) =>
+      _slideBlocks(_pages[i]['body_md']?.toString() ?? '').length;
+
+  bool _animated(int i) => i != 0 && i != _pages.length - 1;
 
   int _revealOf(int i) => _animated(i) ? (_shown[i] ?? 0) : _boxes(i);
 
   @override
   void initState() {
     super.initState();
-    _idx = widget.initialIndex;
+    final last = widget.slides.length - 1;
+    _pages = [];
+    _of = [];
+    var start = 0;
+    for (var i = 0; i < widget.slides.length; i++) {
+      // The cover and closing slides show everything at once: never split.
+      final parts = (i == 0 || i == last)
+          ? [widget.slides[i]]
+          : _presentPages(widget.slides[i]);
+      if (i == widget.initialIndex) start = _pages.length;
+      _pages.addAll(parts);
+      _of.addAll(List.filled(parts.length, i));
+    }
+    _idx = start;
     _ctrl = PageController(initialPage: _idx);
   }
 
@@ -892,7 +910,7 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
   }
 
   void _go(int delta) {
-    final target = (_idx + delta).clamp(0, widget.slides.length - 1);
+    final target = (_idx + delta).clamp(0, _pages.length - 1);
     if (target == _idx) return;
     // Going forward a slide starts with its boxes hidden; going back shows
     // the slide as it was left, complete.
@@ -938,7 +956,7 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final total = widget.slides.length;
+    final total = _pages.length;
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -971,7 +989,7 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
                               child: FittedBox(
                                 fit: BoxFit.contain,
                                 child: _PresentSlide(
-                                  slide: widget.slides[i],
+                                  slide: _pages[i],
                                   label: widget.label,
                                   dark: !_animated(i),
                                   reveal: _revealOf(i),
@@ -984,7 +1002,7 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
                     ),
                     // Speaker notes sit under the slide, only when asked for.
                     if (_notes &&
-                        (widget.slides[_idx]['speaker_notes']?.toString() ?? '')
+                        (_pages[_idx]['speaker_notes']?.toString() ?? '')
                             .trim()
                             .isNotEmpty)
                       Container(
@@ -997,7 +1015,7 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
                         ),
                         child: SingleChildScrollView(
                           child: Text(
-                            widget.slides[_idx]['speaker_notes'].toString(),
+                            _pages[_idx]['speaker_notes'].toString(),
                             style: _Look.body(13, color: Colors.white70),
                           ),
                         ),
@@ -1054,7 +1072,7 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
                 bottom: 16, left: 0, right: 0,
                 child: Center(
                   child: Text(
-                    'Slide ${_idx + 1} of $total   ·   tap, → or Space for the next box   ·   N for notes   ·   Esc to exit',
+                    'Slide ${_of[_idx] + 1} of ${widget.slides.length}   ·   tap, → or Space for the next box   ·   N for notes   ·   Esc to exit',
                     style: GoogleFonts.poppins(
                       fontSize: 12, color: Colors.white60,
                     ),
@@ -1079,8 +1097,14 @@ class _SlideBlock {
   final String md;
   final bool bullet;
   final String kind; // 'text' | 'answer' | 'code' | 'output' | 'table'
-  const _SlideBlock(this.text, {String? md, this.bullet = false, this.kind = 'text'})
-      : md = md ?? text;
+
+  /// The markdown it came from, so Present mode can move it to a
+  /// "(continued)" page.
+  final String src;
+  const _SlideBlock(this.text,
+      {String? md, this.bullet = false, this.kind = 'text', String? src})
+      : md = md ?? text,
+        src = src ?? text;
 
   bool get mono => kind == 'code' || kind == 'output' || kind == 'table';
 
@@ -1140,7 +1164,9 @@ List<_SlideBlock> _slideBlocks(String markdown) {
       }
       i++; // the closing fence (or the end)
       if (body.any((l) => l.trim().isNotEmpty)) {
-        blocks.add(_SlideBlock(body.join('\n'), kind: kind));
+        blocks.add(_SlideBlock(body.join('\n'),
+            kind: kind,
+            src: '```${kind == 'output' ? 'output' : ''}\n${body.join('\n')}\n```'));
       }
       continue;
     }
@@ -1151,7 +1177,9 @@ List<_SlideBlock> _slideBlocks(String markdown) {
         i++;
       }
       final table = _tableText(rows);
-      if (table.isNotEmpty) blocks.add(_SlideBlock(table, kind: 'table'));
+      if (table.isNotEmpty) {
+        blocks.add(_SlideBlock(table, kind: 'table', src: rows.join('\n')));
+      }
       continue;
     }
     i++;
@@ -1169,7 +1197,7 @@ List<_SlideBlock> _slideBlocks(String markdown) {
     final plain = _plainInline(text);
     final answer = RegExp(r'^answer\b', caseSensitive: false).hasMatch(plain);
     blocks.add(_SlideBlock(plain,
-        md: text, bullet: bullet, kind: answer ? 'answer' : 'text'));
+        md: text, bullet: bullet, kind: answer ? 'answer' : 'text', src: t));
   }
   return blocks;
 }
@@ -1233,6 +1261,123 @@ class _Look {
 
   static TextStyle label(double size, Color color) => GoogleFonts.nunitoSans(
       fontSize: size, color: color, fontWeight: FontWeight.w800, letterSpacing: 0.6);
+}
+
+// ── Present mode: a crowded slide continues on the next page ───────────────
+// The slides skill splits rather than shrinks, and the PowerPoint download
+// does (deck_pptx.pages). Present mode used to shrink such a slide to fit:
+// 30 points came out a third of normal size, unreadable (2026-12-17). The
+// estimate below is the PowerPoint's: 0.46 em a character, 0.6 em in mono.
+
+const double _presentSize = 20;
+const double _presentWidth = 874;
+// Shrinking to 70% is fine (the PowerPoint's 14 of 20 pt); beyond, split.
+const double _minScale = 0.7;
+const int _chunkLines = 18;
+
+double _blockHeight(_SlideBlock b, double width) {
+  const size = _presentSize;
+  final double lines;
+  if (b.mono) {
+    lines = '\n'.allMatches(b.text).length + 1.0;
+  } else {
+    final perLine = ((width - size * 1.6) / (size * 0.46)).floor().clamp(1, 1000);
+    lines = b.text
+        .split('\n')
+        .fold<double>(0, (n, l) => n + ((l.length / perLine).ceil().clamp(1, 1000)));
+  }
+  final lineHeight = b.mono ? (size - 2) * 1.4 : size * 1.35;
+  return lines * lineHeight + size * 1.0 + 3 + size * 0.5;
+}
+
+double _bodyHeight(List<_SlideBlock> blocks, {required bool columns}) {
+  double stack(Iterable<_SlideBlock> bs, double w) =>
+      bs.fold(0.0, (h, b) => h + _blockHeight(b, w));
+  final tall = blocks.where((b) => b.tall);
+  final rest = blocks.where((b) => !b.tall);
+  if (columns && tall.isNotEmpty && rest.isNotEmpty) {
+    const w = _presentWidth - _presentSize * 1.1;
+    final l = stack(rest, w * 0.6), r = stack(tall, w * 0.4);
+    return l > r ? l : r;
+  }
+  return stack(blocks, _presentWidth);
+}
+
+/// Room for the body under the label and a title of `title`'s length.
+double _bodyRoom(String title) {
+  final titleLines = ((title.length * 0.5 * 30) / _presentWidth).ceil().clamp(1, 4);
+  return 540 - 29 - 22 - 17 - 6 - titleLines * 36 - 18;
+}
+
+bool _fitsPage(List<_SlideBlock> blocks, String title, {required bool columns}) =>
+    blocks.isEmpty ||
+    _bodyHeight(blocks, columns: columns) * _minScale <= _bodyRoom(title);
+
+/// A long program, output or table in slide-sized pieces (a table repeats
+/// its header row).
+List<_SlideBlock> _splitBlock(_SlideBlock b) {
+  if (!b.mono) return [b];
+  final lines = b.text.split('\n');
+  if (lines.length <= _chunkLines) return [b];
+  final srcLines = b.kind == 'table' ? b.src.split('\n') : null;
+  final out = <_SlideBlock>[];
+  if (srcLines != null) {
+    // The header and its |---| rule lead every piece.
+    final head = srcLines.take(2).toList();
+    final rows = srcLines.skip(2).toList();
+    for (var k = 0; k < rows.length; k += _chunkLines - 1) {
+      final chunk = [...head, ...rows.skip(k).take(_chunkLines - 1)];
+      out.add(_slideBlocks(chunk.join('\n')).first);
+    }
+    return out;
+  }
+  final fence = b.kind == 'output' ? 'output' : '';
+  for (var k = 0; k < lines.length; k += _chunkLines) {
+    final chunk = lines.skip(k).take(_chunkLines).join('\n');
+    out.add(_SlideBlock(chunk, kind: b.kind, src: '```$fence\n$chunk\n```'));
+  }
+  return out;
+}
+
+/// A slide as Present mode shows it: itself, or in parts that each fit.
+List<Map<String, dynamic>> _presentPages(Map<String, dynamic> slide) {
+  final title = _cleanText(slide['title']?.toString() ?? 'Untitled');
+  final blocks = _slideBlocks(slide['body_md']?.toString() ?? '');
+  if (_fitsPage(blocks, title, columns: true)) return [slide];
+  final cont = '$title (continued)';
+  final pieces = [for (final b in blocks) ..._splitBlock(b)];
+  final out = <List<_SlideBlock>>[[]];
+  for (final p in pieces) {
+    if (out.last.isNotEmpty &&
+        !_fitsPage([...out.last, p], out.length == 1 ? title : cont, columns: false)) {
+      out.add([]);
+    }
+    out.last.add(p);
+  }
+  // Spread the boxes evenly over that many pages when they fit.
+  final k = out.length;
+  final even = <List<_SlideBlock>>[];
+  var start = 0;
+  for (var j = 0; j < k; j++) {
+    final n = pieces.length ~/ k + (j < pieces.length % k ? 1 : 0);
+    even.add(pieces.sublist(start, start + n));
+    start += n;
+  }
+  final pages = even.asMap().entries.every((e) => e.value.isNotEmpty &&
+          _fitsPage(e.value, e.key == 0 ? title : cont, columns: false))
+      ? even
+      : out;
+  return [
+    for (var n = 0; n < pages.length; n++)
+      {
+        ...slide,
+        'title': n == 0 ? title : cont,
+        'body_md': pages[n].map((b) => b.src).join('\n'),
+        if (n > 0) 'speaker_notes': '',
+        // Pieces of one program stay in reading order, one column.
+        '_one_column': true,
+      },
+  ];
 }
 
 class _SlideBody extends StatelessWidget {
@@ -1438,7 +1583,7 @@ class _PresentSlide extends StatelessWidget {
                     markdown: body,
                     reveal: reveal,
                     size: 20,
-                    columns: true,
+                    columns: slide['_one_column'] != true,
                     dark: dark,
                   ),
                 ),
