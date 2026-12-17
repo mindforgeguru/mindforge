@@ -4054,3 +4054,7 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - The one-line dashboard previews stay plain. None of these cards has its own tap action, so selection blocks nothing.
 - **Tests:** 4 new (a link in a sentence; query strings and Hindi; `javascript:`, `file:`, `intent:`, `tel:`, `mailto:`, `www.`, bare `https://` never linked; renders selectable). Flutter 489; analyze 34.
   - Not checked on the simulator.
+- **Follow-up (same day):** 1 more test.
+  - Tapping the link calls the platform launcher with exactly `https://forms.gle/AbC123`, without the trailing full stop, in external-browser mode.
+  - The plain text around it has no tap handler.
+  - The test fires the span's recognizer, since `tapOnText` can't see inside `SelectableText`. Flutter 490.
