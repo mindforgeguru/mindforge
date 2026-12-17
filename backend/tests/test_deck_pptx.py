@@ -226,3 +226,12 @@ def test_long_titles_step_down():
     from app.services.deck_pptx import title_pt
     assert title_pt("Cubes") == 30
     assert title_pt("x" * 200) == 16
+
+
+def test_hindi_chapter_names_its_download_but_not_its_storage_key():
+    from app.core.paper_files import paper_file_base
+    assert deck_file_name(8, "घन और घनमूल") == "grade-8_घन-और-घनमूल_presentation.pptx"
+    assert paper_file_base(8, "घन और घनमूल") == "grade-8_घन-और-घनमूल_test"
+    assert paper_file_base(8, "घन और घनमूल", ascii_only=True) == "grade-8_paper_test"
+    assert paper_file_base(8, "Café Test") == "grade-8_café_test"
+    assert paper_file_base(8, "Refraction of Light", ascii_only=True) == "grade-8_refraction-of-light_test"

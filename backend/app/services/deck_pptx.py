@@ -55,7 +55,7 @@ SIZES = (20, 18, 16, 15, 14, 13, 12)
 
 def deck_file_name(grade, chapter: str) -> str:
     """"grade-8_cubes-and-cube-roots_presentation.pptx" (the skill's 3b)."""
-    name = slugify(chapter)[:80].rstrip("-") or "chapter"
+    name = slugify(chapter, any_script=True)[:80].rstrip("-") or "chapter"
     prefix = f"grade-{grade}_" if grade else ""
     return f"{prefix}{name}_presentation.pptx"
 

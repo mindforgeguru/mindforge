@@ -13,4 +13,11 @@ void main() {
   test('a slash in the title cannot make a folder', () {
     expect(paperFileName(9, 'Light / Optics'), 'grade-9_light-optics_test.pdf');
   });
+
+  test('a Hindi or Gujarati title keeps its words, as the server names it', () {
+    expect(paperFileName(8, 'घन और घनमूल'), 'grade-8_घन-और-घनमूल_test.pdf');
+    expect(paperFileName(8, 'ઘન અને ઘનમૂળ'), 'grade-8_ઘન-અને-ઘનમૂળ_test.pdf');
+    expect(paperFileName(8, 'Café Test'), 'grade-8_café_test.pdf');
+    expect(paperFileName(8, 'Light 🌈'), 'grade-8_light_test.pdf');
+  });
 }

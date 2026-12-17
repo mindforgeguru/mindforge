@@ -1498,7 +1498,7 @@ async def generate_test(
                 time_limit_minutes=params.time_limit_minutes or 0,
                 school=school, choices=choices,
             )
-            base = paper_file_base(grade, title)
+            base = paper_file_base(grade, title, ascii_only=True)
             pdf_key = f"offline_tests/{test.id}/{base}.pdf"
             pdf_url = await storage_service.upload_file("mindforge-pdfs", pdf_key, pdf_bytes)
             test.source_file_url = pdf_url

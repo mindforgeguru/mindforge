@@ -9,7 +9,8 @@ String paperFileBase(int? grade, String title) {
   var chapter = title
       .toLowerCase()
       .trim()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      // Letters of any script stay (a Hindi title was named "paper").
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
   if (chapter.length > 80) chapter = chapter.substring(0, 80);
   chapter = chapter.replaceAll(RegExp(r'-+$'), '');

@@ -3850,3 +3850,15 @@ I also put 13 board names through the custom-board check.
 - **Fix: after saving a board, the app repeated what was typed rather than what was saved.** For example, "cbse" typed under Other stayed under Other.
   - It now shows the server's tidied name and selects the right chip.
 - **Tests:** 1 new (it fails without the fix). Backend 1,262; Flutter 480; analyze 34.
+
+### 2026-12-17 — what teachers see: refusals, web download, file names (one fix)
+- **OK: refusal messages.** `apiErrorMessage` shows the server's sentence, including the first Pydantic message of a 422, without the "Value error," prefix.
+- **OK: PowerPoint download on the web.**
+  - The built-in Chromium has no Web Share API, and Chrome over HTTPS won't share .pptx (it isn't on Chrome's list of shareable file types).
+  - In both cases share_plus takes its default download fallback, so a web teacher gets a normal download named from the server.
+- **Fix: a Hindi or Gujarati chapter or title lost its name on download.** Every such deck was "grade-8_chapter_presentation.pptx" and every paper "grade-8_paper_test.pdf", so downloads piled up as "(1)", "(2)".
+  - Download names now keep letters of any script ("grade-8_घन-और-घनमूल_presentation.pptx"), and accents stay ("café", was "caf").
+  - The app's own copy of the paper-name rule matches.
+  - Storage keys stay ASCII (`ascii_only=True`), so stored URLs and the media proxy are unchanged.
+  - The header's ASCII fallback for old clients is crude; the app reads the UTF-8 `filename*` first.
+- **Tests:** backend 1,263 (+1); Flutter 481 (+1); analyze 34.
