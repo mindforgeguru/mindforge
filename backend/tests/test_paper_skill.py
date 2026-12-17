@@ -65,6 +65,17 @@ def test_paper_total_counts_only_attempted():
     assert paper_total(qs, offline=False) == 4 + 12 + 25
 
 
+def test_section_from_instructions_without_attempt_any_uses_the_skill_rule():
+    # Form asked for no long answers; the instructions did; the AI sent 5
+    # with no "attempt_any". The skill's n of n+2 is 3 of 5, not 4 of 5.
+    p = _params(long_answer_count=0, instructions="Add five long answers.")
+    qs = [{"type": "long_answer"} for _ in range(5)]
+    assert paper_choices(p, qs) == {"short_answer": 3, "long_answer": 3}
+    # true is not a number.
+    qs = [{"type": "long_answer", "attempt_any": True} for _ in range(5)]
+    assert paper_choices(p, qs)["long_answer"] == 3
+
+
 def test_unequal_choice_marks_total_is_the_best_a_student_can_score():
     # Long answers 6, 4, 4, 4 marks, attempt any 2: a student who picks the
     # 6 can score 10, and marks entry refuses more than the total (2026-12-17).
@@ -179,6 +190,9 @@ def test_section_heading_never_ends_a_page():
         for pdf in (pdf_service.generate_offline_test_pdf(qs(n), "T", grade=9, subject="S", school=school, choices=ch),
                     pdf_service.generate_answer_key_pdf(qs(n), "T", grade=9, subject="S", school=school, choices=ch)):
             doc = fitz.open(stream=asyncio.run(pdf), filetype="pdf")
+            # And no section is pushed to a page of its own: these fit on 2
+            # (the first fix nested one KeepTogether in another: 4+ pages).
+            assert doc.page_count == 2, (n, doc.page_count)
             for page in list(doc)[:-1]:
                 lines = [l for l in page.get_text().split("\n") if l.strip() and "Test School" not in l]
                 assert not lines[-1].startswith(("Section", "Attempt")), (n, lines[-2:])

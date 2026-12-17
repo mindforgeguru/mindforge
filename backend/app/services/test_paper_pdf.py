@@ -287,7 +287,13 @@ def _keep_heading_with_first(story: list, start: int) -> None:
     """A section's heading (and its "Attempt …" line) moves to the next page
     with its first question instead of being left alone at the bottom of a
     page (found 2026-12-17: 16 of 60 test layouts)."""
-    story[start:] = [KeepTogether(story[start:])]
+    # Flattened: a KeepTogether reports a huge height to force its split, so
+    # one nested inside another always broke the page (every section started
+    # a new page; 696's 2-page paper became 7).
+    flat = []
+    for item in story[start:]:
+        flat.extend(item._content if isinstance(item, KeepTogether) else [item])
+    story[start:] = [KeepTogether(flat)]
 
 
 def build_question_paper(questions: List[Dict[str, Any]], title: str, *, grade: int,

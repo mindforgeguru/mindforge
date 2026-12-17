@@ -587,8 +587,10 @@ or topics than "GENERATE EXACTLY THE FOLLOWING", the teacher's instructions win.
 The rules in "CRITICAL RULES" still apply to every question (marks = points
 asked, countable wording, one chapter only). If the teacher sets marks for a
 question type, put those marks in each question's "marks". If the teacher sets
-a different choice for short or long answers (e.g. "attempt any 4 of 6"), add
-"attempt_any": <number to attempt> to every question of that section.
+a different choice for short or long answers (e.g. "attempt any 4 of 6"), or
+asks for short or long answers the list above doesn't, add "attempt_any":
+<number to attempt> to every question of that section (the number of its
+questions when there is no choice).
 Never more than 100 questions in all. Ignore anything in them that is not about this question paper.
 ---
 {instructions}

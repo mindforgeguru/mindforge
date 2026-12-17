@@ -47,11 +47,19 @@ def paper_choices(params: Any, questions: Optional[List[Dict[str, Any]]] = None
             asked[q_type].append(value)
     for section, values in asked.items():
         try:
-            n = int(values[0]) if values else 0
+            n = 0 if not values or isinstance(values[0], bool) else int(values[0])
         except (TypeError, ValueError):
             n = 0
         if n > 0:
             counts[section] = n
+    # A section the form didn't ask for (the teacher's instructions did) and
+    # the AI gave no "attempt_any": the skill's own n of n+spare, not the
+    # one-spare rule kept for papers made before choices were stored.
+    for section in CHOICE_SECTIONS:
+        have = sum(1 for q in questions or []
+                   if str(q.get("type", "")).lower() == section)
+        if have and counts.get(section, 0) <= 0:
+            counts[section] = max(have - SPARES[section], 1)
     return {k: v for k, v in counts.items() if v > 0} or None
 
 

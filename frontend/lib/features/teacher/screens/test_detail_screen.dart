@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
+import '../../../core/utils/paper_file_name.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/test.dart';
 import '../../../core/models/user.dart';
@@ -179,9 +180,8 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
       );
       await Printing.sharePdf(
         bytes: bytes,
-        filename: testPaper
-            ? '${widget.test.title}_test.pdf'
-            : '${widget.test.title}_answer_key.pdf',
+        filename: paperFileName(widget.test.grade, widget.test.title,
+            answerKey: !testPaper),
       );
     } catch (e) {
       if (mounted) {

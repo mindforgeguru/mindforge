@@ -3726,3 +3726,19 @@ No AI calls. Built in the container.
   - The heading and its "Attempt any …" line weren't tied to the first question. Over 60 layouts (10–39 MCQs before short and long sections, paper and key), 16 pages ended on a heading whose questions started overleaf.
   - Both PDFs now keep the heading with its first question: 0 of 60.
 - Tests: one more in `test_paper_skill.py`. Backend 1,243.
+
+### 2026-12-17 — the offline paper on the iPhone SE simulator (three fixes, one my own regression)
+The user watched in the simulator. A fresh debug build (`LOCAL_DEV`) was signed in as teacher A: the test MPIN was turned into keypad tap points by a script, so the digits never appeared. Opened Tests › Offline › "Light Reflection Unit Test" (test 696) › Test Paper PDF.
+- **Fix (my regression from the round before): every section started a new page.**
+  - The heading fix wrapped the heading and its first question's keep-together block inside another keep-together block. ReportLab's KeepTogether reports a huge height to force its split, so a nested one always broke the page.
+  - 696's paper went from 2 pages to 7, page 1 holding only the header.
+  - That round's test only checked that no page ended on a heading, which a page break before every section also passes.
+  - The inner block is now flattened. 696's paper and key are 2 pages each again, and still 0 stranded headings over 60 layouts. The test now also requires 2 pages.
+- **Fix: the shared file was named "Light Reflection Unit Test_test.pdf".**
+  - The app named it itself and ignored the server's name; a "/" in a title made a broken name.
+  - `core/utils/paper_file_name.dart` mirrors the server's rule. On the SE the share sheet showed "grade-9_light-reflection-unit_test" and Quick Look opened the 2-page paper.
+- **Fix: a choice section asked for only in the teacher's instructions fell back to the old one-spare rule.**
+  - The form said 0 long answers, the instructions asked for five, and the AI sent no `attempt_any`: the paper said "attempt any 4 of 5", not the skill's "3 of 5".
+  - Such a section now gets the skill's n of n+spare. The prompt now asks for `attempt_any` whenever the instructions add or change those sections, and `true` is no longer read as 1.
+- Simulator notes: the share sheet's Preview app reopened an old file (a simulator quirk); the file's thumbnail or Markup opens the real one. A swipe in Markup draws, so it was undone.
+- Tests: `test/unit/paper_file_name_test.dart` (2), one more and a stricter one in `test_paper_skill.py`. Backend 1,244; Flutter 477; analyze 34.
