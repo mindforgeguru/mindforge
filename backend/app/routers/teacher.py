@@ -1418,6 +1418,9 @@ async def generate_test(
     # RuntimeError → 500 "Internal server error." (J-20). Tell the teacher
     # it's the AI service, not their input; the log keeps each provider's
     # reason (see ai_service).
+    # Release the DB connection while Claude works (minutes): the pool would
+    # otherwise run dry with a few AI jobs at once. Nothing is pending here.
+    await db.commit()
     try:
         questions = await ai_service.generate_test_questions(
             chapter_files, old_paper_files, syllabus_chapters, params

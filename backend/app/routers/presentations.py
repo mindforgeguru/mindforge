@@ -308,6 +308,9 @@ async def _run_auto_test_job(
                 board=await school_board(db, pres.school_id),
             )
 
+            # Release the DB connection while Claude works (minutes): the pool would
+            # otherwise run dry with a few AI jobs at once. Nothing is pending here.
+            await db.commit()
             try:
                 questions = await ai_service.generate_mcqs_from_text(
                     chapter_text, params

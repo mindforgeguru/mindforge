@@ -523,6 +523,9 @@ async def upload_syllabus(
         logger.error(f"MinIO upload failed: {e}")
         raise HTTPException(status_code=500, detail="File storage failed.")
 
+    # Release the DB connection while Claude works (minutes): the pool would
+    # otherwise run dry with a few AI jobs at once. Nothing is pending here.
+    await db.commit()
     # AI extracts chapter list
     try:
         chapter_list = await ai_service.scan_syllabus(data, ext, grade, subject)

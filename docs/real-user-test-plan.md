@@ -4000,3 +4000,16 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - With 16 calls stuck mid-stream, all 16 run and a side task still starts at once.
   - On the old code only 12 of the 16 could start.
   - Backend 1,268.
+
+### 2026-12-17 — database connections held through AI calls (one fix)
+- **Settings:** pool 20 + 40 overflow; Postgres max 100; `expire_on_commit=False`. There is no `idle_in_transaction_session_timeout` locally. A host that sets one would kill a deck's connection mid-job and fail the final save after all the AI spend.
+- **Found:** four AI paths read from the database, then kept the transaction (and its pooled connection) open through the Claude call:
+  - test generation (up to 170 s);
+  - deck generation: the outline and every slide call, often many minutes;
+  - the auto-quiz (up to 480 s);
+  - the syllabus scan (40 s).
+  - Each held an idle connection; a few dozen AI jobs at once would empty the pool for everyone.
+  - The old-paper classifier was already right: it opens its session after the scan.
+- **Fix:** `await db.commit()` just before each AI call. Nothing is pending at those points, only reads, and loaded rows stay usable.
+  - In the test route the commit sits outside the `try` that reports AI failures, so a database error isn't misreported as an AI one.
+- **Tests:** 1 new, all faked. The deck job's transaction has ended when Claude starts; the old code fails this check. Not run live, since each path makes a paid Claude call. Backend 1,269.

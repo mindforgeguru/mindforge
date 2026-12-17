@@ -441,6 +441,9 @@ async def run_generation(db: AsyncSession, presentation_id: int) -> None:
         ext = _sniff_ext(file_bytes, key_ext)
 
         board = await school_board(db, row.school_id)
+        # Release the DB connection while Claude works (minutes): the pool would
+        # otherwise run dry with a few AI jobs at once. Nothing is pending here.
+        await db.commit()
         plan = await analyze_chapter(
             file_bytes, ext, row.grade, row.subject, row.chapter_name, board
         )
