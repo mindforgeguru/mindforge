@@ -4035,3 +4035,12 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - Probe payments were deleted via the API and the totals match the start.
 - **Probe slip, cleaned:** an earlier in-process run had no Redis (fails open), so a repeat created a second ₹1 probe payment. It was found by its note and deleted via the API; none remain.
 - **Tests:** 2 new (claim after the checks, release on failure; they fail on the old code). Backend 1,271.
+
+### 2026-12-17 — the other duplicate-key uses and the app's 409 handling (no fix needed)
+- **Period log** (`presentations.py`): the content-built key is claimed after every check. Nothing after it refuses; only a database failure could burn it, which is rare and visible as an error.
+- **MFA steps** (`auth.py`, sign-in and disable): burning the code is the point (no replay), even when sign-in then fails. Correct as is. Redis down means the anti-replay check fails open, by design.
+- **App 409 handling:**
+  - fees: now only a true duplicate;
+  - test submit and autosave: every server 409 means "already submitted", so showing the stored result is right;
+  - homework and timetable: they check a specific error code first.
+- **Fee `paid_at`:** future dates and dates before the minimum year are already refused.
