@@ -236,16 +236,19 @@ def Paragraph(text: str, style, *args, **kwargs):  # noqa: N802 — drop-in for 
 
 
 def _cell(value: Any, size: float = 9):
-    """A Table cell for user text. Plain strings are drawn as-is (not parsed as
-    markup), so a Latin name stays a raw, unescaped string — escaping it
-    printed "Ab & Cd" as "Ab &amp; Cd". Table cells can't switch fonts or
-    shape, so a name with Hindi/Gujarati becomes a Paragraph over `_safe`
-    text, which still prints "&" and "<b>" literally. Its Latin runs use
-    Helvetica, the font ReportLab draws the other (plain) body cells in."""
+    """A Table cell for user text: a Paragraph over `_safe` text, which prints
+    "&" and "<b>" literally, drops characters no font can draw, and shapes
+    Hindi/Gujarati. Drawn in the report font: forced to Helvetica, a name
+    with "Ł" or an emoji (both kept, since the report font has them) drew as
+    a box.
+
+    Every name gets a Paragraph, not only Indic ones (2026-12-17): a plain
+    string cell doesn't wrap, so a long username (they have no spaces) ran
+    across the other columns and off the page, and an emoji drew as a box.
+    A Paragraph wraps to the column, splitting a word longer than the line.
+    """
     text = "" if value is None else str(value)
-    if not _has_indic(text):
-        return text
-    return Paragraph(f'<font face="Helvetica">{_safe(text)}</font>', ParagraphStyle(
+    return Paragraph(_safe(text), ParagraphStyle(
         "cell", fontName=_FONT, fontSize=size, leading=size * 1.3))
 
 

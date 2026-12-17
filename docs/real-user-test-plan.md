@@ -4058,3 +4058,14 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - Tapping the link calls the platform launcher with exactly `https://forms.gle/AbC123`, without the trailing full stop, in external-browser mode.
   - The plain text around it has no tap handler.
   - The test fires the span's recognizer, since `tapOnText` can't see inside `SelectableText`. Flutter 490.
+
+### 2026-12-17 — the admin's PDF reports with awkward names (one fix)
+- **Built** pending fees, ledger, attendance and marks with names and notes containing `&`, `<b>`, quotes, Hindi (including conjuncts), a 100–120-character name, a tab and an emoji, and a Devanagari school name, then rendered them.
+  - OK: all build; markup prints literally; Hindi shapes correctly (fitz text extraction misses it, but the render is right).
+- **Found:** `_cell` returned a raw string for any non-Indic text, and a raw table cell doesn't wrap or clean. Usernames can't contain spaces but can contain emoji, so with real usernames:
+  - a long one ran across the other columns, and at 120 characters off the page;
+  - an emoji, or a name like "Łukasz", printed as a box, since the cell was forced to Helvetica.
+  - Fee notes had the same problem.
+- **Fix:** every cell is a Paragraph over `_safe` text in the report font (DejaVu). It wraps within its column, splitting a word longer than the line. Undrawable characters are dropped, and Ł, Ć and the emoji DejaVu has are drawn.
+  - Rendered: the long name wraps inside the Student column, a long note inside Notes, and "Łukasz_Ćwik", "aarav😀kid", Hindi and `A&B<b>x</b>` all print as typed.
+- **Tests:** 2 old tests that pinned raw-string cells now check the drawn text is as typed. 1 new: a 100-character username stays inside its 7 cm column; it fails on the old code. Backend 1,272.

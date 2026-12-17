@@ -46,9 +46,18 @@ def test_indic_runs_get_noto_faces():
         '&lt;b&gt;<font face="NotoSansDevanagari">आरव </font>&amp; Co')
 
 
-def test_plain_cells_stay_raw_and_indic_cells_become_paragraphs():
-    assert P._cell("Ab & Cd") == "Ab & Cd"
-    assert P._cell("<b>bold") == "<b>bold"
+def _cell_text(cell):
+    """The text a cell's Paragraph will draw, markup already resolved."""
+    return "".join(f.text for f in cell.frags)
+
+
+def test_cells_are_paragraphs_drawing_the_text_as_typed():
+    # Every cell is a Paragraph now, so long names wrap (2026-12-17); what it
+    # draws is still the name as typed, not "&amp;" or a bold tag.
+    for name in ("Ab & Cd", "<b>bold", "d'souza", "Łukasz"):
+        cell = P._cell(name)
+        assert isinstance(cell, P._RLParagraph)
+        assert _cell_text(cell) == name
     cell = P._cell("आरव_शर्मा")
     assert isinstance(cell, P._RLParagraph)
     assert cell.style.shaping

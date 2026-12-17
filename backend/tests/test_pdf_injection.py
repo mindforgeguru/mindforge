@@ -77,9 +77,9 @@ async def test_generators_do_not_crash_on_injection():
 # ── plain table cells ────────────────────────────────────────────────────────
 
 def test_report_table_cells_keep_names_as_typed():
-    """Table cells given as plain strings are drawn as-is, not parsed as
-    markup, so they must not be escaped: the attendance and marks reports
-    printed "Ab & Cd" as "Ab &amp; Cd" and tags as "&lt;b&gt;"."""
+    """Names are drawn as typed: the attendance and marks reports once printed
+    "Ab & Cd" as "Ab &amp; Cd" and tags as "&lt;b&gt;". Cells are Paragraphs
+    (so long names wrap, 2026-12-17); this reads the text they draw."""
     import asyncio
     import inspect
     from app.services import pdf_service as p
@@ -89,7 +89,7 @@ def test_report_table_cells_keep_names_as_typed():
     real = p._report_table
 
     def spy(rows, *a, **k):
-        seen.extend(r[0] for r in rows[1:])
+        seen.extend("".join(f.text for f in r[0].frags) for r in rows[1:])
         return real(rows, *a, **k)
 
     p._report_table = spy
@@ -101,3 +101,26 @@ def test_report_table_cells_keep_names_as_typed():
     finally:
         p._report_table = real
     assert seen == names
+
+
+def test_a_long_username_wraps_inside_its_column():
+    """Usernames have no spaces; a long one ran across the other columns and
+    off the page, because plain cells don't wrap (2026-12-17)."""
+    import asyncio
+    import fitz
+    from app.services import pdf_service as p
+
+    summ = [dict(username="x" * 100, grade=8, total_fee=40000, total_paid=0,
+                 balance_due=40000, refund_due=0, payments=[], fee_breakdown=[],
+                 fee_set=True)]
+    pdf = asyncio.run(p.generate_pending_fees_report(summ, "2026-27",
+                                                     school={"name": "S", "logo": None}))
+    with fitz.open(stream=pdf, filetype="pdf") as doc:
+        page = doc[0]
+        spans = [s for b in page.get_text("dict")["blocks"]
+                 for line in b.get("lines", []) for s in line["spans"]
+                 if "x" in s["text"]]
+        left = min(s["bbox"][0] for s in spans)
+        right = max(s["bbox"][2] for s in spans)
+        assert right - left <= 7 * 28.35  # inside the 7 cm Student column
+        assert page.get_text().replace("\n", "").count("x") == 100
