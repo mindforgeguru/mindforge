@@ -1625,14 +1625,6 @@ async def record_fee_payment(
     """Record a fee payment for a student.
     Include X-Idempotency-Key (UUID) to prevent accidental duplicate payments.
     """
-    if x_idempotency_key:
-        if not await redis_manager.consume_idempotency_key(
-            f"fee:{current_admin.id}:{x_idempotency_key}"
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Duplicate request: this payment was already recorded.",
-            )
     # Cross-school guard: only record payments for this school's students.
     target = await db.execute(
         select(StudentProfile).where(
@@ -1664,7 +1656,22 @@ async def record_fee_payment(
     await _audit(db, current_admin.id, "record_fee_payment", "fee_payment", None,
                  {"student_id": payload.student_id, "amount": float(payload.amount),
                   "notes": payload.notes})
-    await db.commit()
+    # Claimed here, after every check and just before the save: claimed at
+    # the top, a refused request (an overpayment, a period the day doesn't
+    # have) used the key up, and the corrected retry with the same key was
+    # told "already recorded" though nothing was saved (2026-12-17).
+    idem_key = f"fee:{current_admin.id}:{x_idempotency_key}" if x_idempotency_key else None
+    if idem_key and not await redis_manager.consume_idempotency_key(idem_key):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Duplicate request: this payment was already recorded.",
+        )
+    try:
+        await db.commit()
+    except Exception:
+        if idem_key:
+            await redis_manager.release_idempotency_key(idem_key)
+        raise
     await db.refresh(payment)
 
     await _announce_fee_change(

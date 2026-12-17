@@ -366,14 +366,6 @@ async def mark_attendance(
     if a request is retried after a timeout.
     Emits a WebSocket event to all students in the grade after saving.
     """
-    if x_idempotency_key:
-        if not await redis_manager.consume_idempotency_key(
-            f"attend:{current_teacher.id}:{x_idempotency_key}"
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Duplicate request: this attendance submission was already processed.",
-            )
     # The school's day has `periods_per_day` periods (8 until the admin sets
     # it, as in the app); a later period does not exist — it was accepted, and
     # earned the student XP.
@@ -476,7 +468,22 @@ async def mark_attendance(
             db.add(att)
             records.append(att)
 
-    await db.commit()
+    # Claimed here, after every check and just before the save: claimed at
+    # the top, a refused request (an overpayment, a period the day doesn't
+    # have) used the key up, and the corrected retry with the same key was
+    # told "already recorded" though nothing was saved (2026-12-17).
+    idem_key = f"attend:{current_teacher.id}:{x_idempotency_key}" if x_idempotency_key else None
+    if idem_key and not await redis_manager.consume_idempotency_key(idem_key):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Duplicate request: this attendance submission was already processed.",
+        )
+    try:
+        await db.commit()
+    except Exception:
+        if idem_key:
+            await redis_manager.release_idempotency_key(idem_key)
+        raise
     for r in records:
         await db.refresh(r)
 
@@ -962,14 +969,6 @@ async def create_grade(
     """Record a grade entry and notify the student and their parent via WebSocket.
     Clients should include X-Idempotency-Key (UUID) to prevent accidental double-posting.
     """
-    if x_idempotency_key:
-        if not await redis_manager.consume_idempotency_key(
-            f"grade:{current_teacher.id}:{x_idempotency_key}"
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Duplicate request: this grade entry was already submitted.",
-            )
     # Cross-school guard: the graded student must belong to this teacher's
     # school, else a teacher could write a grade onto another school's student.
     target = await db.execute(
@@ -1025,7 +1024,19 @@ async def create_grade(
     )
     db.add(grade_obj)
     # The delete and the insert commit together, under the test lock.
-    await db.commit()
+    # Claimed just before the save, as in mark_attendance (2026-12-17).
+    idem_key = f"grade:{current_teacher.id}:{x_idempotency_key}" if x_idempotency_key else None
+    if idem_key and not await redis_manager.consume_idempotency_key(idem_key):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Duplicate request: this grade entry was already submitted.",
+        )
+    try:
+        await db.commit()
+    except Exception:
+        if idem_key:
+            await redis_manager.release_idempotency_key(idem_key)
+        raise
     await db.refresh(grade_obj)
     # The reply, built now: the XP calls below commit, and a racing duplicate
     # award rolls back, which expires grade_obj (a 500 when it was returned).

@@ -4019,3 +4019,19 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Per-row queries:** I ran the app in-process inside the container with the role dependency overridden (no tokens, `SENTRY_DSN` blank), counted SQL statements per request, and compared schools 1 and 944, or a 64-submission test with an 8-submission one. 36 list endpoints across admin, teacher, student, parent and presentations: every one makes the same number of queries whatever the row count (1–6, dashboards 14–20). None queries per row.
 - **Noted, not changed:** `GET /teacher/attendance` without `date` returns the grade's whole attendance history. The app always sends a date, so only direct API callers in the same school can reach it.
 - **Probe note:** the first run sent one 422 event to Sentry before I blanked the DSN.
+
+### 2026-12-17 — duplicate-request keys (one fix, money-related)
+- **Covered already:** timetable clashes (409 under an advisory lock; concurrent edits caught). The app's retry rule re-sends a write only if it never reached the server or carries an `X-Idempotency-Key`.
+- **Found:** fee payment, attendance and marks claimed the key in Redis (60 s) at the top of the route, before their own checks.
+  - A refused request (an overpayment, J-11; an unknown student; a period the day doesn't have) still used up the key.
+  - The fees screen deliberately reuses its key until a payment succeeds, and treats a 409 as "That payment was already recorded."
+  - So an admin who typed ₹50,000 for ₹5,000, was refused, and saved the corrected amount within a minute was told it was recorded, and the form cleared, with **no payment saved**.
+- **Fix:**
+  - The claim moved to just before `db.commit()`, after every check. A duplicate still gets 409 there, and its unsaved writes roll back.
+  - A failed commit releases the key (`release_idempotency_key`).
+  - Applied to all three routes.
+- **Checked live** (real server, Redis connected):
+  - The wrong student got 404, then the corrected payment with the same key got 201, then an exact repeat got 409.
+  - Probe payments were deleted via the API and the totals match the start.
+- **Probe slip, cleaned:** an earlier in-process run had no Redis (fails open), so a repeat created a second ₹1 probe payment. It was found by its note and deleted via the API; none remain.
+- **Tests:** 2 new (claim after the checks, release on failure; they fail on the old code). Backend 1,271.

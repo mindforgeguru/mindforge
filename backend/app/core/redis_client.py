@@ -228,6 +228,16 @@ class RedisManager:
         result = await self._client.set(f"idem:{key}", "1", ex=ttl_seconds, nx=True)
         return result is True  # None means key already existed
 
+    async def release_idempotency_key(self, key: str) -> None:
+        """Give back a claimed key when the write it guarded did not land, so
+        the client's retry with the same key is not refused as a duplicate."""
+        if self._client is None:
+            return
+        try:
+            await self._client.delete(f"idem:{key}")
+        except Exception:
+            pass
+
     # ── MPIN brute-force lockout ────────────────────────────────────────────
     # Two layers so throttling brute force doesn't hand attackers a way to lock
     # a victim out of their own account (account-lockout DoS):
