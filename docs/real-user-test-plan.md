@@ -4094,3 +4094,12 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - 900 devices go out as 2 batches with the loop ticking throughout. The old code got 1 tick in the whole send.
   - A spawned push with no caller reference survives `gc.collect()` and completes.
   - Backend 1,274.
+
+### 2026-12-17 — sweep for remaining blocking calls (none left)
+- **Searched** for sync HTTP (`requests`, `urllib`, `httpx.Client`), `smtplib`, `subprocess`, sync Redis, `time.sleep`, file reads, and PIL, fitz and python-pptx opens.
+- **Results:**
+  - `subprocess` runs only at startup, for migrations.
+  - Redis is `redis.asyncio`.
+  - The PIL, fitz and pptx calls are inside threaded builds (papers, reports, the deck export, the photo clean-up, the deck parse), except the upload PDF check, which opens lazily (0 ms at 400 pages).
+  - No sync HTTP or email anywhere.
+- **Today's off-loop work, together:** PDF builds, storage and media, photo and deck parsing, Claude (own pool), DB connections released during AI, and pushes (threaded and held).
