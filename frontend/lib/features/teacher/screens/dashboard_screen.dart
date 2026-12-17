@@ -603,7 +603,7 @@ class _TeacherDashboardScreenState
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: Text(
-                          'No presentations yet',
+                          'No presentations in progress',
                           style: GoogleFonts.poppins(
                               fontSize: 11, color: AppColors.textMuted),
                           textAlign: TextAlign.center,

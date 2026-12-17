@@ -84,4 +84,39 @@ void main() {
     expect(find.text('2 * 3 * 4 = 24'), findsOneWidget);
     expect(find.textContaining(r'$1'), findsNothing);
   });
+
+  testWidgets('speaker notes stay off the projector until N is pressed', (t) async {
+    await t.pumpWidget(const MaterialApp(
+      home: FullscreenSlideOverlay(
+        slides: [
+          {'title': 'Cover', 'body_md': '- x'},
+          {'title': 'MCQ', 'body_md': '- Q: 2 + 2?', 'speaker_notes': 'The answer is 4.'},
+          {'title': 'End', 'body_md': '- y'},
+        ],
+        initialIndex: 1,
+        accentColor: Colors.blue,
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('The answer is 4.'), findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await t.pumpAndSettle();
+    expect(find.text('The answer is 4.'), findsOneWidget);
+    await t.tap(find.byTooltip('Hide speaker notes (N)'));
+    await t.pumpAndSettle();
+    expect(find.text('The answer is 4.'), findsNothing);
+  });
+
+  testWidgets('a quick second press during the slide change is not lost', (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: FullscreenSlideOverlay(slides: _slides, initialIndex: 0, accentColor: Colors.blue),
+    ));
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight); // cover → slide 2
+    await t.pump(const Duration(milliseconds: 40)); // still sliding
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight); // its first box
+    await t.pumpAndSettle();
+    expect(find.textContaining('Slide 2 of 3'), findsWidgets);
+    expect(_opacityOf(t, 'A list holds'), 1);
+  });
 }

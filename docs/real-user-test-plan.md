@@ -3697,3 +3697,20 @@ The user supplied two Claude skills (question-paper-generator, lecture-video-to-
   - Now `replaceAllMapped`. "2 * 3 * 4" is no longer read as italics.
 - **Checked, fine:** the app downloads papers and keys through the routes that rebuild the PDF each time, so an edited paper prints as edited. `/pdf-urls` still hands out the PDFs from generation time, but the app no longer calls it.
 - Tests: one more in `test_paper_skill.py`, one more in `present_mode_fly_in_test.dart`. Backend 1,242; Flutter 473; analyze 34.
+
+### 2026-12-17 — today's new screens on the web build (three fixes)
+Driven in the browser pane (web build, `LOCAL_DEV`) as admin A, then as teacher A (session written into the app's encrypted storage; the token passed through a temporary file, deleted after).
+- **Board card (admin › Timetable settings) works:**
+  - Other + "State {board}" → the server's reason in a red snackbar.
+  - "Maharashtra State Board" → saved, "Now: Maharashtra State Board". After a reload the card reopens on Other with the name filled in.
+  - Tapping ICSE saves at once. School 871 is back on ICSE.
+- **Offline test form works:** the new labels ("Short Answer (3 marks, +1 choice)", "Long Answer (5 marks, +2 choice)"), the instructions box (31/1500 counter, "Your instructions win over the counts above."), and "Total Marks (your instructions may change it) 8 marks" for 1 short + 1 long. Generate was not pressed (paid).
+- **Fix — Present mode showed the speaker notes on the projector.**
+  - It always had, but the skill's slides now hold answers back until a click while the notes state them (the MCQ slide's note says to divide by 4).
+  - Notes are now hidden in fullscreen. The N key or a new notes button shows them; the footer says "N for notes". The normal slide view still shows them.
+- **Fix — a quick second → in Present mode was lost.**
+  - The slide index moved only when the 180 ms page slide reached its midpoint, so a press inside that window repeated the same move. On deck 153, two quick presses left slide 2 with no boxes.
+  - The index now moves at once. The new test fails on the old code.
+- **Wording:** the teacher dashboard said "No presentations yet" when the teacher's own deck was in the school library waiting to be adopted. It now says "No presentations in progress", like the Presentations screen's "Nothing in progress".
+- Teacher A's test adoption of deck 153 was removed after.
+- Tests: two more in `present_mode_fly_in_test.dart`. Flutter 475; analyze 34.

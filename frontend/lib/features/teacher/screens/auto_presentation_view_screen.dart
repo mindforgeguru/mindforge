@@ -791,6 +791,8 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
   // Each click reveals the next box; the label and title already show, and
   // the cover and closing slides show everything at once.
   final Map<int, int> _shown = {};
+  // Speaker notes stay off the projected slide unless the teacher shows them.
+  bool _notes = false;
 
   int _boxes(int i) =>
       _slideBlocks(widget.slides[i]['body_md']?.toString() ?? '').length;
@@ -827,7 +829,12 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
     if (target == _idx) return;
     // Going forward a slide starts with its boxes hidden; going back shows
     // the slide as it was left, complete.
-    _shown[target] = delta > 0 ? 0 : _boxes(target);
+    // The index moves now, not when the page settles: a second press during
+    // the 180 ms slide used to act on the old slide and was lost.
+    setState(() {
+      _shown[target] = delta > 0 ? 0 : _boxes(target);
+      _idx = target;
+    });
     _ctrl.animateToPage(
       target,
       duration: const Duration(milliseconds: 180),
@@ -853,6 +860,10 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
     }
     if (e.logicalKey == LogicalKeyboardKey.escape) {
       Navigator.of(context).maybePop();
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.keyN) {
+      setState(() => _notes = !_notes);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -889,8 +900,20 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
                       slide: widget.slides[i],
                       accentColor: widget.accentColor,
                       reveal: _revealOf(i),
+                      showNotes: _notes,
                     ),
                   ),
+                ),
+              ),
+              Positioned(
+                top: 12, right: 60,
+                child: IconButton(
+                  icon: Icon(
+                    _notes ? Icons.speaker_notes : Icons.speaker_notes_off,
+                    color: Colors.white,
+                  ),
+                  tooltip: _notes ? 'Hide speaker notes (N)' : 'Show speaker notes (N)',
+                  onPressed: () => setState(() => _notes = !_notes),
                 ),
               ),
               Positioned(
@@ -930,7 +953,7 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
                 bottom: 16, left: 0, right: 0,
                 child: Center(
                   child: Text(
-                    'Slide ${_idx + 1} of $total   ·   tap, → or Space for the next box   ·   Esc to exit',
+                    'Slide ${_idx + 1} of $total   ·   tap, → or Space for the next box   ·   N for notes   ·   Esc to exit',
                     style: GoogleFonts.poppins(
                       fontSize: 12, color: Colors.white60,
                     ),
@@ -1108,12 +1131,17 @@ class _SlideCard extends StatelessWidget {
   /// Boxes showing in Present mode (fullscreen); null shows them all.
   final int? reveal;
 
+  /// Present mode hides the speaker notes (they're on the projector, and
+  /// they often give the answer the slide reveals on a later click).
+  final bool showNotes;
+
   const _SlideCard({
     required this.index,
     required this.total,
     required this.slide,
     required this.accentColor,
     this.reveal,
+    this.showNotes = true,
   });
 
   @override
@@ -1211,7 +1239,7 @@ class _SlideCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _SlideBody(markdown: body, accentColor: accentColor, reveal: reveal),
-                  if (notes.trim().isNotEmpty) ...[
+                  if (showNotes && notes.trim().isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Divider(color: accentColor.withValues(alpha: 0.2)),
                     Row(
