@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -213,7 +212,7 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
               children: [
                 TextFormField(
                   decoration: const InputDecoration(labelText: 'Title'),
-                  inputFormatters: [LengthLimitingTextInputFormatter(200)],
+                  inputFormatters: const [CodePointLimit(200)],
                   onChanged: (v) => _title = v,
                   validator: (v) =>
                       v == null || v.trim().isEmpty ? 'Required' : null,

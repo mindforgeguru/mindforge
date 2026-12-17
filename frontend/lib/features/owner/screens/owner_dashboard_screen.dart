@@ -11,6 +11,7 @@ import '../../../core/utils/logout_confirm.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/screens/mfa_setup_screen.dart';
 import 'owner_feedback_screen.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 /// Platform-owner console: create/list schools and provision their admins.
 class OwnerDashboardScreen extends ConsumerStatefulWidget {
@@ -276,7 +277,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'School name *'), inputFormatters: [LengthLimitingTextInputFormatter(200)]),
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'School name *'), inputFormatters: const [CodePointLimit(200)]),
             const SizedBox(height: 8),
             TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Contact email'), inputFormatters: [LengthLimitingTextInputFormatter(255)]),
             const SizedBox(height: 8),

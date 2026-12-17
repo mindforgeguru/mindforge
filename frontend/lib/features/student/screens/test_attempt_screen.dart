@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,6 +14,7 @@ import '../../../core/utils/responsive.dart';
 import '../providers/student_provider.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/marks.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 /// True when the server ended this attempt because the student left the test
 /// (closed the app, went back, opened it again) rather than because time ran
@@ -1132,7 +1132,7 @@ class _TextAnswerField extends StatelessWidget {
       controller: controller,
       maxLines: qType == 'vsa' ? 3 : 2,
       // The backend keeps up to 5,000 characters per answer (bounds.Answers).
-      inputFormatters: [LengthLimitingTextInputFormatter(5000)],
+      inputFormatters: const [CodePointLimit(5000)],
       decoration: InputDecoration(
         labelText: 'Your Answer',
         hintText: qType == 'fill_blank'

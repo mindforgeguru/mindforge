@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -27,6 +26,7 @@ import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
 import '../../../core/utils/menu_value.dart';
 import '../../../core/utils/year_options.dart';
+import 'package:mindforge/core/utils/text_limit.dart';
 
 class AdminFeesScreen extends ConsumerStatefulWidget {
   /// Tab to open on first build: 0 = Fee Structures, 1 = Payments,
@@ -796,8 +796,8 @@ class _StudentPaymentCardState extends ConsumerState<_StudentPaymentCard> {
                             prefixIcon: Icon(Icons.note_outlined),
                             isDense: true,
                           ),
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(1000)
+                          inputFormatters: const [
+                            CodePointLimit(1000)
                           ],
                         ),
                       ),
@@ -1689,8 +1689,8 @@ class _PaymentLogTileState extends ConsumerState<_PaymentLogTile> {
                           prefixIcon: Icon(Icons.note_outlined, size: 16),
                           isDense: true,
                         ),
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(1000)
+                        inputFormatters: const [
+                          CodePointLimit(1000)
                         ],
                       ),
                     ),

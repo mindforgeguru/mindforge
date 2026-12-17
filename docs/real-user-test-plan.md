@@ -3929,3 +3929,13 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - Now refused at 81+ with "Slug must be at most 80 characters."
   - Not probed live, because a request that gets through creates a school.
 - **Tests:** 1 new. Backend 1,264.
+
+### 2026-12-17 — the owner's create-school form, and five more letter-counted limits (one fix)
+- **OK:** the app never sends a slug. The owner types only name, email and phone, and the server makes the slug, so last round's slug fix only guards direct API calls.
+- **Fix:** five fields used `LengthLimitingTextInputFormatter`, which also counts visible letters and so lets Hindi text past the server's code-point limit. They now use `CodePointLimit`:
+  - school name (200);
+  - **a student's written test answer (5,000)**: a long Hindi answer could fail to save;
+  - the two fee notes fields (1,000);
+  - the broadcast title (200).
+  - Left alone: email (255) and phone (20), which are ASCII; the 6-digit PIN.
+- **Tidied:** three `flutter/services.dart` imports that were no longer needed. Analyze 34; Flutter 485.
