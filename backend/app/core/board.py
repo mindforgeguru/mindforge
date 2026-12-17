@@ -10,13 +10,26 @@ name, none for an instruction to the AI.
 """
 import re
 import unicodedata
+
 from typing import Optional
+
+from app.core.text_clean import clean_text
 
 BOARDS = ("ICSE", "CBSE")
 DEFAULT_BOARD = "ICSE"
 MAX_BOARD_LENGTH = 60
 
 _ALLOWED = re.compile(r"^[\w .,&()/'-]+$")
+# What a phone keyboard types for the punctuation above (iOS smart
+# punctuation: ’ for ', – and — for -), turned back into the plain form.
+_SMART = str.maketrans({"\u2019": "'", "\u2018": "'", "\u2013": "-", "\u2014": "-"})
+
+
+def _letters_only(b: str) -> str:
+    """Combining marks (Hindi and Gujarati vowel signs and viramas: ा ् ી)
+    aren't word characters to `re`, so "महाराष्ट्र" was refused; they are
+    letters' parts and pass."""
+    return "".join(ch for ch in b if not unicodedata.category(ch).startswith("M"))
 
 
 class BoardError(ValueError):
@@ -25,14 +38,15 @@ class BoardError(ValueError):
 
 def clean_board(board: Optional[str]) -> str:
     """An admin's board choice, tidied, or BoardError with the reason."""
-    b = " ".join(unicodedata.normalize("NFKC", board or "").split())
+    b = clean_text(unicodedata.normalize("NFKC", board or "")).translate(_SMART)
+    b = " ".join(b.split())
     if not b:
         raise BoardError("Enter the board's name.")
     if b.upper() in BOARDS:
         return b.upper()
     if len(b) < 2 or len(b) > MAX_BOARD_LENGTH:
         raise BoardError(f"Board name must be 2–{MAX_BOARD_LENGTH} characters.")
-    if not _ALLOWED.match(b) or not any(ch.isalpha() for ch in b):
+    if not _ALLOWED.match(_letters_only(b)) or not any(ch.isalpha() for ch in b):
         raise BoardError("Board name can use letters, numbers, spaces and . , & ( ) / ' - only.")
     return b
 

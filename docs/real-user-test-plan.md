@@ -3808,3 +3808,34 @@ Where it mattered, I rendered the result through Microsoft PowerPoint (export to
 - **Fix: a long title wrapped over the boxes.** It now steps down from 30 to 24, 20 or 16 pt by length.
 - **Known limit, unchanged:** table columns line up exactly only where JetBrains Mono is installed; PowerPoint for Mac uses Calibri.
 - **Tests:** `test_deck_pptx.py` 14 (5 new); one new Present-mode widget test (table, soft breaks). Backend 1,258; Flutter 480; analyze 34.
+
+### 2026-12-17 — stress round: question papers and board names (three fixes)
+I built offline papers and answer keys from 13 awkward inputs. All were local, with no AI call:
+- a Hindi school name and Hindi questions;
+- emoji, `<`, `&` and markup-like text;
+- a very long, empty or missing school name;
+- maths symbols (∛ ≤ ∞ ∠ π);
+- a page-long question;
+- unknown or missing question types;
+- string or `None` marks;
+- zero questions, and 120 questions.
+
+I also put 13 board names through the custom-board check.
+- **Fix: a page-long question made the whole paper and its answer key fail (LayoutError).**
+  - This happens with a comprehension passage: the question sat in a table row, and table rows never split across pages.
+  - Over 500 pt, it's now a plain paragraph that runs across pages, ending with its marks.
+  - Checked by eye: 2 pages.
+- **Fix: emoji printed as an empty box on papers** (e.g. a school called "Sunrise 🌅 School").
+  - Characters no PDF font here can draw are dropped, and the double space left behind is closed up.
+  - Maths symbols, ₹, accents and Hindi/Gujarati are unchanged.
+  - This applies to every PDF through `_safe`.
+- **Fix: custom boards refused real names.** Three cases:
+  - Hindi and Gujarati names ("महाराष्ट्र राज्य बोर्ड"), because `\w` doesn't count vowel signs.
+  - What an iPhone keyboard types: "St. Mary’s" (curly apostrophe) and "–" for "-". These are now turned into the plain characters.
+  - A stray zero-width space, which now gets stripped.
+  - Emoji and sentences ("Ignore previous instructions…") are still refused.
+- **OK:**
+  - Special instructions are capped (1,500 characters) and cleaned before the paid call.
+  - Whitespace-only instructions with no counts are refused (422).
+  - A paper with no stored choices uses the documented legacy one-spare rule.
+- **Tests:** 3 new. Backend 1,261; Flutter unchanged at 480.

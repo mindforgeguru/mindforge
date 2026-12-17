@@ -194,9 +194,18 @@ def _header(k: _Kit, name: str, title: str, grade: int, subject: str,
     return story
 
 
+# Taller than this, a question can't sit in a table row: rows never split
+# across pages, so a page-long question (a comprehension passage) failed the
+# whole paper with a LayoutError.
+_ROW_MAX_HEIGHT = 500  # points; an A4 page's frame is about 750
+
+
 def _question_row(k: _Kit, number: int, text: str, marks: Any, extra: str = ""):
-    t = Table([[k.P(f"<b>Q{number}.</b> {text}{extra}", k.q),
-                k.P(f"[{_fmt(marks)}]", k.q_marks)]],
+    para = k.P(f"<b>Q{number}.</b> {text}{extra}", k.q)
+    if para.wrap(k.width - 1.4 * cm, 10 ** 6)[1] > _ROW_MAX_HEIGHT:
+        # A plain paragraph splits across pages; the marks end it.
+        return k.P(f"<b>Q{number}.</b> {text}{extra} &nbsp;<b>[{_fmt(marks)}]</b>", k.q)
+    t = Table([[para, k.P(f"[{_fmt(marks)}]", k.q_marks)]],
               colWidths=[k.width - 1.4 * cm, 1.4 * cm])
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
                            ("TOPPADDING", (0, 0), (-1, -1), 0),

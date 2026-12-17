@@ -8,6 +8,7 @@ from app.core.fee_math import unset_fee_grades
 from app.core.money import inr
 import io
 import logging
+import re
 from app.core.school_time import school_today
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -159,6 +160,33 @@ def _script_runs(text: str) -> List[tuple]:
     return [(sc or "latn", chunk) for sc, chunk in runs]
 
 
+def _latin_charmap() -> Optional[set]:
+    try:
+        from reportlab.pdfbase import pdfmetrics
+        font = pdfmetrics.getFont(_FONT)
+        return set(font.face.charToGlyph) if hasattr(font, "face") and hasattr(
+            font.face, "charToGlyph") else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+_LATIN_CHARS = _latin_charmap()
+
+
+def _drawable(text: str) -> str:
+    """Drop what no PDF font here can draw (emoji in a school name or a
+    question printed as an empty box, 2026-12-17). Hindi and Gujarati keep
+    their Noto faces; line breaks and tabs stay."""
+    if _LATIN_CHARS is None:
+        return text
+    kept = "".join(ch for ch in text
+                   if ord(ch) in _LATIN_CHARS or ch in "\n\t\r"
+                   or _script_of(ch) in _INDIC)
+    if len(kept) == len(text):
+        return text
+    return re.sub(r"(?<=\S) {2,}(?=\S)", " ", kept).strip(" ")
+
+
 def _safe(value: Any) -> str:
     """Escape user/AI-supplied text before it goes into a ReportLab Paragraph.
 
@@ -172,7 +200,7 @@ def _safe(value: Any) -> str:
     After escaping, Hindi/Gujarati runs are wrapped in a ``<font face>`` tag of
     our own (never user text, which is already inert) so they draw in Noto.
     """
-    text = "" if value is None else str(value)
+    text = _drawable("" if value is None else str(value))
     if not _has_indic(text):
         return _xml_escape(text)
     out = []

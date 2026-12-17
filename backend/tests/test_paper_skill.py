@@ -196,3 +196,12 @@ def test_section_heading_never_ends_a_page():
             for page in list(doc)[:-1]:
                 lines = [l for l in page.get_text().split("\n") if l.strip() and "Test School" not in l]
                 assert not lines[-1].startswith(("Section", "Attempt")), (n, lines[-2:])
+
+
+def test_board_names_from_a_phone_and_in_indic_scripts():
+    from app.core.board import clean_board
+    assert clean_board("महाराष्ट्र राज्य बोर्ड") == "महाराष्ट्र राज्य बोर्ड"
+    assert clean_board("ગુજરાત બોર્ડ") == "ગુજરાત બોર્ડ"
+    assert clean_board("St. Mary’s Board") == "St. Mary's Board"
+    assert clean_board("Tamil Nadu – State Board") == "Tamil Nadu - State Board"
+    assert clean_board("ICSE​") == "ICSE"
