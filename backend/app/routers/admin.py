@@ -1255,7 +1255,7 @@ async def _refuse_fee_below_paid(db: AsyncSession, school_id: int, academic_year
 
 @router.get("/fees/summary")
 async def get_all_fee_summaries(
-    academic_year: str = Query(...),
+    academic_year: str = Query(..., max_length=20),
     db: AsyncSession = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
@@ -1333,7 +1333,7 @@ _FEE_PARTS = {"base_amount", "economics_fee", "computer_fee", "ai_fee"}
 
 @router.get("/fees/structure", response_model=List[FeeStructureResponse])
 async def get_fee_structures(
-    academic_year: Optional[str] = Query(None),
+    academic_year: Optional[str] = Query(None, max_length=20),
     db: AsyncSession = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
@@ -2250,7 +2250,7 @@ async def init_academic_year(
 
 @router.get("/reports/pending-fees")
 async def download_pending_fees_report(
-    academic_year: str = Query(...),
+    academic_year: str = Query(..., max_length=20),
     db: AsyncSession = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
@@ -2321,7 +2321,7 @@ async def download_pending_fees_report(
 @router.get("/reports/student-ledger/{student_id}")
 async def download_student_ledger(
     student_id: int,
-    academic_year: str = Query(...),
+    academic_year: str = Query(..., max_length=20),
     db: AsyncSession = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):

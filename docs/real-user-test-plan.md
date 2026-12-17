@@ -3573,3 +3573,15 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - The username stays, so attendance, marks, fees and the audit trail still read sensibly. These are the school's records.
 - **Live,** with a throwaway family in school A: before, the student had a phone, email and photo, and the parent a phone and email. After the parent's delete (204), both had none, both were deleted, the student's session → 401, and the photo's media link → 404. The two accounts were then removed. Three soft-deleted `qadel_*` accounts from October were left as they are.
 - Tests: `test_self_delete_forgets.py` (3). Backend 1,217 passed.
+
+### 2026-12-17 — sign-up after deletion; admin rename; fee ledger (one small fix)
+- **Sign-up after deletion (checked):**
+  - A deleted account's username can be used again.
+  - A child signed up under a deleted parent's username gets a fresh parent account (24511); the deleted parent (1431) is not linked. The 4 probe sign-ups were removed.
+- **Admin username change (checked):** a taken name, its upper-case form and a Cyrillic look-alike → 409. Same-school only, so school B's names and deleted users' names are free. Same 3–100 rule as sign-up. admin_a's name was restored.
+- **Student fee ledger PDF (`/admin/reports/student-ledger/{id}`, first test):**
+  - A teacher, a parent, school B's student or a missing id → 404. Teacher, student and parent tokens → 403.
+  - Content for student_a 2026-27: "No fee is set for Grade 9", no payments, correct.
+  - **Small fix:** the year was printed as given, so 500 x's made a page-long heading. Fee years are free text up to 20 characters when saved, so the read routes now take at most 20: fee summary, fee structure list, pending-fees report, ledger, and the parent's and student's fee views (422 beyond that). An unknown year of valid length still says plainly that no fee is set.
+- **`/teacher/tests/{id}/pdf-urls`:** still unused by the app (left in place, as decided in an earlier round). Noted: its presigned links point at the internal `http://minio:9000` host, so they wouldn't open from a phone anyway.
+- Backend 1,217 passed.

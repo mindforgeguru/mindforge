@@ -322,7 +322,7 @@ async def get_child_tests(
 
 @router.get("/fees", response_model=StudentFeeSummary)
 async def get_child_fees(
-    academic_year: Optional[str] = Query(None, description="e.g. '2024-25'"),
+    academic_year: Optional[str] = Query(None, max_length=20, description="e.g. '2024-25'"),
     db: AsyncSession = Depends(get_db),
     current_parent: User = Depends(get_current_parent),
     child_id: Optional[int] = _CHILD_ID,
