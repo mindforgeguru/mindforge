@@ -3975,3 +3975,17 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - A 2 MB upload, download (same bytes) and delete, with the loop ticking throughout.
   - A temporary image served through `/api/media` byte for byte, then removed. Missing objects still 404.
 - **Tests:** 1 new: upload, delete and delete-prefix run on worker threads, side by side, and the loop stays free. Backend 1,267.
+
+### 2026-12-17 — upload checks on the event loop (one small fix; one probe mistake)
+- **Timed:**
+  - A 5 MB noisy photo's EXIF clean-up takes 0.31 s. A larger file is refused at once.
+  - The PDF check is instant, because it opens lazily.
+  - Parsing a 300-slide PowerPoint takes 0.29 s.
+- **Fix:** small, but uploads bunch up when a class sets pictures together. The photo clean-up (6 routes) and the deck parse now run via `asyncio.to_thread`.
+- **Checked live:** a student avatar upload returns 200 and the cleaned photo is served back.
+- **Probe mistake:**
+  - That upload replaced fixture student 11273's picture, and the route deleted the old file from storage, as designed.
+  - Restoring the DB link was not enough: the file was gone.
+  - The link was set to NULL (default avatar) rather than left broken, and the probe's own file was deleted.
+  - Lesson recorded: snapshot the stored file too before probing an upload route.
+- **Tests:** backend 1,267.

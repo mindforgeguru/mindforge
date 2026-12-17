@@ -186,7 +186,7 @@ async def upload_teacher_photo(
     """Upload or replace the teacher's profile picture."""
     reject_if_oversize(file)
     raw = await file.read()
-    file_bytes, ext = validate_and_strip_exif(raw, file.filename or "upload")
+    file_bytes, ext = await asyncio.to_thread(validate_and_strip_exif, raw, file.filename or "upload")
     bucket = "mindforge-profiles"
     key = storage_service.profile_object_key(f"profiles/teacher/{current_teacher.id}", ext)
     await storage_service.upload_file(bucket, key, file_bytes)

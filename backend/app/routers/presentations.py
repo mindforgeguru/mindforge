@@ -563,7 +563,7 @@ async def upload_deck(
 
     # Parse first so a bad deck fails fast without leaving an orphan upload.
     try:
-        slides_payload = pptx_service.parse_pptx(data)
+        slides_payload = await asyncio.to_thread(pptx_service.parse_pptx, data)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

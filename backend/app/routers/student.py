@@ -2,6 +2,7 @@
 Student router — all endpoints require student role.
 """
 
+import asyncio
 import hashlib
 import random
 from datetime import datetime, timedelta, timezone
@@ -1527,7 +1528,7 @@ async def upload_profile_picture(
     """Upload or replace the student's profile picture."""
     reject_if_oversize(file)
     raw = await file.read()
-    file_bytes, ext = validate_and_strip_exif(raw, file.filename or "upload")
+    file_bytes, ext = await asyncio.to_thread(validate_and_strip_exif, raw, file.filename or "upload")
     bucket = "mindforge-profiles"
     key = storage_service.profile_object_key(f"profiles/{current_student.id}", ext)
     await storage_service.upload_file(bucket, key, file_bytes)
