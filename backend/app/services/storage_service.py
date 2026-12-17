@@ -3,6 +3,7 @@ MinIO (S3-compatible) object storage wrapper.
 Handles file uploads and pre-signed URL generation.
 """
 
+import asyncio
 import io
 import logging
 import secrets
@@ -38,6 +39,17 @@ REQUIRED_BUCKETS = [
 # object keys MUST be unguessable — see profile_object_key(). Keeping the
 # bucket private is defence-in-depth in case MinIO is ever exposed publicly
 # (Railway domain, port forward, etc.).
+
+
+async def _off_loop(call):
+    """Run a blocking MinIO call on a worker thread.
+
+    The MinIO client is synchronous; called straight from these async
+    functions it held the event loop, and so every other request on the
+    server, for each upload, download and image served, and for the whole
+    of its retries when storage was slow or down (2026-12-17).
+    """
+    return await asyncio.to_thread(call)
 
 
 def _get_client() -> Minio:
@@ -95,7 +107,6 @@ async def upload_file(
     Upload raw bytes to MinIO.
     Returns the object key (use get_presigned_url to get a downloadable URL).
     """
-    client = _get_client()
     stream = io.BytesIO(data)
     length = len(data)
 
@@ -108,13 +119,13 @@ async def upload_file(
         content_type = "image/png"
 
     try:
-        client.put_object(
+        await _off_loop(lambda: _get_client().put_object(
             bucket_name=bucket,
             object_name=key,
             data=stream,
             length=length,
             content_type=content_type,
-        )
+        ))
         logger.info(f"Uploaded to MinIO: {bucket}/{key}")
         # Return a path reference; can be resolved to URL via get_presigned_url
         return f"{bucket}/{key}"
@@ -139,13 +150,12 @@ async def get_presigned_url(
     """
     from datetime import timedelta
 
-    client = _get_client()
     try:
-        url = client.presigned_get_object(
+        url = await _off_loop(lambda: _get_client().presigned_get_object(
             bucket_name=bucket,
             object_name=key,
             expires=timedelta(seconds=expires_seconds),
-        )
+        ))
         return url
     except S3Error as e:
         logger.error(f"MinIO presigned URL error: {e}")
@@ -154,13 +164,15 @@ async def get_presigned_url(
 
 async def download_file(bucket: str, key: str) -> bytes:
     """Download a file from MinIO and return its raw bytes."""
-    client = _get_client()
+    def fetch() -> bytes:
+        response = _get_client().get_object(bucket_name=bucket, object_name=key)
+        try:
+            return response.read()
+        finally:
+            response.close()
+            response.release_conn()
     try:
-        response = client.get_object(bucket_name=bucket, object_name=key)
-        data = response.read()
-        response.close()
-        response.release_conn()
-        return data
+        return await _off_loop(fetch)
     except S3Error as e:
         logger.error(f"MinIO download error: {e}")
         raise
@@ -168,9 +180,9 @@ async def download_file(bucket: str, key: str) -> bytes:
 
 async def delete_file(bucket: str, key: str):
     """Delete an object from MinIO."""
-    client = _get_client()
     try:
-        client.remove_object(bucket_name=bucket, object_name=key)
+        await _off_loop(lambda: _get_client().remove_object(
+            bucket_name=bucket, object_name=key))
         logger.info(f"Deleted from MinIO: {bucket}/{key}")
     except S3Error as e:
         logger.error(f"MinIO delete error: {e}")
@@ -179,10 +191,12 @@ async def delete_file(bucket: str, key: str):
 
 async def delete_prefix(bucket: str, prefix: str) -> None:
     """Delete every object under `prefix` (e.g. one test's generated PDFs)."""
-    client = _get_client()
-    for obj in client.list_objects(bucket, prefix=prefix, recursive=True):
-        client.remove_object(bucket_name=bucket, object_name=obj.object_name)
-        logger.info(f"Deleted from MinIO: {bucket}/{obj.object_name}")
+    def remove_all() -> None:
+        client = _get_client()
+        for obj in client.list_objects(bucket, prefix=prefix, recursive=True):
+            client.remove_object(bucket_name=bucket, object_name=obj.object_name)
+            logger.info(f"Deleted from MinIO: {bucket}/{obj.object_name}")
+    await _off_loop(remove_all)
 
 
 def profile_object_key(prefix: str, ext: str) -> str:

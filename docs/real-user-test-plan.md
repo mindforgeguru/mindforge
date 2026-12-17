@@ -3963,3 +3963,15 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - The loop keeps ticking during a build. The old code fails this test: the loop got 1 tick in the whole build.
   - Four builds at once each come out whole and match a build run alone, so ReportLab's shared fonts are safe across threads.
   - Live: a key download via the API still returns a PDF. Backend 1,266.
+
+### 2026-12-17 — other blocking work on the event loop (one fix)
+- **OK:** PIN hashing and checking already run on a thread (`*_async` via `run_in_threadpool`), and no route calls the sync forms directly.
+- **Found: every file-storage call blocked the event loop.** The MinIO client is synchronous, but `storage_service` called it straight from its async helpers. Affected:
+  - upload (14 callers), download, delete, delete-prefix and presigned URL;
+  - the `/api/media` proxy that serves every profile picture.
+  - Each one held every other request on the server for its network round trip. With storage slow or down, it held them for the client's whole retry sequence.
+- **Fix:** the calls go through `asyncio.to_thread`. Client creation is included, since its first call checks the buckets over the network. The media proxy's `get_object` moved off the loop too.
+- **Checked live:**
+  - A 2 MB upload, download (same bytes) and delete, with the loop ticking throughout.
+  - A temporary image served through `/api/media` byte for byte, then removed. Missing objects still 404.
+- **Tests:** 1 new: upload, delete and delete-prefix run on worker threads, side by side, and the loop stays free. Backend 1,267.

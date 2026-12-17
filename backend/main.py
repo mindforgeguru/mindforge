@@ -516,8 +516,9 @@ async def serve_media(bucket: str, key: str):
         raise HTTPException(status_code=404, detail="File not found")
 
     try:
-        client = storage_service._get_client()
-        response = client.get_object(bucket, key)
+        # Off the event loop: the MinIO client blocks (2026-12-17).
+        response = await asyncio.to_thread(
+            lambda: storage_service._get_client().get_object(bucket, key))
         content_type = response.headers.get("content-type", "image/jpeg")
         return StreamingResponse(response, media_type=content_type)
     except (S3Error, ValueError):
