@@ -3874,3 +3874,10 @@ I copied the real paper (test 696: 17 questions, 24 marks, choices 2 of 3 short 
   - students get the stored links blanked;
   - the app never opens them.
 - **Clean-up:** I deleted 697 through the app's delete route (204), which also removes its files. 696 is unchanged (24 marks, 17 questions).
+
+### 2026-12-17 — marks entry on a choice paper (read-through, no fixes)
+- `save_offline_grades` refuses a mark below 0 or above `test.total_marks`.
+  - For a choice paper that total already follows the choice rule: 21 on the edited copy, not the sum of all its questions.
+  - A student who answered every spare question still can't be given more than the paper's maximum.
+- Not run live: a save notifies the fixture students and parents. The route was hardened in earlier rounds (row lock against double taps, finite bounded marks, clearing a mark).
+- The unblocked areas around today's features are now covered. What remains in the plan waits on the user: Railway login (session 3), Apple enrollment (4) and HTTPS staging (5).
