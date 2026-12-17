@@ -3763,3 +3763,18 @@ The user asked for decks to be downloadable. New `GET /api/presentations/{id}/pp
 - **Known limit:** fonts aren't embedded. This Mac has Nunito Sans, but PowerPoint showed Rubik and JetBrains Mono as Calibri; a school computer without them will too.
   - The code font is marked fixed-width so Windows can fall back to a monospace font; PowerPoint for Mac ignored that and used Calibri.
 - **Tests:** `tests/test_deck_pptx.py` (9) and `test/unit/file_name_from_disposition_test.dart` (1). Backend 1,253; Flutter 478; analyze 34.
+
+### 2026-12-17 — the app's slides now use the slides skill's look (user: "Yes, match the skill")
+The slide card and Present mode now match the PowerPoint download. The page around them (banner, progress card, buttons) keeps the app's own look and grade colour.
+- **Fonts and colours:** Rubik titles, Nunito Sans text, JetBrains Mono code.
+  - Ink on cream paper, light-blue boxes, a blue label ("MATHEMATICS · GRADE 8 · CUBES AND CUBE ROOTS").
+  - Cover and closing slides in dark ink with a yellow label and bar.
+  - Dark code boxes, green output, yellow-edged "Answer" boxes.
+- **Bold and code:** now shown as bold and code runs, not stripped to plain words. The no-"$1" test still holds.
+- **Present mode:** a 960×540 canvas (the skill's 1920×1080 at half scale, PowerPoint's points), scaled to the screen.
+  - Text sizes 13 / 30 / 20 / 18 and a 48 pt cover title, as in the PowerPoint.
+  - A tall working ladder takes a right-hand column, and a crowded slide shrinks to fit.
+  - Speaker notes (N) now show under the slide, not on it.
+- **On the SE simulator:** checked the cover and slide 2 inline. In Present mode turned sideways, slide 2 showed label and title first; three taps flew in three boxes, the newest with the yellow outline.
+  - Fonts load at run time through google_fonts, as Poppins already did.
+- **Tests:** one new widget test checks the label, that the ladder sits in a right column with the rest on the left, that bold is a real bold run, and that the cover is dark ink. Flutter 479; analyze 34.

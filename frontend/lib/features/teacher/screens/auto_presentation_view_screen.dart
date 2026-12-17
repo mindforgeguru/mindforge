@@ -656,6 +656,11 @@ class _ReadyView extends ConsumerWidget {
                     viewerIndex: viewerIndex,
                     onPage: onPage,
                     accentColor: gColor,
+                    label: [
+                      data['subject']?.toString() ?? '',
+                      if (data['grade'] != null) 'Grade ${data['grade']}',
+                      data['chapter_name']?.toString() ?? '',
+                    ].where((x) => x.isNotEmpty).join(' · '),
                     onEditSlide: (slide) => _showEditSlideDialog(
                       context, ref, data['id'] as int, slide,
                     ),
@@ -715,6 +720,7 @@ class _SlideViewer extends StatelessWidget {
   final ValueChanged<int> onPage;
   final void Function(Map<String, dynamic>) onEditSlide;
   final Color accentColor;
+  final String label;
 
   const _SlideViewer({
     required this.slides,
@@ -723,6 +729,7 @@ class _SlideViewer extends StatelessWidget {
     required this.onPage,
     required this.onEditSlide,
     required this.accentColor,
+    this.label = '',
   });
 
   @override
@@ -739,7 +746,7 @@ class _SlideViewer extends StatelessWidget {
               index: i,
               total: slides.length,
               slide: slides[i],
-              accentColor: accentColor,
+              label: label,
             ),
           ),
         ),
@@ -802,6 +809,7 @@ class _SlideViewer extends StatelessWidget {
                   slides: slides,
                   initialIndex: viewerIndex,
                   accentColor: accentColor,
+                  label: label,
                 ),
               ),
             ),
@@ -826,11 +834,15 @@ class FullscreenSlideOverlay extends StatefulWidget {
   final int initialIndex;
   final Color accentColor;
 
+  /// "Mathematics · Grade 8 · Cubes and Cube Roots", above each title.
+  final String label;
+
   const FullscreenSlideOverlay({
     super.key,
     required this.slides,
     required this.initialIndex,
     required this.accentColor,
+    this.label = '',
   });
 
   @override
@@ -937,27 +949,61 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
           child: Stack(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 56, 24, 64),
-                child: PageView.builder(
-                  controller: _ctrl,
-                  itemCount: total,
-                  onPageChanged: (i) => setState(() {
-                    // A swipe forward starts the slide hidden, like →.
-                    _shown.putIfAbsent(i, () => i > _idx ? 0 : _boxes(i));
-                    _idx = i;
-                  }),
-                  itemBuilder: (_, i) => GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _advance,
-                    child: _SlideCard(
-                      index: i,
-                      total: total,
-                      slide: widget.slides[i],
-                      accentColor: widget.accentColor,
-                      reveal: _revealOf(i),
-                      showNotes: _notes,
+                padding: const EdgeInsets.fromLTRB(24, 56, 24, 40),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: PageView.builder(
+                        controller: _ctrl,
+                        itemCount: total,
+                        onPageChanged: (i) => setState(() {
+                          // A swipe forward starts the slide hidden, like →.
+                          _shown.putIfAbsent(i, () => i > _idx ? 0 : _boxes(i));
+                          _idx = i;
+                        }),
+                        itemBuilder: (_, i) => GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _advance,
+                          // A 16:9 slide scaled to the screen, like a projector.
+                          child: Center(
+                            child: AspectRatio(
+                              aspectRatio: 16 / 9,
+                              child: FittedBox(
+                                fit: BoxFit.contain,
+                                child: _PresentSlide(
+                                  slide: widget.slides[i],
+                                  label: widget.label,
+                                  dark: !_animated(i),
+                                  reveal: _revealOf(i),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    // Speaker notes sit under the slide, only when asked for.
+                    if (_notes &&
+                        (widget.slides[_idx]['speaker_notes']?.toString() ?? '')
+                            .trim()
+                            .isNotEmpty)
+                      Container(
+                        margin: const EdgeInsets.only(top: 10),
+                        constraints: const BoxConstraints(maxHeight: 120),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: SingleChildScrollView(
+                          child: Text(
+                            widget.slides[_idx]['speaker_notes'].toString(),
+                            style: _Look.body(13, color: Colors.white70),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 24),
+                  ],
                 ),
               ),
               Positioned(
@@ -1026,10 +1072,20 @@ class _FullscreenSlideOverlayState extends State<FullscreenSlideOverlay> {
 /// One box of a slide body: a point, or a fenced code / output block. The
 /// presenter reveals boxes one per click (the slides skill's Fly In).
 class _SlideBlock {
+  /// The words with markdown emphasis removed (what the tests and Edit see).
   final String text;
+
+  /// The line as written, emphasis included, for bold and code runs.
+  final String md;
   final bool bullet;
-  final String kind; // 'text' | 'code' | 'output'
-  const _SlideBlock(this.text, {this.bullet = false, this.kind = 'text'});
+  final String kind; // 'text' | 'answer' | 'code' | 'output'
+  const _SlideBlock(this.text, {String? md, this.bullet = false, this.kind = 'text'})
+      : md = md ?? text;
+
+  bool get mono => kind == 'code' || kind == 'output';
+
+  /// A working ladder or long program: Present mode gives it its own column.
+  bool get tall => mono && '\n'.allMatches(text).length >= 5;
 }
 
 List<_SlideBlock> _slideBlocks(String markdown) {
@@ -1065,27 +1121,98 @@ List<_SlideBlock> _slideBlocks(String markdown) {
     } else if (text.startsWith('#')) {
       text = text.replaceAll(RegExp(r'^#+\s*'), '');
     }
-    blocks.add(_SlideBlock(_plainInline(text), bullet: bullet));
+    final plain = _plainInline(text);
+    final answer = RegExp(r'^answer\b', caseSensitive: false).hasMatch(plain);
+    blocks.add(_SlideBlock(plain,
+        md: text, bullet: bullet, kind: answer ? 'answer' : 'text'));
   }
   return blocks;
 }
 
+final _inlineMd =
+    RegExp(r'\*\*(.+?)\*\*|`([^`]+)`|(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])');
+
 /// Markdown emphasis and inline code shown as plain text. (replaceAll with
 /// r'$1' inserts a literal "$1" in Dart, so every bold word showed as "$1";
 /// and "2 * 3 * 4" isn't italics.)
-String _plainInline(String text) => text
-    .replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => m[1]!)
-    .replaceAllMapped(RegExp(r'(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])'), (m) => m[1]!)
-    .replaceAllMapped(RegExp(r'`([^`]+)`'), (m) => m[1]!);
+String _plainInline(String text) =>
+    text.replaceAllMapped(_inlineMd, (m) => m[1] ?? m[2] ?? m[3]!);
 
+/// The same line as styled runs: bold, italic and code words keep their look.
+List<InlineSpan> _inlineSpans(String md, TextStyle base, double monoSize) {
+  final spans = <InlineSpan>[];
+  var pos = 0;
+  for (final m in _inlineMd.allMatches(md)) {
+    if (m.start > pos) spans.add(TextSpan(text: md.substring(pos, m.start)));
+    if (m[1] != null) {
+      spans.add(TextSpan(text: m[1], style: const TextStyle(fontWeight: FontWeight.w800)));
+    } else if (m[2] != null) {
+      spans.add(TextSpan(
+          text: m[2],
+          style: GoogleFonts.jetBrainsMono(fontSize: monoSize, color: base.color)));
+    } else {
+      spans.add(TextSpan(text: m[3], style: const TextStyle(fontStyle: FontStyle.italic)));
+    }
+    pos = m.end;
+  }
+  if (pos < md.length) spans.add(TextSpan(text: md.substring(pos)));
+  return spans;
+}
+
+// ── The slides skill's look ("fresh classroom look") ────────────────────────
+// Rubik headings, Nunito Sans body, JetBrains Mono code; ink on paper, tint
+// boxes, blue labels, yellow for the current box and answers, dark code
+// boxes, green output. The same as the PowerPoint download (deck_pptx.py).
+
+class _Look {
+  static const ink = Color(0xFF1B2A41);
+  static const paper = Color(0xFFFBF8F1);
+  static const tint = Color(0xFFEAF1FB);
+  static const blue = Color(0xFF2F6FDE);
+  static const yellow = Color(0xFFF2B134);
+  static const codeBg = Color(0xFF1E2738);
+  static const codeText = Color(0xFFE6EDF7);
+  static const outBg = Color(0xFFE3F2E8);
+  static const outText = Color(0xFF154D31);
+  static const answerBg = Color(0xFFFDF3DC);
+
+  static TextStyle head(double size, {Color color = ink}) => GoogleFonts.rubik(
+      fontSize: size, fontWeight: FontWeight.w700, color: color, height: 1.2);
+
+  static TextStyle body(double size, {Color color = ink, FontWeight? weight}) =>
+      GoogleFonts.nunitoSans(
+          fontSize: size, color: color, height: 1.35, fontWeight: weight);
+
+  static TextStyle mono(double size, Color color) =>
+      GoogleFonts.jetBrainsMono(fontSize: size, color: color, height: 1.4);
+
+  static TextStyle label(double size, Color color) => GoogleFonts.nunitoSans(
+      fontSize: size, color: color, fontWeight: FontWeight.w800, letterSpacing: 0.6);
+}
 
 class _SlideBody extends StatelessWidget {
   final String markdown;
-  final Color accentColor;
 
   /// How many boxes are showing (Present mode); null shows them all.
   final int? reveal;
-  const _SlideBody({required this.markdown, required this.accentColor, this.reveal});
+
+  /// Body text size; code is 2 smaller (the skill's 40 / 30 px pair).
+  final double size;
+
+  /// Present mode: a tall working ladder sits in a column on the right
+  /// (the PowerPoint does the same); the click order doesn't change.
+  final bool columns;
+
+  /// The dark cover and closing slides: light text, no boxes.
+  final bool dark;
+
+  const _SlideBody({
+    required this.markdown,
+    this.reveal,
+    this.size = 15,
+    this.columns = false,
+    this.dark = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1095,84 +1222,165 @@ class _SlideBody extends StatelessWidget {
     final blocks = _slideBlocks(markdown);
     if (blocks.isEmpty) return const SizedBox.shrink();
     final shown = reveal ?? blocks.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < blocks.length; i++)
-          // Fly In, from bottom, 0.5 s: the box and its text together.
-          AnimatedSlide(
-            offset: i < shown ? Offset.zero : const Offset(0, 0.8),
+    Widget item(int i) =>
+        // Fly In, from bottom, 0.5 s: the box and its text together.
+        AnimatedSlide(
+          offset: i < shown ? Offset.zero : const Offset(0, 0.8),
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeOut,
+          child: AnimatedOpacity(
+            opacity: i < shown ? 1 : 0,
             duration: const Duration(milliseconds: 500),
             curve: Curves.easeOut,
-            child: AnimatedOpacity(
-              opacity: i < shown ? 1 : 0,
-              duration: const Duration(milliseconds: 500),
-              curve: Curves.easeOut,
-              child: _box(blocks[i], current: reveal != null && i == shown - 1),
-            ),
+            child: _box(blocks[i], current: reveal != null && i == shown - 1),
           ),
-      ],
-    );
+        );
+    Widget stack(Iterable<int> idx) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [for (final i in idx) item(i)],
+        );
+    final all = List<int>.generate(blocks.length, (i) => i);
+    final tall = all.where((i) => blocks[i].tall).toList();
+    final rest = all.where((i) => !blocks[i].tall).toList();
+    if (columns && tall.isNotEmpty && rest.isNotEmpty) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 60, child: stack(rest)),
+          SizedBox(width: size * 1.1),
+          Expanded(flex: 40, child: stack(tall)),
+        ],
+      );
+    }
+    return stack(all);
   }
 
   Widget _box(_SlideBlock b, {required bool current}) {
+    final mono = size - 2;
+    if (dark) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: size * 0.3),
+        child: Text.rich(
+          TextSpan(children: _inlineSpans(b.md, _Look.body(size, color: _Look.tint), mono)),
+          style: _Look.body(size, color: _Look.tint),
+        ),
+      );
+    }
     final Color bg;
-    final Color fg;
-    TextStyle style;
+    final TextStyle style;
     switch (b.kind) {
       case 'code':
-        bg = const Color(0xFF1E2738);
-        fg = Colors.white;
-        style = GoogleFonts.jetBrainsMono(fontSize: 13, color: fg, height: 1.45);
+        bg = _Look.codeBg;
+        style = _Look.mono(mono, _Look.codeText);
         break;
       case 'output':
-        bg = const Color(0xFFE3F2E8);
-        fg = const Color(0xFF154D31);
-        style = GoogleFonts.jetBrainsMono(fontSize: 13, color: fg, height: 1.45);
+        bg = _Look.outBg;
+        style = _Look.mono(mono, _Look.outText);
+        break;
+      case 'answer':
+        bg = _Look.answerBg;
+        style = _Look.body(size);
         break;
       default:
-        bg = accentColor.withValues(alpha: 0.07);
-        fg = AppColors.textPrimary;
-        style = GoogleFonts.poppins(fontSize: 14, color: fg, height: 1.5);
+        bg = _Look.tint;
+        style = _Look.body(size);
     }
-    final isCode = b.kind != 'text';
+    // The box just revealed wears a thick yellow outline; answers a thin one.
+    final Color edge = current
+        ? _Look.yellow
+        : (b.kind == 'answer' ? _Look.yellow : Colors.transparent);
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      margin: EdgeInsets.only(bottom: size * 0.5),
+      padding: EdgeInsets.symmetric(horizontal: size * 0.8, vertical: size * 0.5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(10),
-        // The box just revealed wears a yellow outline.
-        border: Border.all(
-          color: current ? const Color(0xFFF2B134) : Colors.transparent,
-          width: 2,
-        ),
+        borderRadius: BorderRadius.circular(size * 0.6),
+        border: Border.all(color: edge, width: current ? 3 : 1.5),
       ),
-      child: isCode
-          // Programs and tables keep their lines; scroll sideways if wide.
+      child: b.mono
+          // Programs and working keep their lines; scroll sideways if wide.
           ? SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Text(b.text, style: style, softWrap: false),
             )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (b.bullet) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 7, right: 8),
-                    child: Container(
-                      width: 7, height: 7,
-                      decoration: BoxDecoration(
-                        color: accentColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-                Expanded(child: Text(b.text, softWrap: true, style: style)),
-              ],
+          : Text.rich(
+              TextSpan(children: _inlineSpans(b.md, style, mono)),
+              style: style,
+              softWrap: true,
             ),
+    );
+  }
+}
+
+/// The slide as the class sees it in Present mode: a 960 x 540 canvas (the
+/// skill's 1920 x 1080 at half scale, as PowerPoint's points) scaled to the
+/// screen, so text is as big on a projector as in the PowerPoint download.
+class _PresentSlide extends StatelessWidget {
+  final Map<String, dynamic> slide;
+  final String label;
+  final bool dark;
+  final int? reveal;
+
+  const _PresentSlide({
+    required this.slide,
+    required this.label,
+    required this.dark,
+    this.reveal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = slide['title']?.toString() ?? 'Untitled';
+    final body = slide['body_md']?.toString() ?? '';
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        width: 960,
+        height: 540,
+        color: dark ? _Look.ink : _Look.paper,
+        padding: dark
+            ? const EdgeInsets.fromLTRB(43, 108, 43, 30)
+            : const EdgeInsets.fromLTRB(43, 29, 43, 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (label.isNotEmpty)
+              Text(label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _Look.label(13, dark ? _Look.yellow : _Look.blue)),
+            if (dark) ...[
+              const SizedBox(height: 22),
+              Container(width: 100, height: 9, color: _Look.yellow),
+              const SizedBox(height: 18),
+              Text(title, style: _Look.head(48, color: Colors.white)),
+              const SizedBox(height: 26),
+            ] else ...[
+              const SizedBox(height: 6),
+              Text(title, style: _Look.head(30)),
+              const SizedBox(height: 18),
+            ],
+            Expanded(
+              // A crowded slide shrinks to fit rather than running off.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 874,
+                  child: _SlideBody(
+                    markdown: body,
+                    reveal: reveal,
+                    size: 20,
+                    columns: true,
+                    dark: dark,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1181,22 +1389,15 @@ class _SlideCard extends StatelessWidget {
   final int index;
   final int total;
   final Map<String, dynamic> slide;
-  final Color accentColor;
 
-  /// Boxes showing in Present mode (fullscreen); null shows them all.
-  final int? reveal;
-
-  /// Present mode hides the speaker notes (they're on the projector, and
-  /// they often give the answer the slide reveals on a later click).
-  final bool showNotes;
+  /// "Mathematics · Grade 8 · Cubes and Cube Roots", the slide's top label.
+  final String label;
 
   const _SlideCard({
     required this.index,
     required this.total,
     required this.slide,
-    required this.accentColor,
-    this.reveal,
-    this.showNotes = true,
+    this.label = '',
   });
 
   @override
@@ -1204,15 +1405,18 @@ class _SlideCard extends StatelessWidget {
     final title = slide['title']?.toString() ?? 'Untitled';
     final body = slide['body_md']?.toString() ?? '';
     final notes = slide['speaker_notes']?.toString() ?? '';
+    // The cover and closing slides are dark, as in the skill and the PowerPoint.
+    final dark = index == 0 || index == total - 1;
+    final fg = dark ? Colors.white : _Look.ink;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: dark ? _Look.ink : _Look.paper,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accentColor.withValues(alpha: 0.25)),
+        border: Border.all(color: _Look.ink.withValues(alpha: 0.12)),
         boxShadow: [
           BoxShadow(
-            color: accentColor.withValues(alpha: 0.12),
+            color: _Look.ink.withValues(alpha: 0.10),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1221,23 +1425,7 @@ class _SlideCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Coloured top accent strip — visual hook that ties the slide
-          // card to the grade-coloured banner.
-          Container(
-            height: 6,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  accentColor,
-                  Color.lerp(accentColor, Colors.white, 0.4)!,
-                ],
-              ),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(16),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -1245,40 +1433,47 @@ class _SlideCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
+                    color: dark ? Colors.white.withValues(alpha: 0.1) : _Look.tint,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     'Slide ${index + 1} of $total',
-                    style: GoogleFonts.poppins(
-                      fontSize: 11, fontWeight: FontWeight.w800,
-                      color: accentColor,
-                    ),
+                    style: _Look.label(11, dark ? _Look.yellow : _Look.blue),
                   ),
                 ),
                 if ((slide['last_edited_by_username']?.toString() ?? '').isNotEmpty) ...[
                   const Spacer(),
                   Text(
                     '✏️  ${slide['last_edited_by_username']}',
-                    style: GoogleFonts.poppins(
-                      fontSize: 10, color: AppColors.textMuted,
-                    ),
+                    style: _Look.body(10,
+                        color: dark ? _Look.tint : AppColors.textMuted),
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              title,
-              style: GoogleFonts.poppins(
-                fontSize: 22, fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-                height: 1.2,
+          if (label.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: Text(
+                label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _Look.label(10, dark ? _Look.yellow : _Look.blue),
               ),
             ),
+          if (dark)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(width: 48, height: 5, color: _Look.yellow),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(title, style: _Look.head(dark ? 26 : 22, color: fg)),
           ),
           const SizedBox(height: 14),
           // Body + speaker notes share ONE scrollable region. The card can be
@@ -1293,40 +1488,47 @@ class _SlideCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SlideBody(markdown: body, accentColor: accentColor, reveal: reveal),
-                  if (showNotes && notes.trim().isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Divider(color: accentColor.withValues(alpha: 0.2)),
-                    Row(
-                      children: [
-                        const Text('🎤', style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 6),
-                        Text(
-                          'SPEAKER NOTES',
-                          style: GoogleFonts.poppins(
-                            fontSize: 10, fontWeight: FontWeight.w800,
-                            color: accentColor,
-                            letterSpacing: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      notes,
-                      style: GoogleFonts.poppins(
-                        fontSize: 12, color: AppColors.textSecondary,
-                        fontStyle: FontStyle.italic,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
+                  _SlideBody(markdown: body, dark: dark),
+                  if (notes.trim().isNotEmpty)
+                    _SpeakerNotes(notes: notes, dark: dark),
                 ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SpeakerNotes extends StatelessWidget {
+  final String notes;
+  final bool dark;
+  const _SpeakerNotes({required this.notes, this.dark = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = dark ? _Look.tint : AppColors.textSecondary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        Divider(color: (dark ? Colors.white : _Look.ink).withValues(alpha: 0.15)),
+        Row(
+          children: [
+            const Text('🎤', style: TextStyle(fontSize: 12)),
+            const SizedBox(width: 6),
+            Text('SPEAKER NOTES',
+                style: _Look.label(10, dark ? _Look.yellow : _Look.blue)),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          notes,
+          style: _Look.body(12, color: muted)
+              .copyWith(fontStyle: FontStyle.italic, height: 1.4),
+        ),
+      ],
     );
   }
 }

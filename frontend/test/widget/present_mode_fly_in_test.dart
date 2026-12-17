@@ -119,4 +119,50 @@ void main() {
     expect(find.textContaining('Slide 2 of 3'), findsWidgets);
     expect(_opacityOf(t, 'A list holds'), 1);
   });
+
+  testWidgets('the skill look: a tall ladder on the right, bold stays bold, dark cover',
+      (t) async {
+    await t.pumpWidget(const MaterialApp(
+      home: FullscreenSlideOverlay(
+        slides: [
+          {'title': 'Cubes', 'body_md': '- Chapter 5'},
+          {
+            'title': 'Ladder',
+            'body_md': '- Divide **by 2** first\n'
+                '```\n2 | 3456\n2 | 1728\n2 | 864\n2 | 432\n2 | 216\n2 | 108\n```\n'
+                '- Answer: 3456 = 2⁷ × 3³',
+          },
+          {'title': 'End', 'body_md': '- y'},
+        ],
+        initialIndex: 1,
+        accentColor: Colors.blue,
+        label: 'Mathematics · Grade 8 · Cubes',
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('MATHEMATICS · GRADE 8 · CUBES'), findsOneWidget);
+    final point = t.getTopLeft(find.textContaining('Divide'));
+    final ladder = t.getTopLeft(find.textContaining('2 | 3456'));
+    final answer = t.getTopLeft(find.textContaining('Answer: 3456'));
+    expect(ladder.dx, greaterThan(point.dx + 100)); // its own column
+    expect(answer.dx, point.dx); // the rest stays on the left
+    // **by 2** is a bold run, not plain text or asterisks.
+    final rich = t.widget<RichText>(find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText().startsWith('Divide')));
+    final bold = <String>[];
+    rich.text.visitChildren((span) {
+      if (span is TextSpan && span.style?.fontWeight == FontWeight.w800) {
+        bold.add(span.text ?? '');
+      }
+      return true;
+    });
+    expect(bold, ['by 2']);
+
+    // The cover is the skill's dark ink slide.
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await t.pumpAndSettle();
+    final cover = t.widgetList<Container>(find.byType(Container)).where(
+        (c) => c.color == const Color(0xFF1B2A41));
+    expect(cover, isNotEmpty);
+  });
 }
