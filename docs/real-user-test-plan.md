@@ -3565,3 +3565,11 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - Live, with temporary tests copied from fixture 478 and fake files: teacher B's delete → 404 and files kept; teacher A's delete → 204, both PDFs gone and the test's own chapter file gone. A file shared by two tests stayed after the first delete and went with the second. The temporary tests are gone, and student_a's XP is 280.
 - **Not swept:** files orphaned before these fixes. Also, an offline test generated with a chapter file overwrites its link with the printed paper's, so that chapter file is never deleted; left as it is.
 - Tests: `test_generate_source_files.py` (7). Backend 1,214 passed.
+
+### 2026-12-17 — deleting your account kept your phone, email and photo (one fix)
+- **Mapped:** account removals. A pending user's reject or bulk reject is a hard delete; pending users can't sign in, so they have no photo. Admin revoke and Close Year are the school's own records and are left alone.
+- **Bug fixed (privacy) — "Delete my account" (`DELETE /auth/account`) only marked the account deleted.** The person's phone number, email and profile photo (the link and the stored file) stayed for good, for the parent and for the child deleted with them. App-store account-deletion rules expect personal data to go.
+  - Now both accounts lose their phone, email and photo links, and the photo files are removed once the deletion is committed (best-effort; a storage error only logs).
+  - The username stays, so attendance, marks, fees and the audit trail still read sensibly. These are the school's records.
+- **Live,** with a throwaway family in school A: before, the student had a phone, email and photo, and the parent a phone and email. After the parent's delete (204), both had none, both were deleted, the student's session → 401, and the photo's media link → 404. The two accounts were then removed. Three soft-deleted `qadel_*` accounts from October were left as they are.
+- Tests: `test_self_delete_forgets.py` (3). Backend 1,217 passed.

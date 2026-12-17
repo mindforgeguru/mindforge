@@ -949,6 +949,7 @@ async def delete_my_account(
 
     current_user.fcm_token = None
     current_user.soft_delete()
+    photo_urls = await _forget_personal_details(db, current_user)
 
     from app.models.audit_log import AuditLog
 
@@ -971,6 +972,7 @@ async def delete_my_account(
     if cascade_student is not None:
         cascade_student.fcm_token = None
         cascade_student.soft_delete()
+        photo_urls += await _forget_personal_details(db, cascade_student)
         db.add(AuditLog(
             admin_id=current_user.id,
             action="self_delete_cascade_child",
@@ -986,7 +988,35 @@ async def delete_my_account(
         ))
 
     await db.commit()
+    for url in photo_urls:
+        try:
+            await storage_service.delete_by_media_url(url)
+        except Exception:
+            logger.warning("Could not delete a deleted account's photo.", exc_info=True)
     _clear_session_cookie(response)
+
+
+async def _forget_personal_details(db: AsyncSession, user: User) -> list[str]:
+    """Clear what a deleted account holds about the person (QA 2026-12-17).
+
+    Deleting an account only marked it deleted: the phone number, email and
+    profile photo (link and file) stayed for good. Records the school keeps —
+    attendance, marks, fees, the audit trail — still point at the row, and the
+    username stays so they read sensibly. Returns the photo links whose files
+    to remove once the deletion is committed.
+    """
+    urls = [u for u in (user.profile_pic_url,) if u]
+    user.profile_pic_url = None
+    user.phone = None
+    user.email = None
+    profile = (await db.execute(
+        select(StudentProfile).where(StudentProfile.user_id == user.id)
+    )).scalar_one_or_none()
+    if profile is not None and profile.profile_pic_url:
+        if profile.profile_pic_url not in urls:
+            urls.append(profile.profile_pic_url)
+        profile.profile_pic_url = None
+    return urls
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
