@@ -3540,3 +3540,15 @@ A schema-driven fuzzer (built from `/openapi.json`) sent every POST/PUT/PATCH a 
   - Tests (fake time): 30 minutes of refusals make fewer than 25 attempts (was 360); an expired token is refreshed once and the next socket uses the fresh one; after recovery a drop reconnects in 3 s.
 - **iPhone SE:** after the relaunch, parent_a opened exactly one socket ([accepted]) and it stayed up.
 - Flutter: 470 tests pass, analyze 34 (unchanged).
+
+### 2026-12-17 — sessions, uploads; deleted presentations left their files (one fix)
+- **Sessions (checked):**
+  - Refresh rotates the refresh token. An access token used as a refresh token → 401. Logout ends both tokens (401 after).
+  - Replaying a rotated refresh token is refused; inside the short grace window it doesn't end the newer session (a lost reply or a double refresh), and after it every session ends. That's by design (`REFRESH_REUSE_GRACE_SECONDS`).
+- **Image uploads (checked):** student picture, teacher photo and school logo all refuse SVG, HTML named .png, empty files, GIF, a broken PNG (400) and 6 MB (413). A 1.5 MB PNG that unpacks to 40,000×40,000 is refused in 0.1 s with no memory spike. The admin's teacher-photo and payment-QR routes use the same checks. student_a's picture was unchanged.
+- **Deck uploads (checked):** a plain zip → 422, a zip bomb (800 KB → 800 MB) → 413 in 0.0 s, a deck with no text → 422 explaining why. A 300-slide deck (the cap) with 20,000 characters per slide was accepted in 0.4 s (38 periods); it was deleted after.
+- **Bug fixed — deleting a presentation left its uploaded file in storage.** Every other delete in the app removes its file; this one didn't, so a teacher's PDF or deck (up to 50 MB) stayed for good.
+  - Now the delete removes the file when it's the presentation's own upload (`mindforge-pdfs/presentations/…`) and no other row points at it. A presentation made from a database chapter shares the chapter's file, which stays. A storage failure only logs.
+  - Live: a one-slide deck's file was present after upload, still there after teacher B's delete attempt (404), and gone after teacher A's delete.
+  - Local storage still holds 103 older unreferenced presentation files from before the fix (QA data; left alone). Prod may have some too; the fix doesn't sweep old ones.
+- Tests: `test_presentation_delete_file.py` (4). Backend 1,207 passed.

@@ -1662,7 +1662,34 @@ async def delete_presentation(
             detail="Only the uploader or an admin can delete this presentation.",
         )
 
+    source_key = pres.source_pdf_key
     await db.delete(pres)
     await db.commit()
+    await _delete_uploaded_source(db, source_key)
     await _announce_presentation_change(
         db, current_user.school_id, presentation_id, "deleted")
+
+
+async def _delete_uploaded_source(db: AsyncSession, source_key: Optional[str]) -> None:
+    """Remove the PDF or deck this presentation's teacher uploaded.
+
+    Deleting a presentation left its upload (up to 50 MB) in storage for good
+    (QA 2026-12-17). Only files under `presentations/` belong to it; one made
+    from a database chapter points at the chapter's own file, which stays.
+    Best-effort: the presentation is already gone, so a storage hiccup only
+    logs.
+    """
+    prefix = f"{settings.MINIO_BUCKET_PDFS}/presentations/"
+    if not source_key or not source_key.startswith(prefix):
+        return
+    still_used = (await db.execute(
+        select(ChapterPresentation.id)
+        .where(ChapterPresentation.source_pdf_key == source_key).limit(1)
+    )).scalar_one_or_none()
+    if still_used is not None:
+        return
+    bucket, _, key = source_key.partition("/")
+    try:
+        await storage_service.delete_file(bucket, key)
+    except Exception:
+        logger.warning("Could not delete an uploaded presentation file.", exc_info=True)
