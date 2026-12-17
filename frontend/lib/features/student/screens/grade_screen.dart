@@ -423,6 +423,8 @@ class _AnalysisTabState extends ConsumerState<_AnalysisTab> {
 
                 // Subject dropdown
                 DropdownButtonFormField<String?>(
+                  // A long name or subject overflowed the field on a phone (2026-12-17).
+                  isExpanded: true,
                   initialValue: _subject,
                   decoration: const InputDecoration(
                     labelText: 'Subject',
@@ -1049,6 +1051,8 @@ class _GradesTabBody extends StatelessWidget {
     final dropdown = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: DropdownButtonFormField<String?>(
+        // A long name or subject overflowed the field on a phone (2026-12-17).
+        isExpanded: true,
         initialValue: filterSubject,
         decoration: const InputDecoration(
           labelText: 'Filter by Subject',

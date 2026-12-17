@@ -452,6 +452,8 @@ class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int?>(
+                    // A long name or subject overflowed the field on a phone (2026-12-17).
+                    isExpanded: true,
                     key: ValueKey('student-$studentId'),
                     initialValue: studentId,
                     decoration: const InputDecoration(

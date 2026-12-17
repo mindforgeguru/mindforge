@@ -4069,3 +4069,14 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Fix:** every cell is a Paragraph over `_safe` text in the report font (DejaVu). It wraps within its column, splitting a word longer than the line. Undrawable characters are dropped, and Ł, Ć and the emoji DejaVu has are drawn.
   - Rendered: the long name wraps inside the Student column, a long note inside Notes, and "Łukasz_Ćwik", "aarav😀kid", Hindi and `A&B<b>x</b>` all print as typed.
 - **Tests:** 2 old tests that pinned raw-string cells now check the drawn text is as typed. 1 new: a 100-character username stays inside its 7 cm column; it fails on the old code. Backend 1,272.
+
+### 2026-12-17 — long names in papers and in the app (one fix)
+- **Papers:** every table cell in `test_paper_pdf` (header, question rows, options, match columns) is already a Paragraph, so text wraps. Nothing to fix.
+- **App rows with a username:** the test-detail row and the leaderboard tile (Expanded, ellipsis) and the parent child switcher (capped earlier) are fine.
+- **Found:** 24 drop-downs lacked `isExpanded`. In a 375 px widget test, a 100-character username in one of them overflowed by 1,300 px. `isExpanded: true` fixes it, with the field staying 48 px tall.
+- **Fix:** `isExpanded: true` on the six whose items show user text:
+  - the admin fees student picker;
+  - the teacher marks student picker;
+  - the student and parent subject pickers (four; schools can name their own subjects).
+  - The other 18 list only grades or roles.
+- **Tests:** 1 source guard: any `DropdownButton(FormField)` whose items show a username or subject must set `isExpanded`. It failed before the fix, listing them. Flutter 491; analyze 34.

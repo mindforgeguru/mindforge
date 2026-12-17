@@ -228,6 +228,8 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
                   loading: () => const LinearProgressIndicator(),
                   error: (e, _) => const SizedBox.shrink(),
                   data: (studs) => DropdownButtonFormField<int?>(
+                    // A long name or subject overflowed the field on a phone (2026-12-17).
+                    isExpanded: true,
                     key: ValueKey('student-$studentShown'),
                     initialValue: studentShown,
                     decoration: const InputDecoration(
