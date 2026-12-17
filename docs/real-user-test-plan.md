@@ -3950,3 +3950,16 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - The test screen's fallback chapter field (200, no counter: it has no controller).
   - The admin's and owner's username fields (100, alongside the no-spaces rule).
 - **Tests:** Flutter 485; analyze 34.
+
+### 2026-12-17 — build times on the biggest inputs (one fix)
+- **Timed (in the container):**
+  - 100-question paper: 4.9 s. Its answer key: 3.0 s.
+  - 100 Hindi questions: paper 6.2 s, answer key 9.0 s.
+  - 200-slide PowerPoint: 1.6 s.
+  - Memory peaks at 15 MB.
+- **Found:** the deck download already ran on a worker thread, but all six PDF builders (paper, answer key, fees report, ledger, attendance, marks) were `async` functions doing synchronous ReportLab work. They ran on the event loop, so a 9 s Hindi answer key froze every other request on the server, for every school.
+- **Fix:** an `_off_loop` decorator runs each builder through `asyncio.to_thread`. Callers still `await` them, unchanged.
+- **Tests:** 2 new.
+  - The loop keeps ticking during a build. The old code fails this test: the loop got 1 tick in the whole build.
+  - Four builds at once each come out whole and match a build run alone, so ReportLab's shared fonts are safe across threads.
+  - Live: a key download via the API still returns a PDF. Backend 1,266.

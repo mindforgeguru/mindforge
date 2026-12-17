@@ -6,6 +6,8 @@ Generates printable offline test papers with MIND FORGE branding.
 from app.core.paper_marks import paper_total
 from app.core.fee_math import unset_fee_grades
 from app.core.money import inr
+import asyncio
+import functools
 import io
 import logging
 import re
@@ -404,12 +406,25 @@ def _section_heading(index: int, label: str) -> str:
     return f"Section {chr(65 + index)} — {label.split(' — ', 1)[-1]}"
 
 
+def _off_loop(build):
+    """Run a PDF build on a worker thread; callers still `await` it.
+
+    The builds are plain CPU work. On the event loop, a 100-question Hindi
+    answer key held every other request on the server for ~9 s (2026-12-17).
+    """
+    @functools.wraps(build)
+    async def run(*args, **kwargs):
+        return await asyncio.to_thread(build, *args, **kwargs)
+    return run
+
+
 def _marks_text(value: float) -> str:
     v = int(value) if float(value).is_integer() else round(float(value), 2)
     return f"{v} mark" if v == 1 else f"{v} marks"
 
 
-async def generate_offline_test_pdf(
+@_off_loop
+def generate_offline_test_pdf(
     questions: List[Dict[str, Any]],
     test_title: str,
     grade: int = 0,
@@ -433,7 +448,8 @@ async def generate_offline_test_pdf(
         heading=_section_heading, kit_args=(Paragraph, _safe, _FONT, _BOLD, _ITALIC))
 
 
-async def generate_answer_key_pdf(
+@_off_loop
+def generate_answer_key_pdf(
     questions: List[Dict[str, Any]],
     test_title: str,
     grade: int = 0,
@@ -508,7 +524,8 @@ def _report_footer(story: list, school: Optional[Dict[str, Any]] = None) -> None
 
 # ─── Report: Pending Fees (grade-wise) ────────────────────────────────────────
 
-async def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic_year: str,
+@_off_loop
+def generate_pending_fees_report(summaries: List[Dict[str, Any]], academic_year: str,
                                        school: Optional[Dict[str, Any]] = None) -> bytes:
     from collections import defaultdict
     buffer = io.BytesIO()
@@ -598,7 +615,8 @@ def ledger_status(student: Dict[str, Any], fee_set: bool):
     return f"BALANCE DUE: Rs.{inr(student['balance_due'])}", colors.HexColor("#B71C1C")
 
 
-async def generate_student_ledger_report(student: Dict[str, Any], academic_year: str,
+@_off_loop
+def generate_student_ledger_report(student: Dict[str, Any], academic_year: str,
                                          school: Optional[Dict[str, Any]] = None) -> bytes:
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4,
@@ -747,7 +765,8 @@ def _build(story: list) -> bytes:
     return pdf_bytes
 
 
-async def generate_attendance_report(rows: List[Dict[str, Any]], grade: int, period: str,
+@_off_loop
+def generate_attendance_report(rows: List[Dict[str, Any]], grade: int, period: str,
                                      school: Optional[Dict[str, Any]] = None,
                                      low_percent: float = 75.0) -> bytes:
     """Per-student attendance for one grade; rows from report_math.attendance_rows."""
@@ -775,7 +794,8 @@ async def generate_attendance_report(rows: List[Dict[str, Any]], grade: int, per
     return _build(story)
 
 
-async def generate_marks_report(by_subject: Dict[str, List[Dict[str, Any]]],
+@_off_loop
+def generate_marks_report(by_subject: Dict[str, List[Dict[str, Any]]],
                                 overall: List[Dict[str, Any]], grade: int, period: str,
                                 school: Optional[Dict[str, Any]] = None) -> bytes:
     """Marks per subject and overall for one grade; from report_math.marks_rows."""
