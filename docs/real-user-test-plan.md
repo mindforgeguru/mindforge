@@ -3676,3 +3676,11 @@ The user supplied two Claude skills (question-paper-generator, lecture-video-to-
   - Total 24 = 10 + 6 + 8. Choices stored. Paper and key 2 pages each.
 - **Fix:** pure random option shuffling put the right answer at "d" in 3 of 4 MCQs. Right answers are now spread evenly over the letters (8 MCQs → each letter twice), still in random order.
 - Cosmetic, left: a sub-part's "[2]" can wrap onto its own line.
+
+### 2026-12-17 — first real paid chapter deck (user approved; no fix needed)
+- The user's own scanned Grade 8 chapter "Cubes and Cube Roots" (4 two-page scans, no text layer) was uploaded as teacher A (school 871, board ICSE) → deck 153. READY in about 8 minutes, 12 Claude calls (outline plus slide batches), 76 slides, 7 periods.
+- **Structure followed:** cover, roadmap, learning outcomes, every concept and property in book order, the method and every worked example, Hardy–Ramanujan (the book's cross-curricular box), then "From the ICSE Syllabus" slides (cubes 1–10, unit digits, trailing zeros, estimating cube roots), all of Exercise 5 with answers, summaries, 2 quick-check MCQs, closing.
+- **Same examples:** the book's numbers and wording are kept (2187, 2744, 3456, 9261, 215, 1 3/11, 0.04, 13824, 23328, 250047, 27/125, 0.001331, …). Factor ladders are drawn as code boxes and results as output boxes.
+- **Maths checked:** a script checked the deck's arithmetic and every hit was a false match. The speaker notes deliberately quote common wrong answers ("a common mistake is writing ∛0.008 = 0.02") to warn the class. Spot checks by hand of exercise answers (3072 × 36 = 48³, 10584 × 7 = 42³, 4104 = 16³ + 2³ = 15³ + 9³) are all correct.
+- **Speaker notes:** 2–4 sentences in plain teacher language, each with a question to ask the class and a common mistake to watch for.
+- Nothing to fix.
