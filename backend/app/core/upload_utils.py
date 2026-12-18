@@ -10,11 +10,12 @@ import io
 import zipfile
 
 from fastapi import HTTPException, UploadFile, status
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.core.ai_files import MAX_PDF_PAGES, too_long_message
 
 _MAX_BYTES = 5 * 1024 * 1024  # 5 MB
+_MAX_STORED_SIDE = 2048  # pixels; what the apps send for a logo or payment QR
 
 # Decompression-bomb guard: cap how many pixels Pillow will decode. A small
 # (< 5 MB) file can still expand to an enormous bitmap and exhaust memory in
@@ -86,6 +87,17 @@ def validate_and_strip_exif(raw: bytes, original_filename: str) -> tuple[bytes, 
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="File could not be read as a valid image.",
         )
+
+    # Turned upright first: phones store a photo sideways with a "rotate" tag,
+    # and dropping the tag alone left it on its side for everyone. The apps
+    # send photos already turned; the web app can't (QA 2026-12-18).
+    img = ImageOps.exif_transpose(img)
+    # Nor can the web app shrink them, so every list showing the picture
+    # downloaded the full camera photo.
+    if max(img.size) > _MAX_STORED_SIDE:
+        if img.mode == "P":  # palette images only shrink by dropping pixels
+            img = img.convert("RGBA")
+        img.thumbnail((_MAX_STORED_SIDE, _MAX_STORED_SIDE), Image.Resampling.LANCZOS)
 
     # Convert palette/transparency modes so JPEG re-encode works
     if pil_fmt == "JPEG" and img.mode not in ("RGB", "L"):

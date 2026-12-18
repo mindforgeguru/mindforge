@@ -4252,3 +4252,12 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **No bug:** PyMuPDF from five threads at once, about 19,000 operations, no crash or wrong text.
 - **Left alone:** files orphaned before this fix stay in storage.
 - **Tests:** 6 new. Backend 1,330; app unchanged.
+
+### 2026-12-18 — sideways pictures, and one bad file in a batch (two fixes)
+- **Found:**
+  1. Profile photos, logos and payment QR codes: the server dropped the phone's "rotate" tag without turning the photo. The phone apps send photos already turned; the web app sends the original file, so it was stored on its side, at full camera size.
+  2. Uploading several old papers with one bad file refused the whole batch without naming the file ("That PDF has 312 pages").
+- **Fix:** `validate_and_strip_exif` turns the photo upright and caps it at 2,048 px, as the apps do. The batch message names up to three files with each reason and counts the rest. The app keeps that message up for 12 s.
+- **Checked live:** a 48 MP, 4.6 MB sideways photo as a student's picture is served upright at 1536 x 2048, 441 KB (removed afterwards). A batch of three with two bad files named both, one in Hindi, and stored nothing.
+- **Left alone:** pictures already stored on their side need uploading again, as the tag is gone. The 5 MB cap on pictures stays.
+- **Tests:** 6 new. Backend 1,336; Flutter 492; analyze 34.

@@ -102,6 +102,19 @@ def _stored_filename(name: Optional[str]) -> str:
     return name[:255]
 
 
+def _batch_refusal(refused: list, total: int) -> str:
+    """Which files were refused and why. With several files the reason alone
+    ("That PDF has 312 pages") left the teacher guessing (QA 2026-12-18)."""
+    if total == 1:
+        return refused[0][1].detail
+    lines = [f"“{_stored_filename(name)[:60]}”: {e.detail}" for name, e in refused[:3]]
+    if len(refused) > 3:
+        rest = len(refused) - 3
+        lines.append("1 more file also has a problem." if rest == 1
+                     else f"{rest} more files also have problems.")
+    return "\n".join(["Nothing was uploaded."] + lines)
+
+
 @router.post("/old-tests/upload")
 async def upload_old_test_paper(
     background_tasks: BackgroundTasks,
@@ -128,15 +141,23 @@ async def upload_old_test_paper(
     # request after the first two were already in storage, leaving them there
     # with no row pointing at them.
     checked = []
+    refused = []  # (filename, HTTPException)
     for file in files:
-        reject_if_oversize(file, _MAX_DOC_BYTES)
-        data = await file.read()
-        _enforce_size(file, data)
-        # Identify from the bytes. This used to take the extension straight
-        # off the filename and hand it to the AI scanner, so the caller
-        # chose how their upload was parsed.
-        ext = validate_document(data, file.filename or "", _ALLOWED_DOC_EXTS)
+        try:
+            reject_if_oversize(file, _MAX_DOC_BYTES)
+            data = await file.read()
+            _enforce_size(file, data)
+            # Identify from the bytes. This used to take the extension straight
+            # off the filename and hand it to the AI scanner, so the caller
+            # chose how their upload was parsed.
+            ext = validate_document(data, file.filename or "", _ALLOWED_DOC_EXTS)
+        except HTTPException as e:
+            refused.append((file.filename, e))
+            continue
         checked.append((file.filename, data, ext))
+    if refused:
+        raise HTTPException(status_code=refused[0][1].status_code,
+                            detail=_batch_refusal(refused, len(files)))
 
     records = []
     to_classify = []

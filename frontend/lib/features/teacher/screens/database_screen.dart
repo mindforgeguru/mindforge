@@ -154,7 +154,12 @@ class _OldTestsTabState extends ConsumerState<_OldTestsTab> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upload failed: ${apiErrorMessage(e)}'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Upload failed: ${apiErrorMessage(e)}'),
+            backgroundColor: AppColors.error,
+            // Names each refused file, so it can run to several lines.
+            duration: const Duration(seconds: 12),
+          ),
         );
       }
     } finally {
