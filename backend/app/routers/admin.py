@@ -939,6 +939,15 @@ async def delete_pending_user(
             if parent is not None and not parent.is_approved and siblings == 0:
                 orphan_parent = parent
 
+    # Payments are linked with ON DELETE CASCADE, so rejecting a sign-up that
+    # already had a payment recorded erased the payment too (2026-12-17).
+    if (await db.execute(select(sqlfunc.count()).select_from(FeePayment).where(
+            FeePayment.student_id == user.id))).scalar_one():
+        raise HTTPException(
+            status_code=400,
+            detail="This student has fee payments recorded. Use Remove instead, "
+                   "which keeps the payment history.",
+        )
     await _audit(db, current_admin.id, "delete_pending_user", "user", user.id,
                  {"username": user.username, "role": user.role.value,
                   **({"with_parent": orphan_parent.username} if orphan_parent else {})})
@@ -980,9 +989,14 @@ async def delete_all_pending_users(
             )
         )).all()
     }
+    # Never sweep up a sign-up with payments recorded: they would go with it.
+    paid_ids = set((await db.execute(
+        select(FeePayment.student_id).where(
+            FeePayment.student_id.in_([u.id for u in pending])).distinct()
+    )).scalars().all()) if pending else set()
     deleted = 0
     for user in pending:
-        if user.id in kept_parent_ids:
+        if user.id in kept_parent_ids or user.id in paid_ids:
             continue
         await _audit(db, current_admin.id, "delete_pending_user", "user", user.id,
                      {"username": user.username, "role": user.role.value, "bulk": True})
@@ -1635,6 +1649,14 @@ async def record_fee_payment(
     profile = target.scalar_one_or_none()
     if profile is None:
         raise HTTPException(status_code=404, detail="Student not found.")
+    # A sign-up still waiting for approval can be rejected, which deletes it
+    # outright, and the payment with it (2026-12-17).
+    student = await db.get(User, payload.student_id)
+    if student is None or not student.is_approved:
+        raise HTTPException(
+            status_code=400,
+            detail="Approve this student before recording a payment.",
+        )
 
     # J-11: refuse a payment that would take the student past their total fee.
     # Overpayment used to be accepted silently (the balance just clamped to ₹0),

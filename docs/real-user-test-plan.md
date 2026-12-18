@@ -4115,3 +4115,23 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - Storage, media and pushes keep the shared pool; Claude has its own.
   - Three `import asyncio` lines left unused by the move were removed.
 - **Tests:** 1 new: 16 slow builds at once, and a shared-pool call still starts in under 0.2 s. Live: an answer-key download returns a 46 KB PDF. Backend 1,275.
+
+### 2026-12-17 — fee payments when a student is deleted (one fix)
+- **OK:**
+  - Removing an approved student (revoke) and a parent deleting their own account are soft deletes, so payments survive.
+  - The fee screen lists only approved students.
+- **Found:**
+  - `fee_payments.student_id` is `ON DELETE CASCADE`, and rejecting a pending sign-up (one, or all) hard-deletes the user.
+  - `record_fee_payment` checked only the school, not approval.
+  - So a payment recorded on a pending sign-up (by direct request or a stale screen) was silently erased when the sign-up was rejected.
+  - One such ₹20,000 row exists locally (student 12191, unapproved, later removed).
+- **Fix:**
+  - Payments need an approved student ("Approve this student before recording a payment.").
+  - Rejecting one sign-up that has payments is refused, pointing to Remove, which keeps the history.
+  - Reject-all skips sign-ups with payments.
+- **Checked live with temp rows:**
+  - A payment on a pending student → 400, nothing written.
+  - Rejecting a sign-up with a payment inserted by SQL → 400, both kept.
+  - Reject-all in a throwaway school deletes only the unpaid sign-up.
+  - All temp rows and the school were cleaned up.
+- **Tests:** 3 source checks, failing on the old code. Backend 1,278.
