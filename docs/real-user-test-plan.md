@@ -4239,5 +4239,5 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   6. Fees could be saved under a year like "abc", which no screen shows.
 - **Fix:** `core/ai_image.fit_image_for_claude` turns photos upright and shrinks them (3,000 px, 7 MB) as they are sent, so stored ones are covered. `validate_document` opens photos. Damaged files already in the library are left out of a test, with a log line. Type and subject are checked before the limit. `ClassTime`, `_year_label` and cleaned slide text cover the rest.
 - **Checked:** all three sweeps re-run with no 500s. 111 files and 6 schools cleaned up.
-- **Not checked:** a real Claude call with a big or sideways photo (it costs credit).
+- **Checked with one real Claude call** (user's OK): a generated page of made-up facts as a 48 MP JPEG (8064 x 6048, 4.6 MB, tagged sideways) through `/tests/generate`. Sent as 2250 x 3000, 0.9 MB; 201 in 12 s; all 3 questions and answers came from the page. Test and photo deleted. The old code was not run against Claude, so its failure is from the documented limits only.
 - **Tests:** 18 new. Backend 1,324; app unchanged.
