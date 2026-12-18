@@ -45,21 +45,44 @@ def test_deck_creation_locks_the_chapter():
 
 
 @pytest.mark.asyncio
-async def test_sweep_marks_only_what_predates_startup(monkeypatch):
+async def test_sweep_fails_only_the_jobs_unfinished_at_startup(monkeypatch):
+    # A retry reuses its row, so "created before startup" failed a retry
+    # started just after a restart; the sweep now goes by the ids it saw.
     from app.core import stuck_jobs
     seen = []
 
     async def no_sleep(_):
         pass
 
-    async def fake(engine, created_before):
-        seen.append(created_before)
+    async def at_startup(engine):
+        return [3], [9]
+
+    async def fake(engine, quiz_ids, deck_ids):
+        seen.append((quiz_ids, deck_ids))
         return 0
 
     monkeypatch.setattr(stuck_jobs.asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(stuck_jobs, "unfinished_ids", at_startup)
     monkeypatch.setattr(stuck_jobs, "fail_unfinished", fake)
     await stuck_jobs.sweep_after_startup(None)
-    assert len(seen) == 1
+    assert seen == [([3], [9])]
+
+
+@pytest.mark.asyncio
+async def test_sweep_does_nothing_when_nothing_was_unfinished(monkeypatch):
+    from app.core import stuck_jobs
+    slept = []
+
+    async def sleep(s):
+        slept.append(s)
+
+    async def none(engine):
+        return [], []
+
+    monkeypatch.setattr(stuck_jobs.asyncio, "sleep", sleep)
+    monkeypatch.setattr(stuck_jobs, "unfinished_ids", none)
+    await stuck_jobs.sweep_after_startup(None)
+    assert slept == []
 
 
 def test_failure_reason_hides_internals():

@@ -4158,3 +4158,10 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - 1 source check, failing on the old code.
   - `test_websocket_auth` helper fakes the school check, with 2 new cases: suspended → refused, owner → allowed.
   - Backend 1,282.
+
+### 2026-12-18 — scheduled jobs and the restart sweep (one fix)
+- **OK:** there are no scheduled notifications or cron jobs; every push follows a user action, so a suspended school gets none. Background loops: the Redis subscriber and the stuck-job sweep.
+- **Found:** the sweep failed every quiz or deck still running 15 minutes after startup that was *created* before startup. A retry reuses its row (quiz retry at `presentations.py:1683`, deck at `:761`), keeping the old `created_at`. So a retry started in those 15 minutes was failed mid-run, and the teacher could retry again: a second paid Claude call.
+- **Fix:** `stuck_jobs` notes the ids unfinished at startup (`unfinished_ids`) and later fails only those still unfinished (`id = ANY(:ids)`). A retry only starts from "failed", so it isn't on the list. With nothing unfinished it doesn't wait at all. No migration.
+  - The SQL ran against the real DB with impossible ids: 0 changed.
+- **Tests:** the old sweep test was replaced by 2 (fails by the startup ids; idle when nothing is unfinished). Backend 1,283.
