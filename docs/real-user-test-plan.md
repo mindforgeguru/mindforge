@@ -4165,3 +4165,13 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Fix:** `stuck_jobs` notes the ids unfinished at startup (`unfinished_ids`) and later fails only those still unfinished (`id = ANY(:ids)`). A retry only starts from "failed", so it isn't on the list. With nothing unfinished it doesn't wait at all. No migration.
   - The SQL ran against the real DB with impossible ids: 0 changed.
 - **Tests:** the old sweep test was replaced by 2 (fails by the startup ids; idle when nothing is unfinished). Backend 1,283.
+
+### 2026-12-18 — deleting a deck or quiz mid-generation (one fix)
+- **OK:**
+  - The delete route removes the row and its own upload.
+  - A job finding the row gone at start returns.
+  - A job finishing after the delete can't save (the update finds no row), logs, and rolls back. Nothing is corrupted or left in storage.
+  - The quiz job makes one Claude call, so there's nothing to save there.
+- **Found:** a deck job makes two paid Claude calls in a row (`analyze_chapter`, then `generate_slides`). If the deck was deleted during the first, the second still ran, was paid for, and was thrown away.
+- **Fix:** between the two calls, `run_generation` re-checks that the row exists and stops if not. It commits after the check, so the connection stays released during Claude.
+- **Tests:** 1 new (all faked): the deck is deleted during planning, and the slides call is never made. It fails on the old code. Backend 1,284.

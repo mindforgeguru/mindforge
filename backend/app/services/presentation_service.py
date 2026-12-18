@@ -447,6 +447,16 @@ async def run_generation(db: AsyncSession, presentation_id: int) -> None:
         plan = await analyze_chapter(
             file_bytes, ext, row.grade, row.subject, row.chapter_name, board
         )
+        # Deleted while the plan was being made: stop before the second paid
+        # call, whose slides would only be thrown away (2026-12-18).
+        still_there = (await db.execute(
+            select(ChapterPresentation.id).where(ChapterPresentation.id == row.id)
+        )).scalar_one_or_none()
+        await db.commit()  # and release the connection again for Claude
+        if still_there is None:
+            logger.info("run_generation: presentation %s deleted mid-job, stopping",
+                        presentation_id)
+            return
         slides_payload = await generate_slides(
             row.grade, row.subject, row.chapter_name, plan["outline"], board
         )
