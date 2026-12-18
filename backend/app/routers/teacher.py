@@ -85,9 +85,9 @@ from app.services.realtime_service import (
 # Test generation limits. Per type stays above the total, so a form from an
 # older app gets the total's plain message, not a raw validation error.
 MAX_PER_TYPE = 50
-# 30 (user decision 2026-12-18; was 100, then 60): real papers of 100 and 60
+# 40 (user decision 2026-12-18; was 100): real papers of 100 and 60
 # both ran out of time and were lost. The app's form stops at the same number.
-MAX_QUESTIONS_PER_TEST = 30
+MAX_QUESTIONS_PER_TEST = 40
 
 
 

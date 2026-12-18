@@ -127,7 +127,7 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
   int _srcPctNE = 20;
   // The server's limit for one test: more than this can take the AI longer
   // than anyone can wait.
-  static const _maxQuestions = 30;
+  static const _maxQuestions = 40;
   int get _questionCount => _mcqCount + _fillBlankCount + _trueFalseCount +
       _matchFollowingCount + _vsaCount + _shortAnswerCount +
       _longAnswerCount + _diagramCount;

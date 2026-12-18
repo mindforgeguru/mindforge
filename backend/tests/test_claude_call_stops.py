@@ -125,10 +125,10 @@ def test_a_full_paper_keeps_its_spare_questions():
     from app.routers import teacher
     src = inspect.getsource(teacher.generate_test)
     assert "sum(SPARES.values())" in src and "2 if include_numericals" in src
-    assert teacher.MAX_QUESTIONS_PER_TEST == 30  # user decision 2026-12-18
-    # 30 asked for, 5 short and 3 long among them.
-    written = 22 + generated_count("short_answer", 5) + generated_count("long_answer", 3)
-    assert written == 33 <= teacher.MAX_QUESTIONS_PER_TEST + sum(SPARES.values())
+    assert teacher.MAX_QUESTIONS_PER_TEST == 40  # user decision 2026-12-18
+    # 40 asked for, 5 short and 3 long among them.
+    written = 32 + generated_count("short_answer", 5) + generated_count("long_answer", 3)
+    assert written == 43 <= teacher.MAX_QUESTIONS_PER_TEST + sum(SPARES.values())
 
 
 @pytest.mark.parametrize("error", [TimeoutError, ai.AnswerTooLong])

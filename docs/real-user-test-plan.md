@@ -4301,3 +4301,9 @@ Real Anthropic library against a fake server on this machine, limit set to 4 s; 
 - **Checked:** through the route with the AI faked, 31 gives 422 and 30 keeps all 35.
 - **Not checked:** a real 30-question generation (35 with extras). Only 17 is proven.
 - **Tests:** backend 1,347; Flutter 493; analyze 34.
+
+### 2026-12-18 — cap raised to 40, and a real full paper works (user decision and approved run)
+- **Cap:** 40 in the server, the app's form and the AI's instructions (replaces 30). With extras, at most 45.
+- **Real run:** offline, Physics "Laws of Motion", no files; 12 MCQ, 6 fill-in, 6 true/false, 6 very-short, 6+1 short, 4+2 long, 2 numericals. **201 in 185 s**, all 45 questions, 72 marks. Every answer read and correct.
+- **Margin:** 100 s of the 285. One run, without an attached chapter; a chapter or long special instructions may take longer.
+- **Tests:** backend 1,347; Flutter 493; analyze 34. Test 727 and its files deleted.
