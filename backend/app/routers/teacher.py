@@ -402,6 +402,9 @@ async def mark_attendance(
                 StudentProfile.grade == payload.grade,
                 User.deleted_at.is_(None),
                 User.is_active == True,  # noqa: E712
+                # A pending sign-up can be rejected, which deletes it and
+                # (ON DELETE CASCADE) its attendance with it (2026-12-18).
+                User.is_approved == True,  # noqa: E712
             )
         )
         valid_ids = {row[0] for row in valid_result.all()}
@@ -972,10 +975,16 @@ async def create_grade(
     """
     # Cross-school guard: the graded student must belong to this teacher's
     # school, else a teacher could write a grade onto another school's student.
+    # Approved and not removed: rejecting a pending sign-up deletes it and,
+    # through ON DELETE CASCADE, any mark written on it (2026-12-18).
     target = await db.execute(
-        select(StudentProfile).where(
+        select(StudentProfile)
+        .join(User, User.id == StudentProfile.user_id)
+        .where(
             StudentProfile.user_id == payload.student_id,
             StudentProfile.school_id == current_teacher.school_id,
+            User.is_approved == True,  # noqa: E712
+            User.deleted_at.is_(None),
         )
     )
     profile = target.scalar_one_or_none()
@@ -1980,10 +1989,15 @@ async def save_offline_grades(
     if entry_ids:
         valid = {
             row[0] for row in (await db.execute(
-                select(StudentProfile.user_id).where(
+                # Approved and not removed, as in create_grade (2026-12-18).
+                select(StudentProfile.user_id)
+                .join(User, User.id == StudentProfile.user_id)
+                .where(
                     StudentProfile.user_id.in_(entry_ids),
                     StudentProfile.school_id == current_teacher.school_id,
                     StudentProfile.grade == test.grade,
+                    User.is_approved == True,  # noqa: E712
+                    User.deleted_at.is_(None),
                 )
             )).all()
         }

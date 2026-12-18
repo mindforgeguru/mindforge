@@ -31,3 +31,18 @@ def test_reject_all_skips_sign_ups_with_payments():
     src = inspect.getsource(_admin().delete_all_pending_users)
     assert "user.id in paid_ids" in src
     assert src.index("paid_ids = ") < src.index("await db.delete(user)")
+
+
+# Attendance and marks cascade with the user too: teachers could write them
+# onto a pending sign-up, which rejecting it then erased (2026-12-18).
+def _teacher():
+    from app.routers import teacher
+    return teacher
+
+
+def test_attendance_and_marks_need_an_approved_student():
+    t = _teacher()
+    for fn in (t.mark_attendance, t.create_grade, t.save_offline_grades):
+        src = inspect.getsource(fn)
+        assert "User.is_approved == True" in src, fn.__name__
+        assert "User.deleted_at.is_(None)" in src, fn.__name__

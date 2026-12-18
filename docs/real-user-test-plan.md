@@ -4135,3 +4135,14 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - Reject-all in a throwaway school deletes only the unpaid sign-up.
   - All temp rows and the school were cleaned up.
 - **Tests:** 3 source checks, failing on the old code. Backend 1,278.
+
+### 2026-12-18 — other student records on a pending sign-up (one fix)
+- **Swept** every `ON DELETE CASCADE` link to `users`. Student-side links: attendance, grades, test_submissions, homework_completions, xp, student_profiles and fee_payments (fixed yesterday).
+- **OK:** students can't sign in until approved (`auth.py` refuses unapproved accounts), so submissions, completions and their own XP can't exist on a pending sign-up.
+- **Found:** teachers could write attendance (checked removed, not approved), a single mark (checked neither) and offline marks (checked neither) onto a pending sign-up. Rejecting the sign-up then erased them.
+  - On the old code, live with a temp pending student: attendance 201, mark 201, plus attendance XP.
+  - Two such leftover rows exist locally, on students 12191 and 12193, both since removed.
+- **Fix:** `mark_attendance`, `create_grade` and `save_offline_grades` accept only students who are approved and not removed (404 otherwise, as for a wrong student).
+  - The teacher screens list only approved students, so normal use is unchanged.
+  - Live: both now 404, nothing written; temp rows and the XP they earned are gone.
+- **Tests:** 1 source check, failing on the old code. Backend 1,279.
