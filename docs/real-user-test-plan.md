@@ -4339,3 +4339,14 @@ About 70 ways of typing numbers, powers of ten and units, put through the real m
 - **Checked:** 1,994 saved answers re-marked, none changed; 150,000 random pairs, no errors, none over 0.2 s; a temporary student took a test through the real routes: score, ticks in the review and marks list agree. Not tried in the app screens.
 - **Left as is:** numericals still ignore units ("5 mC" for 5 μC) and round loosely (12% for 12.5%); "26 January" for "26 January 1950" is accepted as a one-word answer; "3:30 pm" for 15:30 isn't.
 - **Tests:** backend 1618. No app code changed.
+
+### 2026-12-18 — maths test taken in the app's own screens, at iPad size (1024 px)
+A temporary student signed in on the web build, answered 8 maths, science and date questions (5 right, 3 wrong on purpose) and submitted.
+- **Marking in the app:** 5/8 as expected; after closing, every tick in the review was right.
+- **Fixed, review:** reopened after the test closed, it still said the answers were locked until pulled to refresh; its back arrow went to Home instead of the Tests or Grades list.
+- **Fixed, leaderboard:** classmates' new XP didn't show until pulled to refresh; the side menu lit up XP and Leaderboard together.
+- **Fixed, Grades at 900–1319 px:** three columns squeezed beside the menu ("Online" one letter per line, "Class Low" outside its card). Now tabs, as on a phone; three columns from 1320.
+- **Fixed, Attendance:** a student with nothing recorded read "100.0% Absent" in red; both legends ran out of their cards; the page broke while the class card was loading.
+- **Fixed, server:** opening the XP page before earning any made the XP row without its school. Nothing reads that column today; 9 older local rows are left as they are.
+- **Not checked:** teacher, parent and admin pages at this width; a real iPad.
+- **Tests:** backend 1618, Flutter 502, analyze 34.

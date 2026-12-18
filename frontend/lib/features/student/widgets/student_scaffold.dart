@@ -120,7 +120,9 @@ class StudentSideNav extends ConsumerWidget {
           : '${RouteNames.studentDashboard}$suffix';
       final isActive = match.isEmpty
           ? currentPath == RouteNames.studentDashboard
-          : currentPath.contains(match);
+          // The leaderboard lives under /xp: only its own item lights up.
+          : currentPath.contains(match) &&
+              !(match.endsWith('xp') && currentPath.contains('/leaderboard'));
       return SideNavItem(icon: icon, label: label, route: route, isActive: isActive);
     }
 

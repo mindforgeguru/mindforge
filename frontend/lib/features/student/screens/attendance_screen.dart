@@ -565,19 +565,22 @@ class _ProfileColumn extends ConsumerWidget {
                     Expanded(child: _MiniStat(label: 'Absent', value: '${s.absentCount}', color: AppColors.error)),
                     Expanded(child: _MiniStat(label: 'Total', value: '${s.totalClasses}', color: AppColors.primary)),
                   ]),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(
-                      value: pct / 100,
-                      backgroundColor: AppColors.divider,
-                      valueColor: AlwaysStoppedAnimation<Color>(pctColor),
-                      minHeight: 8,
+                  // Nothing taken yet isn't a red 0%.
+                  if (s.totalClasses > 0) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: pct / 100,
+                        backgroundColor: AppColors.divider,
+                        valueColor: AlwaysStoppedAnimation<Color>(pctColor),
+                        minHeight: 8,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text('${pct.toStringAsFixed(1)}%',
-                      style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w800, color: pctColor)),
+                    const SizedBox(height: 6),
+                    Text('${pct.toStringAsFixed(1)}%',
+                        style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w800, color: pctColor)),
+                  ],
                 ],
               );
             },
@@ -628,6 +631,18 @@ class _DonutLeaderboardColumn extends ConsumerWidget {
               loading: () => const SizedBox(height: 200, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
               error: (_, __) => const SizedBox.shrink(),
               data: (s) {
+                // "100% Absent" was shown before any attendance was taken.
+                if (s.totalClasses == 0) {
+                  return SizedBox(
+                    height: 120,
+                    child: Center(
+                      child: Text('No attendance recorded yet',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                              fontSize: 13, color: AppColors.textSecondary)),
+                    ),
+                  );
+                }
                 final pct = s.attendancePercentage;
                 final pctColor = pct >= 75 ? AppColors.success : pct >= 50 ? AppColors.warning : AppColors.error;
                 final absentPct = 100 - pct;
@@ -681,11 +696,12 @@ class _DonutLeaderboardColumn extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 20,
+                      runSpacing: 4,
                       children: [
                         _DonutLegendItem(color: pctColor, label: '${pct.toStringAsFixed(1)}%  Present'),
-                        const SizedBox(width: 20),
                         _DonutLegendItem(color: AppColors.divider, label: '${absentPct.toStringAsFixed(1)}%  Absent', textColor: AppColors.textMuted),
                       ],
                     ),
@@ -892,12 +908,18 @@ class _TimetableStyleMonthNav extends StatelessWidget {
             foregroundColor: AppColors.primary,
           ),
         ),
-        Text(
-          DateFormat('MMMM yyyy').format(displayMonth),
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: AppColors.primary,
+        // Shrinks rather than running out of a narrow card ("September 2026").
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              DateFormat('MMMM yyyy').format(displayMonth),
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
           ),
         ),
         IconButton(
@@ -1117,14 +1139,15 @@ class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gap = _s(context, 16, min: 10, max: 20);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const _LegendDot(color: AppColors.success, label: 'Present'),
-        SizedBox(width: gap),
-        const _LegendDot(color: AppColors.error, label: 'Absent'),
-        SizedBox(width: gap),
-        const _LegendDot(color: AppColors.warning, label: 'Partial'),
+    // Wraps in a narrow card: "Partial" spilled out of it on a tablet.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: gap,
+      runSpacing: 4,
+      children: const [
+        _LegendDot(color: AppColors.success, label: 'Present'),
+        _LegendDot(color: AppColors.error, label: 'Absent'),
+        _LegendDot(color: AppColors.warning, label: 'Partial'),
       ],
     );
   }

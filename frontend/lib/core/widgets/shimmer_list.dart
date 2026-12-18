@@ -27,6 +27,9 @@ class ShimmerList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       itemCount: itemCount,
+      // Also fits inside a scrolling parent: Attendance's class card broke the
+      // whole wide page while it loaded (QA 2026-12-18).
+      shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (_, __) => _ShimmerRow(
@@ -54,9 +57,9 @@ class _ShimmerRow extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: LayoutBuilder(
+          builder: (context, box) => Row(children: [
             if (showAvatar) ...[
               const _Bone(width: 40, height: 40, radius: 20),
               const SizedBox(width: 12),
@@ -73,9 +76,12 @@ class _ShimmerRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            const _Bone(width: 56, height: 32, radius: 8),
-          ],
+            // No room for it in a narrow side card.
+            if (box.maxWidth >= 160) ...[
+              const SizedBox(width: 12),
+              const _Bone(width: 56, height: 32, radius: 8),
+            ],
+          ]),
         ),
       ),
     );

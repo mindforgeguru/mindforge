@@ -78,6 +78,11 @@ async def _get_or_create_student_xp(
     row = (await db.execute(query)).scalar_one_or_none()
     if row is not None:
         return row
+    if school_id is None:
+        # Opening the XP page before earning any made a row without its school.
+        school_id = (await db.execute(
+            select(User.school_id).where(User.id == student_id)
+        )).scalar_one_or_none()
     await db.execute(
         pg_insert(StudentXP)
         .values(student_id=student_id, total_xp=0, current_level=1, school_id=school_id)

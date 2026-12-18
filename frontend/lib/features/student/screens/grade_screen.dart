@@ -36,9 +36,55 @@ class StudentGradeScreen extends StatelessWidget {
   }
 
   Widget _buildBody(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 900;
+    final width = MediaQuery.of(context).size.width;
 
-    if (isWide) {
+    // Beside the side menu, three columns need about 1320: on a tablet or a
+    // half-width window "Online" was stacked one letter per line.
+    if (width >= 900 && width < 1320) {
+      return DefaultTabController(
+        length: 3,
+        child: StudentScaffold(
+          wideContent: true,
+          body: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _SectionHeader(title: 'Grades', icon: Icons.star_outline),
+                const SizedBox(height: 12),
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: TabBar(
+                    labelColor: Colors.white,
+                    unselectedLabelColor: Colors.white60,
+                    indicatorColor: AppColors.accent,
+                    tabs: const [
+                      Tab(text: 'Online Tests'),
+                      Tab(text: 'Offline Tests'),
+                      Tab(text: 'Analysis'),
+                    ],
+                  ),
+                ),
+                const Expanded(
+                  child: TabBarView(
+                    children: [
+                      _OnlineGradesTab(),
+                      _OfflineGradesTab(),
+                      _AnalysisTab(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (width >= 1320) {
       return const StudentScaffold(
         // Three-column layout needs the full browser width — opt out of the
         // scaffold's default 600 px phone-shaped centre column.
@@ -237,7 +283,7 @@ class _OnlineGradesTabState extends ConsumerState<_OnlineGradesTab> {
         grade: g,
         onTap: g.testId != null
             ? () => context
-                .go('${RouteNames.studentDashboard}/tests/${g.testId}/review')
+                .push('${RouteNames.studentDashboard}/tests/${g.testId}/review')
             : null,
       ),
     );
@@ -1164,18 +1210,23 @@ class _GradeCard extends StatelessWidget {
             // hidden rather than showing the student's own score (#19).
             if (grade.classHigh != null && grade.classLow != null) ...[
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Class High: ${grade.classHigh!.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                          fontSize: R.fs(context, 11, min: 9, max: 13),
-                          color: AppColors.success)),
-                  Text('Class Low: ${grade.classLow!.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                          fontSize: R.fs(context, 11, min: 9, max: 13),
-                          color: AppColors.error)),
-                ],
+              SizedBox(
+                width: double.infinity,
+                // Wraps under each other in a narrow card or with large text.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text('Class High: ${grade.classHigh!.toStringAsFixed(1)}%',
+                        style: TextStyle(
+                            fontSize: R.fs(context, 11, min: 9, max: 13),
+                            color: AppColors.success)),
+                    Text('Class Low: ${grade.classLow!.toStringAsFixed(1)}%',
+                        style: TextStyle(
+                            fontSize: R.fs(context, 11, min: 9, max: 13),
+                            color: AppColors.error)),
+                  ],
+                ),
               ),
             ],
             if (onTap != null) ...[

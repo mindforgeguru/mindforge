@@ -121,8 +121,11 @@ final completedTestsProvider =
   return raw.map((e) => TestModel.fromJson(e as Map<String, dynamic>)).toList();
 });
 
+// Fetched again on each opening: a review first seen while the test was open
+// kept saying "Correct answers appear when the test closes" long after it had
+// closed, until the student pulled to refresh (QA 2026-12-18).
 final testReviewProvider =
-    FutureProvider.family<Map<String, dynamic>, int>(
+    FutureProvider.autoDispose.family<Map<String, dynamic>, int>(
         (ref, testId) async {
   final api = ref.watch(apiClientProvider);
   return api.getTestReview(testId);

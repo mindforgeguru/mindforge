@@ -48,6 +48,36 @@ void main() {
     expect(find.textContaining('Correct answers appear'), findsNothing);
   });
 
+  testWidgets('opened again after the test closes: the answers are there',
+      (tester) async {
+    var open = true;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        testReviewProvider.overrideWith((ref, id) async => _review(open: open)),
+      ],
+      child: MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const TestReviewScreen(testId: 1))),
+            child: const Text('Open review'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Open review'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Correct answers appear'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    open = false;
+    await tester.tap(find.text('Open review'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Correct answers appear'), findsNothing);
+    expect(find.text('Correct'), findsNWidgets(2));
+  });
+
   // True/false had its own badge that ignored the hidden key: every pick got
   // the red "wrong" cross before the test closed, right or not (2026-12-09).
   testWidgets('a true/false pick is not marked wrong while the test is open',

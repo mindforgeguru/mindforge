@@ -584,14 +584,15 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) {
     final sw = MediaQuery.of(context).size.width;
     final gap = (sw * 0.035).clamp(10.0, 18.0);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const _LegendDot(color: AppColors.success, label: 'Present'),
-        SizedBox(width: gap),
-        const _LegendDot(color: AppColors.error, label: 'Absent'),
-        SizedBox(width: gap),
-        const _LegendDot(color: AppColors.warning, label: 'Partial'),
+    // Wraps in a narrow card: "Partial" spilled out of it on a tablet.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: gap,
+      runSpacing: 4,
+      children: const [
+        _LegendDot(color: AppColors.success, label: 'Present'),
+        _LegendDot(color: AppColors.error, label: 'Absent'),
+        _LegendDot(color: AppColors.warning, label: 'Partial'),
       ],
     );
   }

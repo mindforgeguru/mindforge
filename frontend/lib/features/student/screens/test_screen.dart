@@ -423,7 +423,8 @@ class _CompletedTestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => context.go(
+      // push, so the back arrow returns to this list: go led back to Home.
+      onTap: () => context.push(
         '${RouteNames.studentDashboard}/tests/${test.id}/review',
       ),
       borderRadius: BorderRadius.circular(16),

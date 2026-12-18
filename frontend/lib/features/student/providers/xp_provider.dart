@@ -16,8 +16,10 @@ final studentXpProvider = FutureProvider<StudentXPDetails>((ref) async {
 
 /// Leaderboard scoped to 'class' | 'grade' | 'school'. Family on scope so
 /// the three tabs of the leaderboard screen each get their own cache entry.
+/// Fetched again on each opening: classmates' XP sends this student no event,
+/// so the first copy stayed for the whole session (QA 2026-12-18).
 final leaderboardProvider =
-    FutureProvider.family<LeaderboardResponse, String>((ref, scope) async {
+    FutureProvider.autoDispose.family<LeaderboardResponse, String>((ref, scope) async {
   final api = ref.watch(apiClientProvider);
   final raw = await api.getLeaderboard(scope: scope, limit: 50);
   return LeaderboardResponse.fromJson(raw);

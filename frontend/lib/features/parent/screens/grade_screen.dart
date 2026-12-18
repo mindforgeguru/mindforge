@@ -1017,18 +1017,23 @@ class _GradeCard extends StatelessWidget {
           // for grades with no test cohort rather than faking it (#19).
           if (grade.classHigh != null && grade.classLow != null) ...[
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Class High: ${grade.classHigh!.toStringAsFixed(1)}%',
-                    style: TextStyle(
-                        fontSize: R.fs(context, 11, min: 9, max: 13),
-                        color: AppColors.success)),
-                Text('Class Low: ${grade.classLow!.toStringAsFixed(1)}%',
-                    style: TextStyle(
-                        fontSize: R.fs(context, 11, min: 9, max: 13),
-                        color: AppColors.error)),
-              ],
+            SizedBox(
+              width: double.infinity,
+              // Wraps under each other in a narrow card or with large text.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                children: [
+                  Text('Class High: ${grade.classHigh!.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                          fontSize: R.fs(context, 11, min: 9, max: 13),
+                          color: AppColors.success)),
+                  Text('Class Low: ${grade.classLow!.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                          fontSize: R.fs(context, 11, min: 9, max: 13),
+                          color: AppColors.error)),
+                ],
+              ),
             ),
           ],
         ],
