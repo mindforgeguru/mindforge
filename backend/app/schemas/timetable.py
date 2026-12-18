@@ -77,14 +77,25 @@ def _slot_date(v: date) -> date:
 SlotDate = Annotated[date, AfterValidator(_slot_date)]
 
 
+def _class_time(v: time) -> time:
+    # A number, or "09:00Z", was read as a time with a timezone, which can't be
+    # compared with the other one or stored (QA 2026-12-18).
+    if v.tzinfo is not None:
+        raise ValueError("Enter the time as HH:MM.")
+    return v
+
+
+ClassTime = Annotated[time, AfterValidator(_class_time)]
+
+
 class TimetableSlotCreate(BaseModel):
     grade: SchoolGrade
     slot_date: SlotDate      # specific calendar date
     period_number: Period
     subject: Optional[OptionalSubject(100)] = None
     teacher_id: Optional[int] = None
-    start_time: Optional[time] = None
-    end_time: Optional[time] = None
+    start_time: Optional[ClassTime] = None
+    end_time: Optional[ClassTime] = None
     is_holiday: bool = False
     comment: Optional[Text(300)] = None
     # Sent by editors so a save can't silently overwrite someone else's
@@ -95,8 +106,8 @@ class TimetableSlotCreate(BaseModel):
 class TimetableSlotUpdate(BaseModel):
     subject: Optional[OptionalSubject(100)] = None
     teacher_id: Optional[int] = None
-    start_time: Optional[time] = None
-    end_time: Optional[time] = None
+    start_time: Optional[ClassTime] = None
+    end_time: Optional[ClassTime] = None
     is_holiday: Optional[bool] = None
     comment: Optional[Text(300)] = None
 

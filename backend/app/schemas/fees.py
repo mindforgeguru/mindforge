@@ -2,17 +2,26 @@
 Pydantic schemas for Fee structures and payments.
 """
 
+import re
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, field_validator, model_validator
 
 from app.core.school_time import SCHOOL_TZ, MIN_YEAR
 from app.schemas.bounds import Money, PositiveMoney, Required, SchoolGrade, Text
 
 
+def _year_label(v: str) -> str:
+    # Fees saved under any other text ("abc") match no school year, so no
+    # screen ever shows them (QA 2026-12-18).
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}", v) or (int(v[:4]) + 1) % 100 != int(v[5:]):
+        raise ValueError("Enter the school year like 2026-27.")
+    return v
+
+
 class FeeStructureCreate(BaseModel):
-    academic_year: Required(20)
+    academic_year: Annotated[Required(20), AfterValidator(_year_label)]
     grade: SchoolGrade
     base_amount: Money = 0.0
     economics_fee: Money = 0.0

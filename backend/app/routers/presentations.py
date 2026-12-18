@@ -789,7 +789,8 @@ async def create_from_chapter(
         created_by_teacher_id=current_user.id,
         grade=chapter.grade,
         subject=chapter.subject,
-        chapter_name=(payload.chapter_name_override or chapter.chapter_name).strip(),
+        chapter_name=((payload.chapter_name_override or "").strip()
+                      or chapter.chapter_name.strip()),
         source_pdf_key=f"{settings.MINIO_BUCKET_DATABASE}/{chapter.file_key}",
         source_chapter_document_id=chapter.id,
         status=PresentationStatus.PROCESSING,

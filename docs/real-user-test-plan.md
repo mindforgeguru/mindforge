@@ -4227,3 +4227,17 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Fix:** one rule, `school_year_start` (April–March, Indian date), used by init, close, "next year", the fallbacks, and the app's `schoolYearLabel`. The lookup prefers the current year, then the newest.
 - **Checked:** with the clock set to 2027-01-15, a throwaway school's first year is "2026-27" and the next offered "2027-28" (cleaned up). On school 181 the old lookup's first row was the closed year; the new order gives the current one.
 - **Tests:** 7 backend, 1 app. Backend 1,306; Flutter 492; analyze 34.
+
+### 2026-12-18 — sweep of every route that changes data, and photos for Claude (seven fixes)
+- **OK:** about 11,300 requests from throwaway schools, with AI and push blocked: odd value by odd value through every JSON field, form field, id and upload type. Saves keep their own class and date, unknown students are ignored, and question ids and text are cleaned. `upload-deck` was only tried with bad files.
+- **Found:**
+  1. Photos of chapters and old papers went to Claude untouched. Its limits are 8,000 pixels a side and about 10 MB; the app accepts 25 MB. A 48 MP phone photo (8,064 wide) is over, which fails the whole test. Claude also gets no metadata, so phone pages tagged "rotate" arrive sideways. (Limits from Anthropic's docs; no live call made.)
+  2. A damaged or cut-off photo was accepted (PDFs were already checked), then failed every test made from that chapter as "AI is unavailable".
+  3. Test generation: an unknown test type crashed after using one of the hourly generations; any text passed as the subject and reached the paid call, where one over the column limit couldn't have been saved.
+  4. A class time sent as a number or with a timezone → 500.
+  5. A blank "rename" gave a new deck an empty chapter name; a slide title could be only invisible characters.
+  6. Fees could be saved under a year like "abc", which no screen shows.
+- **Fix:** `core/ai_image.fit_image_for_claude` turns photos upright and shrinks them (3,000 px, 7 MB) as they are sent, so stored ones are covered. `validate_document` opens photos. Damaged files already in the library are left out of a test, with a log line. Type and subject are checked before the limit. `ClassTime`, `_year_label` and cleaned slide text cover the rest.
+- **Checked:** all three sweeps re-run with no 500s. 111 files and 6 schools cleaned up.
+- **Not checked:** a real Claude call with a big or sideways photo (it costs credit).
+- **Tests:** 18 new. Backend 1,324; app unchanged.

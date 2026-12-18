@@ -39,12 +39,12 @@ from app.core.mask_utils import mask_phone, mask_email
 from app.core.redis_client import redis_manager
 from app.core.academic_year import since, year_started_at
 from app.core.school_time import parse_iso_date, school_day_start, school_today
-from app.core.subjects import normalize_subject
 from app.core.holiday_attendance import is_holiday, not_on_holiday, sync_attendance_xp
 from app.core.homework_review import locked_absent, review_day, reviewable
 from app.core.chapter_match import chapter_contains, exact_chapter
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
+from app.core.upload_scope import checked_subject
 from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif, validate_document
 from app.models.attendance import Attendance, AttendanceStatus
 from app.models.grade import Grade, GradeType
@@ -1251,6 +1251,9 @@ async def generate_test(
     total_questions = (mcq_count + fill_blank_count + true_false_count
                        + match_following_count + vsa_count + short_answer_count
                        + long_answer_count + diagram_count)
+    # Checked here: an unknown type crashed after the hourly limit was charged.
+    if test_type not in {t.value for t in TestType}:
+        raise HTTPException(status_code=422, detail="Choose an online or an offline test.")
     # An offline paper may be described entirely in the teacher's special
     # instructions ("10 MCQs, 4 long answers of 6 marks…").
     has_instructions = test_type == "offline" and bool(clean_text(instructions).strip())
@@ -1283,9 +1286,7 @@ async def generate_test(
     # In the app's spelling before anything is charged ("maths" → "Mathematics"),
     # as homework and marks are (schemas/bounds.Subject); a blank subject is
     # refused here rather than after the quota.
-    subject = (normalize_subject(subject) or subject).strip()
-    if not subject:
-        raise HTTPException(status_code=422, detail="Choose a subject.")
+    subject = checked_subject(subject)
 
     # Uploaded chapter files are checked before the rate limit, storage or the
     # paid call (QA 2026-12-17). They had no type, size or count check: any
@@ -1381,7 +1382,9 @@ async def generate_test(
                 data = await storage_service.download_file(
                     settings.MINIO_BUCKET_DATABASE, chap.file_key
                 )
-                ext = chap.file_key.rsplit(".", 1)[-1].lower()
+                # A damaged file stored before uploads were checked is left
+                # out, or it would fail the whole test.
+                ext = validate_document(data, "", {"pdf", "png", "jpg", "webp"})
                 chapter_files.append((data, ext))
                 logger.info(f"Loaded chapter doc '{chap.chapter_name}' (id={chap.id})")
             except Exception as e:
@@ -1399,7 +1402,7 @@ async def generate_test(
                 data = await storage_service.download_file(
                     settings.MINIO_BUCKET_DATABASE, paper.file_key
                 )
-                ext = paper.file_key.rsplit(".", 1)[-1].lower()
+                ext = validate_document(data, "", {"pdf", "png", "jpg", "webp"})
                 old_paper_files.append((data, ext))
                 logger.info(f"Loaded old test paper id={paper.id} for chapter-filtered use")
             except Exception as e:

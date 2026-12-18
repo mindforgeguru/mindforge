@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import anthropic
 
+from app.core.ai_image import fit_image_for_claude
 from app.core.text_clean import drop_unstorable
 from app.core.board import board_name, board_source
 from app.core.paper_choices import generated_count, is_offline
@@ -171,6 +172,8 @@ def _upload_file_to_claude(file_bytes: bytes, ext: str) -> Tuple[str, Dict[str, 
     ext = ext.lower()
     if ext not in _MIME_MAP:
         raise ValueError(f"Claude can't read .{ext} files (unsupported MIME type).")
+    if ext != "pdf":
+        file_bytes, ext = fit_image_for_claude(file_bytes, ext)
     client = _get_anthropic_client()
     uploaded = client.beta.files.upload(
         file=(f"source.{ext}", io.BytesIO(file_bytes), _MIME_MAP[ext]),

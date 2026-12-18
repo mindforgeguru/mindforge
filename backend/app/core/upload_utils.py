@@ -175,7 +175,34 @@ def validate_document(
 
     if detected == "pdf":
         _reject_unreadable_pdf(raw)
+    elif detected in ("png", "jpg", "webp"):
+        _reject_unreadable_image(raw)
     return detected
+
+
+def _reject_unreadable_image(raw: bytes) -> None:
+    """Refuse a photo that can't be opened, as for a PDF (QA 2026-12-18).
+
+    A half-transferred photo was stored as a chapter, then made every test
+    generated from that chapter fail as "AI is unavailable"."""
+    try:
+        with Image.open(io.BytesIO(raw)) as img:
+            # JPEGs decode at a fraction of full size: quick, and a cut-off
+            # file is still caught.
+            img.draft("RGB", (1000, 1000))
+            img.load()
+    except Image.DecompressionBombError:
+        raise HTTPException(
+            status_code=422,
+            detail="That photo has too many pixels. Take it at a lower "
+                   "resolution and upload it again.",
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=422,
+            detail="That photo couldn't be opened — it may be damaged. "
+                   "Try saving it again and re-uploading.",
+        )
 
 
 def _reject_unreadable_pdf(raw: bytes) -> None:

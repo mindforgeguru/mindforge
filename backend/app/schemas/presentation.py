@@ -125,12 +125,13 @@ SLIDE_NOTES_MAX = 5_000
 
 
 class PresentationSlidePatch(BaseModel):
-    title: Optional[str] = Field(None, max_length=300)
+    # Invisible characters dropped, as in every typed text (QA 2026-12-18).
+    title: Optional[Text(300)] = None
     # Bounded (QA 2026-12-12): a 200,000-character body was accepted and then
     # sent to every teacher opening the deck, and to the AI when quizzing it.
     # Generated slides run to ~850 characters of body and ~300 of notes.
-    body_md: Optional[str] = Field(None, max_length=SLIDE_BODY_MAX)
-    speaker_notes: Optional[str] = Field(None, max_length=SLIDE_NOTES_MAX)
+    body_md: Optional[Text(SLIDE_BODY_MAX)] = None
+    speaker_notes: Optional[Text(SLIDE_NOTES_MAX)] = None
 
     @field_validator("title")
     @classmethod
@@ -196,7 +197,7 @@ class FromChapterRequest(BaseModel):
     chapter_document_id: int
     # Frontend may want to override the display name (e.g. typo fix) without
     # editing the original chapter doc. NULL → inherit from the chapter doc.
-    chapter_name_override: Optional[str] = Field(None, max_length=300)
+    chapter_name_override: Optional[Text(300)] = None
 
 
 # ── Library (school-wide presentation browser) ───────────────────────────────

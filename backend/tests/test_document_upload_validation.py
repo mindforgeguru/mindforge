@@ -37,8 +37,21 @@ def _pdf(password: str = "") -> bytes:
 # signature.
 PDF_BYTES = _pdf()
 ZIP_BYTES = b"PK\x03\x04" + b"\x00" * 26
-PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
-JPEG_BYTES = b"\xff\xd8\xff\xe0" + b"\x00" * 24
+
+
+def _image(fmt: str) -> bytes:
+    """A real picture; a header alone no longer passes (QA 2026-12-18)."""
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.effect_noise((400, 300), 60).convert("RGB").save(buf, fmt)
+    return buf.getvalue()
+
+
+PNG_BYTES = _image("PNG")
+JPEG_BYTES = _image("JPEG")
 
 
 class TestAcceptsGenuineFiles:
