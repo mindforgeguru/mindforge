@@ -13,6 +13,7 @@ from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
+from app.core.paper_shuffle import ORDER_RULE, split_options
 from app.core.cpu_pool import run_cpu
 from app.core.payment_details import payable
 from app.core.numeric_answer import numeric_answer_is_correct
@@ -467,7 +468,7 @@ def _mcq_answer_is_correct(
         return displayed_letter == correct_answer
     order = _mcq_display_order(
         question.get("id"), list(original.keys()),
-        student_id=student_id, test_id=test_id,
+        student_id=student_id, test_id=test_id, question=question,
     )
     idx = ord(displayed_letter.upper()[:1]) - 65
     if not (0 <= idx < len(order)):
@@ -918,16 +919,20 @@ def _seed_int(*parts: object) -> int:
 
 
 def _mcq_display_order(
-    q_id: object, original_keys: List[str], *, student_id: int, test_id: int
+    q_id: object, original_keys: List[str], *, student_id: int, test_id: int,
+    question: Optional[Dict[str, Any]] = None,
 ) -> List[str]:
     """Deterministic per-(student, test, question) ordering of an MCQ's option
     keys. The SAME function is used at display time (to relabel the shuffled
     options A, B, C... in this order) and at grading time (to map the letter the
     student tapped back to the original option), so option shuffling never
-    desyncs from scoring."""
-    keys = list(original_keys)
+    desyncs from scoring. Pass `question` from both: one marked with
+    ORDER_RULE keeps "all of the above" last."""
+    keys, last = list(original_keys), []
+    if question and question.get(ORDER_RULE):
+        keys, last = split_options(question["options"])
     random.Random(_seed_int(student_id, test_id, q_id, "opts")).shuffle(keys)
-    return keys
+    return keys + last
 
 
 def _personalize_questions(
@@ -953,7 +958,7 @@ def _personalize_questions(
             original = c["options"]
             order = _mcq_display_order(
                 c.get("id"), list(original.keys()),
-                student_id=student_id, test_id=test_id,
+                student_id=student_id, test_id=test_id, question=c,
             )
             c["options"] = {
                 chr(65 + i): original[k] for i, k in enumerate(order)
@@ -986,7 +991,7 @@ def _personalize_questions_for_review(
             original = c["options"]
             order = _mcq_display_order(
                 c.get("id"), list(original.keys()),
-                student_id=student_id, test_id=test_id,
+                student_id=student_id, test_id=test_id, question=c,
             )
             c["options"] = {
                 chr(65 + i): original[k] for i, k in enumerate(order)

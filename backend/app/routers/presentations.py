@@ -32,6 +32,7 @@ from app.services.school_branding import school_board
 from app.services.deck_pptx import build_deck_pptx, deck_file_name
 from app.core.downloads import attachment
 from app.models.school import School
+from app.core.paper_shuffle import mark_option_order
 from app.core.push_recipients import can_receive_push
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, get_db
@@ -354,7 +355,7 @@ async def _run_auto_test_job(
             now = datetime.now(timezone.utc)
             await db.execute(
                 update(Test).where(Test.id == test_id).values(
-                    questions=mcqs,
+                    questions=mark_option_order(mcqs),
                     total_marks=float(len(mcqs)),
                     # Recompute from the actual count: slides may yield fewer
                     # questions than the target, and the time must match.

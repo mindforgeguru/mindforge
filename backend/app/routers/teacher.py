@@ -17,7 +17,7 @@ from app.core.cpu_pool import run_cpu
 from app.core.downloads import attachment
 from app.core.paper_marks import paper_total
 from app.core.paper_choices import SPARES, paper_choices
-from app.core.paper_shuffle import shuffle_paper
+from app.core.paper_shuffle import mark_option_order, shuffle_paper
 from app.core.paper_files import paper_file_base
 from app.services.school_branding import school_board, school_branding
 from app.core.mcq_key import clean_edited_mcq
@@ -1497,6 +1497,8 @@ async def generate_test(
     choices = paper_choices(params, questions)
     if test_type == "offline":
         questions = shuffle_paper(questions)
+    else:
+        questions = mark_option_order(questions)
 
     # ── Total marks calculation ────────────────────────────────────────────────
     # From the questions actually returned (core/paper_marks).
@@ -1682,6 +1684,8 @@ async def update_test_questions(
             if problem:
                 raise HTTPException(status_code=422, detail=problem)
 
+    if test.test_type == TestType.online:
+        mark_option_order(questions)  # nobody has started it (checked above)
     total_marks = paper_total(questions, offline=(test.test_type == TestType.offline),
                               choices=test.choices)
     test.questions = questions

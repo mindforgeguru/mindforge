@@ -4313,3 +4313,10 @@ Real Anthropic library against a fake server on this machine, limit set to 4 s; 
 - **PDFs looked at:** paper 3 pages, key 5; section totals 10+5+5+6+30+20+4 = 80.
 - **Cosmetic, not changed:** the key shows "10^5" as typed for one blank; one MCQ option wraps mid-option.
 - The cap stays at 40 (user's 80-mark tests are offline). Not tried: with an attached chapter. Test 728 and its files deleted.
+
+### 2026-12-18 — a real 80-mark paper from an attached chapter works; "all of the above" no longer shuffled to the top
+- **Run (user approved one):** Grade 10 Physics "Current Electricity", 37 scanned pages (3.5 MB) attached; the same 80-mark mix. **201 in 180 s** (164 s without a chapter), 45 questions, 80 marks. Answers and sums checked, no mistakes found; several compared with the book's pages and they match.
+- **Found:** one MCQ printed "a) all above are true" first: the app's shuffle moved it. Online tests shuffle per student and had the same flaw; "Both (a) and (c)" would also have named the wrong options there.
+- **Fix:** "all/none/both of the above/these" stays last; options that name other letters aren't shuffled at all. Online, only tests made or edited from now on use this (`option_order` on the question), as saved answers are the letters a student saw.
+- **Checked:** the real paper reshuffled 300 times; a temporary online test edited and opened by a student; marking and review by automated tests.
+- **Tests:** 49 new. Backend 1,396. No app code changed. Test 729 and its files deleted.
