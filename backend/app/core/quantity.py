@@ -18,15 +18,26 @@ _GROUPED = re.compile(r"(?<![\d,.])\d{1,3}(?:,\d{2})*(?:,\d{3})+(?![\d]|,\d)")
 _LEAD = re.compile(r"^(?:(?:about|approximately|approx\.?|nearly|is|are)\s+|[=~≈]\s*)+")
 _NUM = r"(?:\d+(?:\.\d+)?|\.\d+)"
 _VALUE = re.compile(
-    rf"^(?P<sign>-?)\s*(?:"
+    rf"^(?P<sign>[-+]?)\s*(?:"
     rf"(?P<ten>10)\s*\^\s*\(?(?P<p1>[-+]?\d+)\)?"
+    rf"|(?P<w>\d+)\s+(?P<wn>\d+)\s*/\s*(?P<wd>\d+)"
     rf"|(?P<n>\d+)\s*/\s*(?P<d>\d+)"
     rf"|(?P<m>{_NUM})(?:\s*[x*×·]\s*10\s*\^\s*\(?(?P<p2>[-+]?\d+)\)?"
     rf"|e(?P<p3>[-+]?\d+)(?![a-z])|\s*[x*×]\s*(?P<f>{_NUM}))?"
     rf")(?![\d.,^])")
 _WORDS = {w: str(i) for i, w in enumerate(
-    "zero one two three four five six seven eight nine ten".split())}
-_WORD_NUM = re.compile(r"^(" + "|".join(_WORDS) + r")(?=$|\s+[a-z])")
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen "
+    "fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+_WORDS.update({"hundred": "100", "one hundred": "100", "thousand": "1000", "one thousand": "1000"})
+_WORD_NUM = re.compile(r"^(" + "|".join(sorted(_WORDS, key=len, reverse=True)) + r")(?=$|\s+[a-z])")
+# "one-sixth", "three fourths", "half"
+_PARTS = {**_WORDS, "half": "2", "halves": "2", "quarter": "4", "quarters": "4"}
+for _i, _w in enumerate("third fourth fifth sixth seventh eighth ninth tenth".split(), 3):
+    _PARTS[_w] = _PARTS[_w + "s"] = str(_i)
+_FRACTION_WORDS = re.compile(
+    r"^(?:(one|two|three|four|five|six|seven|eight|nine)[\s-]+)?("
+    + "|".join(w for w in _PARTS if w not in _WORDS) + r")$")
+_HOURS_MIN = re.compile(r"^(\d{1,3})\s*(?:h|hrs?|hours?)\s*(?:and\s*)?(\d{1,2})\s*(?:m|mins?|minutes?)$")
 
 # symbol -> (multiplier, {base: power})
 _BASE = {
@@ -43,7 +54,18 @@ _BASE = {
     "degc": (1, "degc"), "mol": (1, "mol"), "l": (1, "l"), "ml": (1e-3, "l"),
     "t": (1, "t"), "wb": (1, "wb"), "f": (1, "f"), "cd": (1, "cd"),
     "dioptre": (1, "dioptre"), "percent": (1, "percent"), "deg": (1, "deg"),
+    "rupee": (1, "rupee"), "dollar": (1, "dollar"), "paise": (0.01, "rupee"),
+    "day": (86400, "s"), "week": (604800, "s"), "month": (1, "month"),
+    "year": (12, "month"), "å": (1e-10, "m"), "kl": (1e3, "l"),
+    "um": (1e-6, "m"), "pm": (1e-12, "m"), "mev": (1e6, "ev"), "kev": (1e3, "ev"),
+    "mhz": (1e6, "hz"), "ghz": (1e9, "hz"), "mpa": (1e6, "pa"), "gpa": (1e9, "pa"),
+    "rad": (1, "rad"), "rpm": (1, "rpm"), "db": (1, "db"), "amu": (1, "amu"),
+    "atm": (1, "atm"), "bar": (1, "bar"), "mmw": (1e6, "w"), "mmj": (1e6, "j"), "kohm": (1e3, "ohm"), "mohm": (1e6, "ohm"),
 }
+# μC, nF, mT... "pa" stays pascal. "u" is how μ is typed on a phone.
+for _p, _x in {"m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12}.items():
+    for _u in ("c", "f", "v", "a", "w", "j", "s", "t", "g"):
+        _BASE.setdefault(_p + _u, (_x * _BASE[_u][0], _BASE[_u][1]))
 _NAMES = {
     "metre": "m", "meter": "m", "kilometre": "km", "kilometer": "km",
     "centimetre": "cm", "centimeter": "cm", "millimetre": "mm",
@@ -55,9 +77,18 @@ _NAMES = {
     "ω": "ohm", "siemen": "siemens", "hertz": "hz", "pascal": "pa",
     "kelvin": "k", "celsius": "degc", "mole": "mol", "litre": "l",
     "liter": "l", "tesla": "t", "weber": "wb", "farad": "f", "candela": "cd",
-    "diopter": "dioptre", "degree": "deg",
+    "diopter": "dioptre", "degree": "deg", "angstrom": "å", "yr": "year",
+    "yrs": "year", "rs": "rupee", "inr": "rupee", "hrs": "h", "mins": "min",
 }
-_TOKEN = re.compile(r"\s*(/|\bper\b|[a-zω]+)\s*(?:\^\s*\(?([-+]?\d)\)?|(-?[1-4])(?![\d.]))?")
+for _p, _x in {"milli": "m", "micro": "u", "nano": "n", "pico": "p", "mega": "m",
+               "giga": "g", "kilo": "k"}.items():
+    for _u, _y in list(_NAMES.items()):
+        if _x + _y in _BASE and (_p != "mega" or _y in ("hz", "pa", "ohm", "ev")):
+            _NAMES.setdefault(_p + _u, _x + _y)
+    for _u in ("ohm", "volt", "farad"):
+        if _x + (_NAMES.get(_u) or _u) in _BASE and _p != "milli":
+            _NAMES.setdefault(_p + _u, _x + (_NAMES.get(_u) or _u))
+_TOKEN = re.compile(r"\s*(/|\bper\b|[a-zωå]+)\s*(?:\^\s*\(?([-+]?\d)\)?|(-?[1-4])(?![\d.]))?")
 
 
 class Quantity(NamedTuple):
@@ -67,13 +98,34 @@ class Quantity(NamedTuple):
     units: List[Tuple[float, Dict[str, int]]]   # every reading; [] = no unit
 
 
-def _clean(text) -> str:
-    s = _SUP_RUN.sub(lambda m: "^" + m.group().translate(_SUP), str(text or ""))
+def clean(text) -> str:
+    # "1½" turned into "11/2", which is 5.5.
+    s = re.sub(r"(?<=\d)(?=[¼½¾⅓⅔⅕-⅞])", " ", str(text or "").replace("º", "°"))
+    s = _SUP_RUN.sub(lambda m: "^" + m.group().translate(_SUP), s)
     s = unicodedata.normalize("NFKC", s).translate(_MINUS).lower()
     s = s.replace("\u2044", "/").replace("%", " percent").replace("÷", "/")
+    s = re.sub(r"(?<=\d)\s*a\s?°", " å", s)
     s = re.sub(r"(°|\bdegrees?)\s*(c\b|celsius)", " degc", s).replace("°", " deg")
+    s = re.sub(r"\brs\.\s*(?=\d)", "rs ", s)
+    s = re.sub(r"/\s*\(([a-z\s.]+)\)", r"/\1", s)     # J/(kg K)
     s = _GROUPED.sub(lambda m: m.group().replace(",", ""), s)
     s = _LEAD.sub("", s.strip()).rstrip(". ")
+    s = re.sub(r"^(?:in\s+)?(?:the\s+)?(?:year\s+)?(\d{3,4})(?:\s*(?:ad|ce))?$", r"\1", s)
+    s = re.sub(r"\b(?:minus|negative)\s+(?=[\d.])", "-", s)
+    s = re.sub(r"^(\d)([-+])$", r"\2\1", s)          # a valency, "2+"
+    s = _FRACTION_WORDS.sub(lambda m: f"{_PARTS[m.group(1) or 'one']}/{_PARTS[m.group(2)]}", s)
+    # Money: "Rs. 500", "INR 500" and "500/-" are ₹500.
+    s = re.sub(r"^(?:rs\b\.?|inr\b|₹)\s*(?=-?[\d.])(.*)$", r"\1 rupee", s)
+    s = re.sub(r"^\$\s*(?=[\d.])(.*)$", r"\1 dollar", s)
+    s = re.sub(r"(?<=\d)\s*/-", "", s)
+    s = re.sub(r"(?<=\d)\s*(lakh|lac|crore)s?\b",
+               lambda m: "*10^7" if m.group(1) == "crore" else "*10^5", s)
+    s = re.sub(r"\b(?:sq\.?|square)\s+([a-z]+)", r"\1^2", s)
+    s = re.sub(r"\b(?:cu\.?|cubic)\s+([a-z]+)", r"\1^3", s)
+    s = re.sub(r"\bcc\b|(?<=\d)cc\b", " cm^3", s)
+    s = re.sub(r"(?:\bkmph|\bkph|(?<=\d)kmph|(?<=\d)kph)\b", " km/h", s)
+    s = re.sub(r"\bper cent\b", "percent", s)
+    s = _HOURS_MIN.sub(lambda m: f"{int(m.group(1)) * 60 + int(m.group(2))} min", s)
     return _WORD_NUM.sub(lambda m: _WORDS[m.group(1)], s)
 
 
@@ -90,6 +142,8 @@ def _symbol(word: str) -> Optional[str]:
 def _readings(word: str) -> List[List[str]]:
     """["ms"] and ["m", "s"] for "ms": people leave the space out."""
     out = [[_symbol(word)]] if _symbol(word) else []
+    if word in ("mw", "mj"):
+        out.append(["m" + word])      # MW and mW look alike once lower-cased
     if word == "c":
         out.append(["degc"])      # "25 C" for "25 °C"
     if len(word) <= 5:
@@ -99,6 +153,9 @@ def _readings(word: str) -> List[List[str]]:
 
 
 def _units(text: str) -> Optional[List[Tuple[float, Dict[str, int]]]]:
+    text = re.sub(r"μ\s*(?=[a-zω])", "u", text)
+    text = re.sub(r"(?<![a-z])([kmu])\s?ω", r"\1ohm", text)
+    text = re.sub(r"\b(micro|mega|kilo|milli|nano|pico)\s+(?=[a-z])", r"\1", text)
     text = re.sub(r"(?<=[a-z])\s*[-.·*]\s*(?=[a-z])", " ", text.strip())
     if not text:
         return []
@@ -135,7 +192,7 @@ def _units(text: str) -> Optional[List[Tuple[float, Dict[str, int]]]]:
 
 
 def read(text) -> Optional[Quantity]:
-    s = _clean(text)
+    s = clean(text)
     if not s or len(s) > 60:
         return None
     m = _VALUE.match(s)
@@ -145,7 +202,12 @@ def read(text) -> Optional[Quantity]:
     units = _units(s[m.end():])
     if units is None:
         return None
-    sign = -1 if m.group("sign") else 1
+    sign = -1 if m.group("sign") == "-" else 1
+    if m.group("w"):
+        whole, n, d = (int(m.group(g)) for g in ("w", "wn", "wd"))
+        if n >= d:
+            return None
+        return Quantity(sign * (whole + n / d), None, 0, units)
     if m.group("n"):
         if int(m.group("d")) == 0:
             return None
@@ -183,7 +245,9 @@ _CLOSED_UP = {"ns", "nm", "kgm", "wh", "kwh"}
 
 
 def _is_word(text) -> bool:
-    w = _clean(text)
+    w = clean(text)
+    if w in ("na", "pt", "pm", "us", "ps"):
+        return True               # sodium, not nanoamperes
     return w.isalpha() and _symbol(w) is None and w not in _CLOSED_UP
 
 
@@ -195,7 +259,7 @@ def same_quantity(student, key) -> Optional[bool]:
     k = None if _is_word(key) else read(key)
     if k is None:
         # "x^2" for "x²": the same once raised digits are written one way.
-        a, b = (_clean(t).replace(" ", "") for t in (student, key))
+        a, b = (clean(t).replace(" ", "") for t in (student, key))
         return True if a and a == b else None
     s = read(student)
     if s is None:
@@ -208,10 +272,15 @@ def same_quantity(student, key) -> Optional[bool]:
         return any(_close(ms, mk) and ds == dk
                    for ms, ds in s.units for mk, dk in k.units)
     if not k.units or not s.units:
-        return _same_value(s, k, 1, 1)
+        if _same_value(s, k, 1, 1):
+            return True
+        # 75% for 3/4, and 0.25 for 25%.
+        pc = {"percent": 1}
+        return (any(d == pc for _, d in s.units) and _same_value(s, k, 0.01, 1)
+                or any(d == pc for _, d in k.units) and _same_value(s, k, 1, 0.01))
     return any(ds == dk and _same_value(s, k, ms, mk)
                for ms, ds in s.units for mk, dk in k.units)
 
 
 def has_power_of_ten(text) -> bool:
-    return bool(re.search(r"10\s*\^|\d\s*e[-+]?\d", _clean(text)))
+    return bool(re.search(r"10\s*\^|\d\s*e[-+]?\d", clean(text)))

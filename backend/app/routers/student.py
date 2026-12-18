@@ -16,7 +16,8 @@ from sqlalchemy.orm import aliased
 
 from app.core.paper_shuffle import ORDER_RULE, split_options
 from app.core.cpu_pool import run_cpu
-from app.core.quantity import has_power_of_ten, same_quantity
+from app.core.math_answer import is_root_list, same_math
+from app.core.quantity import clean, has_power_of_ten, same_quantity
 from app.core.payment_details import payable
 from app.core.numeric_answer import numeric_answer_is_correct
 from app.core.fee_math import balance_due
@@ -510,6 +511,11 @@ def _singular(word: str) -> str:
     return word
 
 
+def _same_answer(student: str, part: str) -> Optional[bool]:
+    verdict = same_quantity(student, part)
+    return same_math(student, part) if verdict is None else verdict
+
+
 def _quantity_verdict(q_type: str, student: str, key: str) -> Optional[bool]:
     """Marks by number and unit (core/quantity): None leaves it to the word
     rules, as does a wrong match when the key also lists an answer in words."""
@@ -517,21 +523,25 @@ def _quantity_verdict(q_type: str, student: str, key: str) -> Optional[bool]:
         return None
     if student == key:
         return True
-    found = [same_quantity(student, part) for part in key_parts(key)]
+    # Two roots, "x = 2 or x = 3", need both; "x = 2" alone was full marks.
+    parts = [key] if is_root_list(key) else key_parts(key)
+    found = [_same_answer(student, part) for part in parts]
     if True in found:
         return True
     if None in found or not found:
         return None
     # Numerical questions ignore units; only a power of ten is stricter.
-    if q_type == "numerical" and not (has_power_of_ten(key) or has_power_of_ten(student)):
+    if q_type == "numerical" and not (
+            has_power_of_ten(key) or has_power_of_ten(student) or re.search(r"[<>≤≥√]", key)):
         return None
     return False
 
 
 def _other_number(student: str, key: str) -> bool:
-    """"Article 14" for "Article 21": the words match but no number does."""
-    want, got = (set(re.findall(r"\d+", t)) for t in (key, student))
-    return bool(want and got and not want & got)
+    """"Article 14" for "Article 21", "26 January 1947" for "26 January 1950":
+    the words match, but one of the key's numbers is replaced by another."""
+    want, got = (set(re.findall(r"\d+(?:\.\d+)?", clean(t))) for t in (key, student))
+    return bool(want - got and got - want)
 
 
 def _question_results(
@@ -589,7 +599,7 @@ def _question_results(
                     # Half the words of any one accepted answer.
                     for part in key_parts(correct_answer):
                         want = words(part)
-                        if same_quantity(student_answer, part) is False:
+                        if _same_answer(student_answer, part) is False:
                             continue
                         if (want and len(want & student_words) / len(want) >= 0.5
                                 and not _other_number(student_answer, part)):

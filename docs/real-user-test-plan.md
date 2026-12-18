@@ -4330,3 +4330,12 @@ About 70 ways of typing numbers, powers of ten and units, put through the real m
 - **Left as is:** "10-11" for 10⁻¹¹ and "x2" for x² are accepted (phones have no raised digits).
 - **Print:** an MCQ option no longer splits over two lines (width is measured, not guessed); "10^5" prints as 10⁵.
 - **Tests:** backend 1556. No app code changed.
+
+### 2026-12-18 — maths, money and date answers in online tests were marked as words (fixed)
+46 maths, money, unit and date keys with about 300 ways of typing an answer, as fill-in, one-word and numerical questions.
+- **Found, wrong answers marked right:** "x < 5" for x > 5; "x = 5" for x = -5; "(2, -3)" for (2, 3); "2" for √2; "3:2" for 2:3; "2x - 3" for 2x + 3; "5 mC" for 5 μC; "Na" for Na⁺; "26 January 1947" for 26 January 1950; one root of "x = 2 or x = 3".
+- **Found, right answers scoring 0:** "Rs 500" for ₹500; "1500" for ₹1,500; "5" for "x = 5"; "1.5" for 1 1/2; "root 2" for √2; "12 sq cm" for 12 cm²; "26 Jan 1950" for 26 January 1950 (mostly fill-in).
+- **Fix:** core/math_answer.py compares equations, lists, coordinates, ratios, surds, charges and dates; core/quantity.py reads more units, money and fractions. What neither can read is left to the word rules. An answer equal in value but in another form (x² + 5x + 6 for (x + 2)(x + 3)) isn't marked right.
+- **Checked:** 1,994 saved answers re-marked, none changed; 150,000 random pairs, no errors, none over 0.2 s; a temporary student took a test through the real routes: score, ticks in the review and marks list agree. Not tried in the app screens.
+- **Left as is:** numericals still ignore units ("5 mC" for 5 μC) and round loosely (12% for 12.5%); "26 January" for "26 January 1950" is accepted as a one-word answer; "3:30 pm" for 15:30 isn't.
+- **Tests:** backend 1618. No app code changed.
