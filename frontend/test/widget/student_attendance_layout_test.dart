@@ -30,7 +30,16 @@ Future<void> _pump(WidgetTester tester, {required int total, required int presen
       studentAttendanceProvider.overrideWith((ref) async => []),
       studentGradeProvider.overrideWith((ref) async => 9),
       studentProfileProvider.overrideWith((ref) async => {}),
-      classAttendanceLeaderboardProvider.overrideWith((ref) async => []),
+      classAttendanceLeaderboardProvider.overrideWith((ref) async => [
+            if (total > 0)
+              {
+                'rank': 1,
+                'student_id': 2,
+                'username': 'aaditya_krishnamurthy',
+                'attendance_percentage': 88.9,
+                'is_me': false,
+              },
+          ]),
       studentAttendanceSummaryProvider.overrideWith(
           (ref) async => AttendanceSummaryModel.fromJson({
                 'student_id': 1,
@@ -73,5 +82,13 @@ void main() {
     await _pump(tester, total: 4, present: 3);
     expect(find.textContaining('25.0%  Absent'), findsOneWidget);
     expect(find.text('No attendance recorded yet'), findsNothing);
+  });
+
+  testWidgets('Top Students leaves room for the name', (tester) async {
+    await _pump(tester, total: 4, present: 3);
+    final name = find.text('aaditya_krishnamurthy');
+    expect(tester.getSize(name).width, greaterThan(70));
+    // Rounded like the chart above it, not cut down to 88%.
+    expect(find.text('89%'), findsOneWidget);
   });
 }

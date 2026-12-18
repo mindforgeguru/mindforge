@@ -24,6 +24,7 @@ import '../../../core/utils/constants.dart';
 import '../../../core/utils/reload_failed.dart';
 import '../../../core/providers/school_logo_provider.dart';
 import '../../../core/utils/logout_confirm.dart';
+import '../../../core/widgets/period_card_grid.dart';
 import '../../../core/widgets/school_title_block.dart';
 import '../../../core/widgets/report_problem_dialog.dart';
 import '../../../core/widgets/holiday_banner.dart';
@@ -708,7 +709,11 @@ class _TeacherDashboardScreenState
                     ? HolidayBanner(reason: holidayReason)
                     : todaySlots.isEmpty
                         ? _TimetableEmpty()
-                        : _TimetableHScroll(slots: todaySlots),
+                        : PeriodCardGrid(
+                            count: todaySlots.length,
+                            cardBuilder: (i, w, h) => _TimetableCard(
+                                slot: todaySlots[i], cardW: w, cardH: h),
+                          ),
               );
             },
           ),
@@ -1161,35 +1166,6 @@ class _TimetableEmpty extends StatelessWidget {
     });
   }
 }
-class _TimetableHScroll extends StatelessWidget {
-  final List<TimetableSlotModel> slots;
-  const _TimetableHScroll({required this.slots});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final sw = constraints.maxWidth;
-      final hPad = (sw * 0.04).clamp(12.0, 18.0);
-      final gap  = (sw * 0.018).clamp(5.0, 8.0);
-      final n    = slots.length;
-      // Divide available width equally so all cards fit with no scroll
-      final cardW = ((sw - hPad * 2 - gap * (n - 1)) / n).clamp(44.0, 160.0);
-      final cardH = (sw * 0.28).clamp(95.0, 122.0);
-      return Padding(
-        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
-        child: Row(
-          children: [
-            for (int i = 0; i < n; i++) ...[
-              if (i > 0) SizedBox(width: gap),
-              _TimetableCard(slot: slots[i], cardW: cardW, cardH: cardH),
-            ],
-          ],
-        ),
-      );
-    });
-  }
-}
-
 class _TimetableCard extends StatelessWidget {
   final TimetableSlotModel slot;
   final double cardW;

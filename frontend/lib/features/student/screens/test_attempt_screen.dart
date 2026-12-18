@@ -609,7 +609,7 @@ class _TestAttemptScreenState extends ConsumerState<TestAttemptScreen>
       builder: (_) => AlertDialog(
         title: const Text('Submit Test?'),
         content: Text(unanswered > 0
-            ? '$unanswered question(s) unanswered. Submit anyway?'
+            ? '$unanswered ${unanswered == 1 ? 'question' : 'questions'} unanswered. Submit anyway?'
             : 'All questions answered. Submit now?'),
         actions: [
           TextButton(

@@ -4350,3 +4350,13 @@ A temporary student signed in on the web build, answered 8 maths, science and da
 - **Fixed, server:** opening the XP page before earning any made the XP row without its school. Nothing reads that column today; 9 older local rows are left as they are.
 - **Not checked:** teacher, parent and admin pages at this width; a real iPad.
 - **Tests:** backend 1618, Flutter 502, analyze 34.
+
+### 2026-12-18 — teacher, parent and admin pages at iPad size (1024 px), with real-looking data
+A temporary school with 8 students, two weeks of timetable and attendance, marks, homework and fees; signed in as each role on the web build.
+- **Checked:** every side-menu page for teacher, parent and admin, plus marks entry, attendance marking, timetable editor and full view, test detail, users, payments. Nothing was saved from these screens.
+- **Fixed, Home timetable (all three roles that have it, phones too):** every period shared one row: ~54 px tiles with six periods, times cut off, subjects split mid-word, and the last of eight off a phone's screen. Tiles now wrap into even rows (`PeriodCardGrid`).
+- **Fixed, Attendance:** "Top Students" showed one letter of each name at this width; its rings cut 88.9% to 88% beside a chart saying 89%.
+- **Fixed, homework cards (student, parent):** the due date floated short of the edge and long subjects were cut early.
+- **Fixed, small:** the marks chart popup was coloured text on grey; admin Home tiles are three across on a wide screen; "1 user(s)" and "question(s)" now read properly.
+- **Not checked:** a real iPad; the owner's pages at this width; dialogs other than log out.
+- **Tests:** Flutter 533, analyze 34. No backend change.

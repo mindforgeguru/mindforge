@@ -213,16 +213,21 @@ class _HomeworkCard extends StatelessWidget {
                   color: isOnline ? AppColors.accent : AppColors.primary,
                 ),
                 SizedBox(width: _s(context, 6, min: 4, max: 10)),
-                Flexible(
-                  child: _Badge(
-                    label: hw.subject,
-                    color: AppColors.textSecondary,
-                    bg: AppColors.iconContainer,
-                    maxLines: 1,
+                // A Flexible beside a Spacer split the room in half: the date
+                // floated short of the edge and long subjects were cut early.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _Badge(
+                      label: hw.subject,
+                      color: AppColors.textSecondary,
+                      bg: AppColors.iconContainer,
+                      maxLines: 1,
+                    ),
                   ),
                 ),
                 if (hw.dueDate != null) ...[
-                  const Spacer(),
+                  SizedBox(width: _s(context, 6, min: 4, max: 10)),
                   Text(
                     school_time.schoolDaysUntil(hw.dueDate!) == 0
                         ? 'Due today'

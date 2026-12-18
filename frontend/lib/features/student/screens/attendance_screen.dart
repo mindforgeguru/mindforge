@@ -770,13 +770,18 @@ class _DonutLeaderboardColumn extends ConsumerWidget {
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                         decoration: BoxDecoration(
                           color: isMe ? AppColors.primary.withValues(alpha: 0.06) : Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
                           border: isMe ? Border.all(color: AppColors.primary.withValues(alpha: 0.2)) : null,
                         ),
-                        child: Row(
+                        child: LayoutBuilder(builder: (context, box) {
+                          // Beside the menu on an iPad the photo and ring left
+                          // room for one letter of the name.
+                          final narrow = box.maxWidth < 220;
+                          final ring = narrow ? 36.0 : 46.0;
+                          return Row(
                           children: [
                             // Rank badge
                             SizedBox(
@@ -788,9 +793,9 @@ class _DonutLeaderboardColumn extends ConsumerWidget {
                                 textAlign: TextAlign.center,
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            SizedBox(width: narrow ? 6 : 10),
                             // Avatar
-                            CircleAvatar(
+                            if (!narrow) CircleAvatar(
                               radius: 18,
                               backgroundColor: AppColors.secondary.withValues(alpha: 0.15),
                               child: Builder(
@@ -810,7 +815,7 @@ class _DonutLeaderboardColumn extends ConsumerWidget {
                                 },
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            if (!narrow) const SizedBox(width: 10),
                             // Name
                             Expanded(
                               child: Column(
@@ -829,8 +834,8 @@ class _DonutLeaderboardColumn extends ConsumerWidget {
                             const SizedBox(width: 8),
                             // Circular progress + percentage
                             SizedBox(
-                              width: 46,
-                              height: 46,
+                              width: ring,
+                              height: ring,
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
@@ -840,13 +845,14 @@ class _DonutLeaderboardColumn extends ConsumerWidget {
                                     backgroundColor: AppColors.divider,
                                     valueColor: AlwaysStoppedAnimation<Color>(pctColor),
                                   ),
-                                  Text('${pct.toInt()}%',
+                                  Text('${pct.round()}%',
                                       style: GoogleFonts.poppins(fontSize: 8.5, fontWeight: FontWeight.w700, color: pctColor)),
                                 ],
                               ),
                             ),
                           ],
-                        ),
+                          );
+                        }),
                       );
                     }),
                   ],

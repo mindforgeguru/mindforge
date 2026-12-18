@@ -99,7 +99,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '$pendingCount user(s) awaiting approval.',
+                    pendingCount == 1
+                        ? '1 user awaiting approval.'
+                        : '$pendingCount users awaiting approval.',
                     style: const TextStyle(
                         color: AppColors.warning,
                         fontWeight: FontWeight.bold),
@@ -121,8 +123,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
             (ctx, i) => _DashboardCard(card: cards[i]),
             childCount: cards.length,
           ),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            // Two across on a phone, three on a tablet or the web.
+            maxCrossAxisExtent: 240,
             mainAxisSpacing: 14,
             crossAxisSpacing: 14,
             childAspectRatio: 1.1,

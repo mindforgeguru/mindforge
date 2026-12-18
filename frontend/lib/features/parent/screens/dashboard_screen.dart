@@ -24,6 +24,7 @@ import '../../../core/utils/constants.dart';
 import '../../../core/utils/reload_failed.dart';
 import '../../../core/providers/school_logo_provider.dart';
 import '../../../core/utils/logout_confirm.dart';
+import '../../../core/widgets/period_card_grid.dart';
 import '../../../core/widgets/school_title_block.dart';
 import '../../../core/widgets/badge_dot.dart';
 import '../../../core/widgets/chapter_rings_box.dart';
@@ -582,7 +583,11 @@ class _ParentDashboardScreenState
                     ? _TimetableEmpty()
                     : isHoliday
                         ? HolidayBanner(reason: holidayReason)
-                        : _TimetableHScroll(slots: slots),
+                        : PeriodCardGrid(
+                            count: slots.length,
+                            cardBuilder: (i, w, h) => _TimetableCard(
+                                slot: slots[i], cardW: w, cardH: h),
+                          ),
               );
             },
           ),
@@ -1070,35 +1075,6 @@ class _TimetableEmpty extends StatelessWidget {
     });
   }
 }
-class _TimetableHScroll extends StatelessWidget {
-  final List<TimetableSlotModel> slots;
-  const _TimetableHScroll({required this.slots});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final w = constraints.maxWidth;
-      final hPad = (w * 0.04).clamp(12.0, 18.0);
-      final gap = (w * 0.018).clamp(5.0, 8.0);
-      final n = slots.length;
-      final cardW =
-          ((w - hPad * 2 - gap * (n - 1)) / n).clamp(44.0, 160.0);
-      final cardH = (w * 0.28).clamp(95.0, 122.0);
-      return Padding(
-        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, (w * 0.03).clamp(10.0, 16.0)),
-        child: Row(
-          children: [
-            for (int i = 0; i < n; i++) ...[
-              if (i > 0) SizedBox(width: gap),
-              _TimetableCard(slot: slots[i], cardW: cardW, cardH: cardH),
-            ],
-          ],
-        ),
-      );
-    });
-  }
-}
-
 class _TimetableCard extends StatelessWidget {
   final TimetableSlotModel slot;
   final double cardW;
@@ -1375,6 +1351,20 @@ class _RecentMarksChart extends StatelessWidget {
               maxY: yCeiling,
               minY: 0,
               alignment: BarChartAlignment.spaceAround,
+              // The default popup wrote "50.62" in the bar's colour on grey.
+              barTouchData: BarTouchData(
+                touchTooltipData: BarTouchTooltipData(
+                  getTooltipColor: (_) => AppColors.primaryDark,
+                  tooltipRoundedRadius: 8,
+                  getTooltipItem: (_, __, rod, ___) => BarTooltipItem(
+                    '${rod.toY.toStringAsFixed(1)}%',
+                    GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12),
+                  ),
+                ),
+              ),
               gridData: FlGridData(
                 show: true,
                 drawVerticalLine: false,
