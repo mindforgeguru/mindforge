@@ -127,7 +127,7 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
   int _srcPctNE = 20;
   // The server's limit for one test: more than this can take the AI longer
   // than anyone can wait.
-  static const _maxQuestions = 60;
+  static const _maxQuestions = 30;
   int get _questionCount => _mcqCount + _fillBlankCount + _trueFalseCount +
       _matchFollowingCount + _vsaCount + _shortAnswerCount +
       _longAnswerCount + _diagramCount;
@@ -1002,8 +1002,7 @@ class _CountRow extends StatelessWidget {
           IconButton(
             tooltip: 'More',
             icon: const Icon(Icons.add_circle_outline, size: 20),
-            // The server allows at most 50 of one question type per test.
-            onPressed: canAdd && value < 50 ? () => onChanged(value + 1) : null,
+            onPressed: canAdd ? () => onChanged(value + 1) : null,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
           ),

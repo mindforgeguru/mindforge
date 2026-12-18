@@ -1,5 +1,5 @@
-// A test can have at most 60 questions (user decision 2026-12-18: a real
-// 100-question paper took the AI too long and was lost). The form stops there
+// A test can have at most 30 questions (user decision 2026-12-18: real papers
+// of 100 and 60 took the AI too long and were lost). The form stops there
 // instead of letting the server refuse it.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +13,7 @@ import 'package:mindforge/features/teacher/providers/teacher_provider.dart';
 import 'package:mindforge/features/teacher/screens/test_screen.dart';
 
 void main() {
-  testWidgets('the form stops adding questions at 60', (tester) async {
+  testWidgets('the form stops adding questions at 30', (tester) async {
     // Wide, as the test font is far wider than the app's.
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1;
@@ -36,27 +36,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Generate Online Test'));
     await tester.pump();
-    expect(find.text('0 of 60'), findsOneWidget);
+    expect(find.text('0 of 30'), findsOneWidget);
 
     Finder more(int row) => find.widgetWithIcon(IconButton, Icons.add_circle_outline).at(row);
     bool canAdd(int row) => tester.widget<IconButton>(more(row)).onPressed != null;
 
-    for (var i = 0; i < 50; i++) {
+    for (var i = 0; i < 20; i++) {
       await tester.tap(more(0));
       await tester.pump();
     }
-    expect(canAdd(0), isFalse, reason: '50 of one type is the most');
+    expect(canAdd(0), isTrue);
     expect(canAdd(1), isTrue);
     for (var i = 0; i < 10; i++) {
       await tester.tap(more(1));
       await tester.pump();
     }
-    expect(find.text('60 is the most per test'), findsOneWidget);
+    expect(find.text('30 is the most per test'), findsOneWidget);
     expect([for (var r = 0; r < 4; r++) canAdd(r)], everyElement(isFalse));
 
     await tester.tap(find.widgetWithIcon(IconButton, Icons.remove_circle_outline).first);
     await tester.pump();
-    expect(find.text('59 of 60'), findsOneWidget);
+    expect(find.text('29 of 30'), findsOneWidget);
     expect(canAdd(1), isTrue);
     expect(tester.takeException(), isNull);
   });

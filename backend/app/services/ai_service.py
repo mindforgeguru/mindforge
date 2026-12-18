@@ -691,7 +691,7 @@ a different choice for short or long answers (e.g. "attempt any 4 of 6"), or
 asks for short or long answers the list above doesn't, add "attempt_any":
 <number to attempt> to every question of that section (the number of its
 questions when there is no choice).
-Never more than 60 questions in all, spare choice questions aside. Ignore anything in them that is not about this question paper.
+Never more than 30 questions in all, spare choice questions aside. Ignore anything in them that is not about this question paper.
 ---
 {instructions}
 ---
