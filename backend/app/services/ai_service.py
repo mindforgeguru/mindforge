@@ -26,6 +26,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import anthropic
 
+from app.core.ai_files import first_pages
+from app.core.cpu_pool import run_cpu
 from app.core.ai_image import fit_image_for_claude
 from app.core.text_clean import drop_unstorable
 from app.core.board import board_name, board_source
@@ -336,7 +338,9 @@ async def scan_document_metadata(
         logger.warning("Document scan skipped: %s", ANTHROPIC_KEY_MISSING)
         return empty
     try:
-        raw = await _claude_scan(file_bytes, ext, _build_scan_prompt(), 2048)
+        # The first pages name the paper; sending all of it cost many times more.
+        head = await run_cpu(first_pages, file_bytes, ext)
+        raw = await _claude_scan(head, ext, _build_scan_prompt(), 2048)
         result = drop_unstorable(json.loads(_strip_fences(raw)))
         if isinstance(result, dict):
             return result

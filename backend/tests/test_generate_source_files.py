@@ -120,3 +120,10 @@ def test_shared_or_foreign_files_are_kept(storage):
     asyncio.run(teacher._delete_test_files(_DB(), 7, "mindforge-pdfs/offline_tests/7/test_paper.pdf"))
     asyncio.run(teacher._delete_test_files(_DB(), 7, None))
     assert [c for c in storage if c[0] == "file"] == []
+
+
+def test_attached_files_are_not_stored():
+    import inspect
+    src = inspect.getsource(teacher.generate_test)
+    assert "chapter_files.extend(checked_sources)" in src
+    assert "MINIO_BUCKET_TESTS" not in src

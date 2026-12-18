@@ -20,6 +20,8 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.ai_files import MAX_PDF_PAGES, page_count, too_long_message
+from app.core.cpu_pool import run_cpu
 from app.core.text_clean import drop_unstorable
 from app.core.board import board_name, board_source
 from app.services.school_branding import school_board
@@ -252,6 +254,10 @@ def _sniff_ext(file_bytes: bytes, fallback: str) -> str:
     return fb if fb in _SUPPORTED_EXTS else "pdf"
 
 
+class ChapterTooLong(ValueError):
+    """Stored before uploads had a page limit."""
+
+
 def _friendly_failure_reason(exc: Exception) -> str:
     """Map a raw Claude/processing exception to a teacher-readable reason.
 
@@ -259,6 +265,8 @@ def _friendly_failure_reason(exc: Exception) -> str:
     the row and shown in the UI's "Generation failed" view.
     """
     msg = str(exc)
+    if isinstance(exc, ChapterTooLong):
+        return msg  # before the checks below: "400 pages" isn't an HTTP 400
     low = msg.lower()
     # First: "timed out after 400s" would otherwise match the "400" check below.
     # Storage errors name buckets, keys and hosts.
@@ -441,6 +449,9 @@ async def run_generation(db: AsyncSession, presentation_id: int) -> None:
         # Sniff the real type so a mislabelled key (e.g. a '.bin' chapter doc)
         # doesn't upload as an unsupported MIME type and get rejected.
         ext = _sniff_ext(file_bytes, key_ext)
+        pages = await run_cpu(page_count, file_bytes, ext)
+        if pages > MAX_PDF_PAGES:
+            raise ChapterTooLong(too_long_message(pages, "The chapter PDF"))
 
         board = await school_board(db, row.school_id)
         # Release the DB connection while Claude works (minutes): the pool would

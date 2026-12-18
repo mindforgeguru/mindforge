@@ -4241,3 +4241,14 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Checked:** all three sweeps re-run with no 500s. 111 files and 6 schools cleaned up.
 - **Checked with one real Claude call** (user's OK): a generated page of made-up facts as a 48 MP JPEG (8064 x 6048, 4.6 MB, tagged sideways) through `/tests/generate`. Sent as 2250 x 3000, 0.9 MB; 201 in 12 s; all 3 questions and answers came from the page. Test and photo deleted. The old code was not run against Claude, so its failure is from the documented limits only.
 - **Tests:** 18 new. Backend 1,324; app unchanged.
+
+### 2026-12-18 — big PDFs sent to Claude (two fixes)
+- **Found:**
+  1. No page limit on PDFs. Claude takes 600 pages and 1M tokens per request, at about 3,000–4,500 tokens a page (Anthropic's docs). A whole textbook under 25 MB was accepted, then failed every test and deck, or cost about $3 a time at 200 pages. One test can also send 3 chapters and 5 old papers together.
+  2. The scan that guesses an old paper's grade and subject sent every page.
+  3. A chapter file attached to a test was stored and left behind when generation failed, for every offline paper, and for a second or third file. Nothing ever opened it.
+- **Fix:** `core/ai_files.py`. PDFs are refused over 100 pages at upload (real local chapters: 12–37). A test sends at most 150 pages from the library: chapters first, then old papers that fit. Attached files may total 150. A longer chapter stored earlier gets a clear message on tests and decks instead of "AI is unavailable". The scan sends 5 pages. Attached files are no longer stored.
+- **Checked** in throwaway schools with Claude faked: 100 pages accepted, 101 and 312 refused; 100 + 30 + 40 sent as 100 + 30; a stored 312-page book refused for a test and a deck with its own reason; online and offline tests leave no files. Cleaned up.
+- **No bug:** PyMuPDF from five threads at once, about 19,000 operations, no crash or wrong text.
+- **Left alone:** files orphaned before this fix stay in storage.
+- **Tests:** 6 new. Backend 1,330; app unchanged.

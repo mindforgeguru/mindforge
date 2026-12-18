@@ -12,6 +12,8 @@ import zipfile
 from fastapi import HTTPException, UploadFile, status
 from PIL import Image
 
+from app.core.ai_files import MAX_PDF_PAGES, too_long_message
+
 _MAX_BYTES = 5 * 1024 * 1024  # 5 MB
 
 # Decompression-bomb guard: cap how many pixels Pillow will decode. A small
@@ -205,6 +207,12 @@ def _reject_unreadable_image(raw: bytes) -> None:
         )
 
 
+class PdfTooLong(HTTPException):
+    def __init__(self, pages: int):
+        super().__init__(status_code=422, detail=too_long_message(pages))
+        self.pages = pages
+
+
 def _reject_unreadable_pdf(raw: bytes) -> None:
     """Refuse a PDF the AI can't read — password-protected, empty or broken.
 
@@ -231,6 +239,8 @@ def _reject_unreadable_pdf(raw: bytes) -> None:
             )
         if doc.page_count == 0:
             raise HTTPException(status_code=422, detail="That PDF has no pages.")
+        if doc.page_count > MAX_PDF_PAGES:
+            raise PdfTooLong(doc.page_count)
 
 
 # ─── Zip / OOXML decompression-bomb guard ─────────────────────────────────────

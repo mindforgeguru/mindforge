@@ -45,7 +45,8 @@ from app.core.chapter_match import chapter_contains, exact_chapter
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
 from app.core.upload_scope import checked_subject
-from app.core.upload_utils import reject_if_oversize, validate_and_strip_exif, validate_document
+from app.core.ai_files import MAX_TEST_PAGES, fit_test_sources, page_count, too_long_message
+from app.core.upload_utils import PdfTooLong, reject_if_oversize, validate_and_strip_exif, validate_document
 from app.models.attendance import Attendance, AttendanceStatus
 from app.models.grade import Grade, GradeType
 from app.models.test import Test, TestSubmission, TestType
@@ -1309,6 +1310,10 @@ async def generate_test(
                 detail=f"Each chapter file must be at most {_MAX_TEST_SOURCE_BYTES // (1024 * 1024)} MB.")
         ext = validate_document(file_bytes, source_file.filename or "", {"pdf", "png", "jpg", "webp"})
         checked_sources.append((file_bytes, ext))
+    if sum(page_count(raw, ext) for raw, ext in checked_sources) > MAX_TEST_PAGES:
+        raise HTTPException(status_code=422, detail=(
+            f"The attached files have more than {MAX_TEST_PAGES} pages together. "
+            "Attach only the chapter this test is about."))
 
     _AI_GEN_MAX_PER_HOUR = 20
     if await redis_manager.rate_limit(
@@ -1350,7 +1355,6 @@ async def generate_test(
                       if test_type == "offline" else ""),
     )
 
-    source_file_url = None
     chapter_files: list = []    # (bytes, ext) — chapter PDFs (primary source)
     old_paper_files: list = []  # (bytes, ext) — old test papers (secondary, chapter-filtered)
     syllabus_chapters: list = []
@@ -1377,6 +1381,7 @@ async def generate_test(
                 *mine, chapter_contains(ChapterDocument.chapter_name, chapter),
             ).order_by(newest).limit(3)
         )).scalars().all()
+        too_long = None  # (chapter name, pages)
         for chap in chapters:
             try:
                 data = await storage_service.download_file(
@@ -1387,8 +1392,16 @@ async def generate_test(
                 ext = validate_document(data, "", {"pdf", "png", "jpg", "webp"})
                 chapter_files.append((data, ext))
                 logger.info(f"Loaded chapter doc '{chap.chapter_name}' (id={chap.id})")
+            except PdfTooLong as e:
+                too_long = too_long or (chap.chapter_name, e.pages)
             except Exception as e:
                 logger.warning(f"Could not load chapter doc {chap.id}: {e}")
+
+        if too_long and not chapter_files:
+            # Stored before uploads had a page limit. Say so, rather than
+            # charge for a test that never saw the chapter.
+            raise HTTPException(status_code=422, detail=too_long_message(
+                too_long[1], f"Your chapter file “{too_long[0]}”"))
 
         # 2. Old test papers — fetch by grade+subject only; AI will filter by chapter
         papers_q = _select(OldTestPaper).where(
@@ -1408,6 +1421,12 @@ async def generate_test(
             except Exception as e:
                 logger.warning(f"Could not load old test paper {paper.id}: {e}")
 
+        chapter_files, old_paper_files, left_out = await run_cpu(
+            fit_test_sources, chapter_files, old_paper_files)
+        if left_out:
+            logger.info("Test sources over %s pages: left out %s file(s)",
+                        MAX_TEST_PAGES, left_out)
+
         # 3. Syllabus — fetch chapter list for scope reference
         syllabus_q = _select(SyllabusEntry).where(
             SyllabusEntry.teacher_id == current_teacher.id,
@@ -1423,19 +1442,11 @@ async def generate_test(
         if chapter_files or old_paper_files:
             params.has_database_context = True
 
-    # ── Freshly uploaded source files (legacy path — kept for compatibility) ──
-    for i, (file_bytes, ext) in enumerate(checked_sources):
-        try:
-            storage_key = f"sources/{current_teacher.id}/{datetime.now(timezone.utc).timestamp()}_{i}.{ext}"
-            file_url = await storage_service.upload_file(
-                settings.MINIO_BUCKET_TESTS, storage_key, file_bytes
-            )
-            if i == 0:
-                source_file_url = file_url
-        except Exception:
-            pass
-        # Treat freshly-uploaded files as chapter content (teacher uploaded them explicitly)
-        chapter_files.append((file_bytes, ext))
+    # Freshly uploaded files are chapter content (the teacher attached them
+    # for this test). Not stored: nothing ever opened the copy, and those of
+    # failed generations, offline papers and second files were never deleted
+    # (QA 2026-12-18).
+    chapter_files.extend(checked_sources)
 
     # ── Generate questions ─────────────────────────────────────────────────────
     # Every provider failing (no keys, billing, outage) raised a bare
@@ -1493,7 +1504,6 @@ async def generate_test(
         teacher_id=current_teacher.id,
         grade=grade,
         subject=subject,
-        source_file_url=source_file_url,
         test_type=TestType(test_type),
         questions=questions,
         choices=choices,
