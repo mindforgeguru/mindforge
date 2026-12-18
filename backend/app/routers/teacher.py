@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.core.cpu_pool import run_cpu
 from app.core.downloads import attachment
 from app.core.paper_marks import paper_total
-from app.core.paper_choices import paper_choices
+from app.core.paper_choices import SPARES, paper_choices
 from app.core.paper_shuffle import shuffle_paper
 from app.core.paper_files import paper_file_base
 from app.services.school_branding import school_board, school_branding
@@ -1463,6 +1463,14 @@ async def generate_test(
     except RuntimeError as e:
         logger.error("Test generation failed for teacher=%s: %s",
                      current_teacher.id, e)
+        if isinstance(e.__cause__, TimeoutError):
+            # Trying the same again would only be paid for again: a real
+            # 100-question paper wasn't done in 285 s (QA 2026-12-18).
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail=("This test took the AI too long to write. Ask for "
+                        "fewer questions, or split it into two tests."),
+            )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=("AI question generation is unavailable right now. "
@@ -1471,8 +1479,10 @@ async def generate_test(
         )
 
     # Instructions can ask for any number of questions; the paper's cap holds.
-    if len(questions) > MAX_QUESTIONS_PER_TEST:
-        questions = questions[:MAX_QUESTIONS_PER_TEST]
+    # The spares of "attempt any 8 of 10" come on top: a 100-question paper
+    # lost its last three long answers to this cut (QA 2026-12-18).
+    most = MAX_QUESTIONS_PER_TEST + (sum(SPARES.values()) if test_type == "offline" else 0)
+    questions = questions[:most]
 
     # ── Offline paper: shuffle and choices (question-paper skill) ─────────────
     # Questions shuffled within each section and MCQ options shuffled, before

@@ -4273,3 +4273,10 @@ Real Anthropic library against a fake server on this machine, limit set to 4 s; 
 - **Checked:** plain and TLS, the call is hung up within 0.5 s; one call only when silent; a normal answer still arrives.
 - **Not checked:** a real 60–100 question test; how long Railway lets one request run (an older app version still gives up at 180 s, though the test is saved and appears in the list). That Anthropic stops billing at the hang-up is expected, not measured.
 - **Tests:** 7 new. Backend 1,343; Flutter 492; analyze 34.
+
+### 2026-12-18 — a real 100-question paper (user approved one run): too slow (two fixes, one decision open)
+- **Run:** offline, Physics "Laws of Motion", 30 MCQ, 15 fill-in, 15 true/false, 15 very-short, 15 short, 10 long; no files. **Failed:** Claude hadn't finished after 285 s, so 503 and nothing saved. The longest length that fits is unknown: 17 questions took 52 s; 103 (with spares) don't fit in 285 s.
+- **Fixed before the run:** the 100-question cut-off ignored the spares of "attempt any n", so a full paper (103 written) would have lost its last three questions. Spares now come on top.
+- **Fixed after it:** a timeout said "unavailable, try again in a few minutes", inviting a second paid failure. It now answers 504 "took the AI too long to write. Ask for fewer questions, or split it into two tests." Checked through the route with a stand-in.
+- **Open (user):** cap the count (60 suggested), or write big papers in parts.
+- **Tests:** 2 new. Backend 1,345.

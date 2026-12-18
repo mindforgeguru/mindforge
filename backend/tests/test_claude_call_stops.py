@@ -117,3 +117,25 @@ def test_the_time_limit_hangs_up(claude, monkeypatch):
 
 def test_the_app_waits_longer_than_the_server():
     assert ai._TIME_LIMITS["test"] < 300  # api_client.dart generateTest
+
+
+def test_a_full_paper_keeps_its_spare_questions():
+    import inspect
+    from app.core.paper_choices import SPARES, generated_count
+    from app.routers import teacher
+    src = inspect.getsource(teacher.generate_test)
+    assert "MAX_QUESTIONS_PER_TEST + (sum(SPARES.values())" in src
+    # 100 asked for, 15 short and 10 long among them.
+    written = 75 + generated_count("short_answer", 15) + generated_count("long_answer", 10)
+    assert written == 103 <= teacher.MAX_QUESTIONS_PER_TEST + sum(SPARES.values())
+
+
+def test_a_timeout_reaches_the_route_as_one(monkeypatch):
+    # generate_test tells "too long" from "unavailable" by the cause.
+    async def late(*a, **k):
+        raise TimeoutError("timed out after 285s")
+    monkeypatch.setattr(ai.settings, "ANTHROPIC_API_KEY", "x")
+    monkeypatch.setattr(ai, "_with_time_limit", late)
+    with pytest.raises(RuntimeError) as e:
+        asyncio.run(ai.generate_test_questions([], [], [], None))
+    assert isinstance(e.value.__cause__, TimeoutError)
