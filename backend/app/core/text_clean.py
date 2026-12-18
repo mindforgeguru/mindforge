@@ -10,6 +10,7 @@ Deliberately narrower than `username_identity.is_invisible`: characters that
 are merely unassigned in this Python's Unicode tables (14.0) are kept, since
 newer emoji (🫨, Unicode 15) are "unassigned" here and were being deleted.
 """
+import re
 import unicodedata
 
 # Indic spellings and emoji sequences need these.
@@ -36,3 +37,20 @@ def clean_if_text(v):
     """For a BeforeValidator: clean strings, pass anything else through to the
     type check."""
     return clean_text(v) if isinstance(v, str) else v
+
+
+# What Postgres can't store in text or JSON: NUL, and half of a surrogate pair
+# (an emoji cut in two).
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
+def drop_unstorable(v):
+    """Drop only the characters Postgres can't store, at any depth of a JSON
+    value, keys included. Everything else is kept as typed."""
+    if isinstance(v, str):
+        return _UNSTORABLE.sub("", v)
+    if isinstance(v, dict):
+        return {drop_unstorable(k): drop_unstorable(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [drop_unstorable(x) for x in v]
+    return v

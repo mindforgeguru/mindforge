@@ -11,7 +11,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
 
-from app.core.text_clean import clean_if_text
+from app.core.text_clean import clean_if_text, drop_unstorable
 
 GRADES = (8, 9, 10)
 
@@ -54,12 +54,15 @@ def Required(max_length: int):
 # A test attempt's answers: question id -> the student's answer. The app only
 # sends text. 200 answers of up to 5,000 characters (a long-answer essay) caps a
 # save at about 1 MB; it was unbounded, and the app autosaves every 20 seconds.
+# Unstorable characters are dropped, not refused: one pasted NUL or half an
+# emoji failed every save and the submit, good answers included (2026-12-18).
 Answers = Annotated[
     dict[
         Annotated[str, StringConstraints(max_length=20)],
         Annotated[str, StringConstraints(max_length=5000)],
     ],
     Field(max_length=200),
+    BeforeValidator(drop_unstorable),
 ]
 
 

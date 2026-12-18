@@ -28,17 +28,22 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 
 from app.core.config import settings
+from app.core.text_clean import drop_unstorable
 
 logger = logging.getLogger("main")
 
 INVALID_VALUE_DETAIL = "A value is too long or out of range."
 # SQLSTATE 22021: Postgres can't store the text, nearly always a pasted NUL
 # character. It used to get the "too long" message, which sent people trimming
-# text that was short enough.
+# text that was short enough. 22P05 is the same inside a JSON column.
 BAD_CHARACTER_DETAIL = (
     "The text contains a character that can't be saved. "
     "Retype it rather than pasting it."
 )
+
+
+# Python's words for half a surrogate pair: an emoji cut in two.
+_HALF_EMOJI = "surrogates not allowed"
 
 
 def sqlstate(exc: BaseException) -> Optional[str]:
@@ -97,10 +102,26 @@ async def db_value_error(request: Request, exc: DBAPIError) -> JSONResponse:
         "Refused an out-of-range value on %s %s (SQLSTATE %s)",
         request.method, request.url.path, sqlstate(exc),
     )
-    detail = BAD_CHARACTER_DETAIL if sqlstate(exc) == "22021" else INVALID_VALUE_DETAIL
+    # asyncpg reports half an emoji as a generic 22000, so go by its words too.
+    bad_character = (sqlstate(exc) in ("22021", "22P05")
+                     or _HALF_EMOJI in str(getattr(exc, "orig", "")))
+    detail = BAD_CHARACTER_DETAIL if bad_character else INVALID_VALUE_DETAIL
     return JSONResponse(
         status_code=422,
         content={"detail": detail},
+        headers=_cors_headers(request),
+    )
+
+
+async def encode_error(request: Request, exc: UnicodeEncodeError) -> JSONResponse:
+    """Half an emoji in the request, sent on to Redis or the database. Sign-in
+    answered 500 to one (2026-12-18). Any other encoding failure is our bug."""
+    if exc.reason != _HALF_EMOJI:
+        return await internal_error(request, exc)
+    logger.warning("Refused half an emoji on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=422,
+        content={"detail": BAD_CHARACTER_DETAIL},
         headers=_cors_headers(request),
     )
 
@@ -146,7 +167,7 @@ def _redact_secrets(errors: list) -> list:
 
 
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-    return JSONResponse(
-        status_code=422,
-        content={"detail": _finite(jsonable_encoder(_redact_secrets(exc.errors())))},
-    )
+    # The rejected value is echoed back, and half an emoji in it can't be
+    # encoded: writing the 422 crashed into a 500, on any form (2026-12-18).
+    detail = _finite(jsonable_encoder(_redact_secrets(exc.errors())))
+    return JSONResponse(status_code=422, content={"detail": drop_unstorable(detail)})

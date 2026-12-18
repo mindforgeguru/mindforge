@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import anthropic
 
+from app.core.text_clean import drop_unstorable
 from app.core.board import board_name, board_source
 from app.core.paper_choices import generated_count, is_offline
 from app.core.answer_text import true_false_value
@@ -333,7 +334,7 @@ async def scan_document_metadata(
         return empty
     try:
         raw = await _claude_scan(file_bytes, ext, _build_scan_prompt(), 2048)
-        result = json.loads(_strip_fences(raw))
+        result = drop_unstorable(json.loads(_strip_fences(raw)))
         if isinstance(result, dict):
             return result
         logger.warning("Claude document scan returned a non-object")
@@ -374,7 +375,7 @@ async def scan_syllabus(
         return []
     try:
         raw = await _claude_scan(file_bytes, ext, _build_syllabus_prompt(grade, subject), 4096)
-        result = json.loads(_strip_fences(raw))
+        result = drop_unstorable(json.loads(_strip_fences(raw)))
         if isinstance(result, list):
             return [str(c) for c in result if c]
         logger.warning("Claude syllabus scan returned a non-array")
@@ -764,7 +765,8 @@ def _parse_questions(
     if json_match:
         raw = json_match.group(0)
 
-    questions = json.loads(raw)
+    # A stray NUL would fail the save and waste the paid call (2026-12-18).
+    questions = drop_unstorable(json.loads(raw))
     if not isinstance(questions, list):
         raise ValueError("Response is not a JSON array.")
 

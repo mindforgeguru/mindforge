@@ -20,6 +20,7 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.text_clean import drop_unstorable
 from app.core.board import board_name, board_source
 from app.services.school_branding import school_board
 from app.core.config import settings
@@ -216,7 +217,8 @@ def _parse_lenient_json(raw: str):
     if start < 0:
         raise ValueError("The AI response contained no JSON object or array.")
     value, _ = _JSON_DECODER.raw_decode(stripped[start:])
-    return value
+    # A stray NUL would fail the save and waste the paid call (2026-12-18).
+    return drop_unstorable(value)
 
 
 # Extensions Claude's Files API accepts (ai_service._MIME_MAP).

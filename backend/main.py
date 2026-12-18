@@ -19,7 +19,9 @@ from sqlalchemy.exc import DBAPIError
 from app.core.config import settings
 from app.core.body_limit import BodySizeLimitMiddleware
 from fastapi.exceptions import RequestValidationError
-from app.core.error_handlers import db_value_error, internal_error, validation_error
+from app.core.error_handlers import (
+    db_value_error, encode_error, internal_error, validation_error,
+)
 from app.core.database import engine, Base
 from app.core.redis_client import redis_manager
 from app.core.mpin_guard import client_ip
@@ -343,6 +345,7 @@ app.add_middleware(
 # can still be sent.
 app.add_exception_handler(Exception, internal_error)
 app.add_exception_handler(DBAPIError, db_value_error)
+app.add_exception_handler(UnicodeEncodeError, encode_error)
 app.add_exception_handler(RequestValidationError, validation_error)
 
 # ─── Routers ──────────────────────────────────────────────────────────────────

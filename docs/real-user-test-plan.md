@@ -4205,3 +4205,15 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - 20 MB of JSON → 413 in 0.01 s.
   - A 20 MB photo still gets the route's own 5 MB message.
 - **Tests:** 1 new. Backend 1,289.
+
+### 2026-12-18 — characters the database can't store (one fix)
+- **OK:** staff-typed fields and the question editor already clean their text. `NaN` is refused by the marks and money bounds.
+- **Found** (NUL from a paste, or half an emoji cut by an edit):
+  1. One in a single test answer failed the whole save. NUL → 422 "too long or out of range"; half an emoji → 500. Nothing was stored, good answers included. Submit uses the same type.
+  2. The 500 came from writing the 422: it echoes the rejected value, which can't be encoded. Any form could trigger it.
+  3. Sign-in with half an emoji crashed in the rate limiter (500), signed out.
+  4. In JSON columns Postgres reports NUL as 22P05, which got the "too long" message.
+  5. AI replies weren't cleaned, so a stray NUL would have failed the save after a paid call (by reading; not seen happen).
+- **Fix:** `text_clean.drop_unstorable` drops only NUL and lone surrogates, at any depth. Used for `Answers`, the 422 body and the parsed AI JSON. 22P05 and lone surrogates (Redis or DB) answer 422 with the accurate message; other encoding errors stay 500.
+- **Checked live** on a temp test (cleaned up): all bad saves now 200 with the rest kept; Hindi joiners, family emoji, tabs and line breaks untouched. Sign-in → 422. Submit was not run live.
+- **Tests:** 10 new. Backend 1,299.
