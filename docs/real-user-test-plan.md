@@ -4320,3 +4320,13 @@ Real Anthropic library against a fake server on this machine, limit set to 4 s; 
 - **Fix:** "all/none/both of the above/these" stays last; options that name other letters aren't shuffled at all. Online, only tests made or edited from now on use this (`option_order` on the question), as saved answers are the letters a student saw.
 - **Checked:** the real paper reshuffled 300 times; a temporary online test edited and opened by a student; marking and review by automated tests.
 - **Tests:** 49 new. Backend 1,396. No app code changed. Test 729 and its files deleted.
+
+### 2026-12-18 — science answers in online tests were marked as words (fixed)
+About 70 ways of typing numbers, powers of ten and units, put through the real marker as fill-in and one-word answers.
+- **Found, right answers scoring 0:** "9.8 m/s²" for a key of "9.8 m s⁻²"; "10^5" or "1,00,000" for "10^5 / 100000"; "1/6" for "one-sixth / 1/6"; "kg m/s" (fill-in); "36 kJ" for "36000 J"; "siemens" for "siemen / ohm⁻¹".
+- **Found, wrong answers marked right:** "105" for 10⁵; "6.67x10^11" for 6.67 × 10⁻¹¹; "kg m s⁻²" for kg m s⁻¹ (one-word); "m" for "m/s"; "Article 14" for "Article 21"; 3 × 10¹¹ for 3 × 10⁸ in numericals.
+- **Fix:** core/quantity.py reads a value and a unit from both sides; if either can't be read, the word rules apply as before. A unit left out is accepted (as numerical questions already do); a wrong one isn't. Numericals still ignore units.
+- **Checked:** all 1,994 saved answers on this machine re-marked: none changed. A 236,000-word dictionary checked for words taken as units ("Al" / "La" closed this way).
+- **Left as is:** "10-11" for 10⁻¹¹ and "x2" for x² are accepted (phones have no raised digits).
+- **Print:** an MCQ option no longer splits over two lines (width is measured, not guessed); "10^5" prints as 10⁵.
+- **Tests:** backend 1556. No app code changed.

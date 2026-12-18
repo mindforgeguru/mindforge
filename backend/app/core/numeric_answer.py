@@ -32,6 +32,8 @@ _CARET_POWER = re.compile(r"(?<=[^\W\d_])\s*\^\s*-?\d+")
 _BARE_POWER = re.compile(r"(?<![^\W\d_])(km|cm|mm|kg|m|s|g)-?[1-3](?![\d.])")
 _MIXED = re.compile(r"(?<![\d.,/])(-?)(\d+)\s+(\d+)\s*/\s*(\d+)(?![\d.,/])")
 _FRACTION = re.compile(r"(?<![\d.,/])(-?\d+)\s*/\s*(\d+)(?![\d.,/])")
+_RAISED = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+_TEN_POWER = re.compile(r"(?<!\d)10([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)")
 _MINUS = str.maketrans({"\u2212": "-", "\u2013": "-", "\u2012": "-", "\ufe63": "-", "\uff0d": "-"})
 
 
@@ -56,7 +58,10 @@ def _mixed_value(m: "re.Match") -> str:
 def _numbers(text: str) -> List[Tuple[float, int]]:
     """(value, decimal places) for each number, with grouping commas removed."""
     out = []
-    text = (text or "").translate(_MINUS)
+    # "10⁸" is "10^8": the raised digits weren't read at all, so 3 × 10¹¹ was
+    # right for a key of 3 × 10⁸ (QA 2026-12-18).
+    text = _TEN_POWER.sub(lambda m: "10^" + m.group(1).translate(_RAISED), text or "")
+    text = text.translate(_MINUS)
     text = _BARE_POWER.sub(r"\1", _CARET_POWER.sub("", text))
     text = _GROUPED.sub(lambda m: m.group().replace(",", ""), text)
     text = _MIXED.sub(_mixed_value, text)

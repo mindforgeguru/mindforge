@@ -22,6 +22,8 @@ answers scored 0. The review now shows the server's own verdict per question.
 import re
 import unicodedata
 
+from app.core.quantity import read
+
 _APOSTROPHES = {"'", "’", "‘", "`"}
 
 
@@ -58,14 +60,31 @@ def true_false_value(text) -> "bool | None":
 # A blank's key that lists accepted answers (QA 2026-12-13): "Delhi / New
 # Delhi" or "mitochondria or mitochondrion" scored "Delhi" 0. Split on " or "
 # and on "/" between words; "1/2" stays one answer.
-_ALT_SPLIT = re.compile(r"\s+or\s+|\s*/\s*", re.IGNORECASE)
+
+
+def key_parts(key) -> list:
+    """The answers a key accepts, as written. "10^5 / 100000" and
+    "one-sixth / 1/6" are two each; "1 / 2", "m/s" and "m / s" are one
+    (QA 2026-12-18: typing "m" was right for a key of "m/s")."""
+    text = str(key or "").strip()
+    out = []
+    for part in re.split(r"\s+or\s+", text, flags=re.IGNORECASE):
+        sides = re.split(r"\s+/\s+", part)
+        symbols = all(len(s) <= 4 and not s.isdigit() for s in sides) and read(part)
+        if len(sides) > 1 and not symbols and not all(s.isdigit() for s in sides):
+            out += sides
+        elif read(part) is None and len(words := part.split("/")) > 1 and all(
+                re.search(r"[^\W\d_]", w) for w in words):
+            out += words
+        else:
+            out.append(part)
+    return [p.strip() for p in out if p.strip()]
 
 
 def key_alternatives(key) -> list:
     """The key itself, plus each alternative it lists, all normalised."""
     whole = normalize_answer(key)
-    out = [whole] if whole else []
-    parts = _ALT_SPLIT.split(str(key or ""))
-    if len(parts) > 1 and all(re.search(r"[^\W\d_]", p) for p in parts):
-        out += [n for n in (normalize_answer(p) for p in parts) if n]
-    return out
+    parts = key_parts(key)
+    if len(parts) < 2:
+        return [whole] if whole else []
+    return [n for n in [whole] + [normalize_answer(p) for p in parts] if n]

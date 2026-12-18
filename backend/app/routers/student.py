@@ -4,6 +4,7 @@ Student router — all endpoints require student role.
 
 import hashlib
 import random
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -15,10 +16,11 @@ from sqlalchemy.orm import aliased
 
 from app.core.paper_shuffle import ORDER_RULE, split_options
 from app.core.cpu_pool import run_cpu
+from app.core.quantity import has_power_of_ten, same_quantity
 from app.core.payment_details import payable
 from app.core.numeric_answer import numeric_answer_is_correct
 from app.core.fee_math import balance_due
-from app.core.answer_text import key_alternatives, normalize_answer, true_false_value
+from app.core.answer_text import key_alternatives, key_parts, normalize_answer, true_false_value
 from app.core.mcq_key import resolve_mcq_key
 from app.core.ranking import competition_rank
 from app.core.optional_subjects import OPTIONAL_SUBJECTS, hide_untaken, takes_subject, takes_subject_clause
@@ -508,6 +510,30 @@ def _singular(word: str) -> str:
     return word
 
 
+def _quantity_verdict(q_type: str, student: str, key: str) -> Optional[bool]:
+    """Marks by number and unit (core/quantity): None leaves it to the word
+    rules, as does a wrong match when the key also lists an answer in words."""
+    if not student or not key:
+        return None
+    if student == key:
+        return True
+    found = [same_quantity(student, part) for part in key_parts(key)]
+    if True in found:
+        return True
+    if None in found or not found:
+        return None
+    # Numerical questions ignore units; only a power of ten is stricter.
+    if q_type == "numerical" and not (has_power_of_ten(key) or has_power_of_ten(student)):
+        return None
+    return False
+
+
+def _other_number(student: str, key: str) -> bool:
+    """"Article 14" for "Article 21": the words match but no number does."""
+    want, got = (set(re.findall(r"\d+", t)) for t in (key, student))
+    return bool(want and got and not want & got)
+
+
 def _question_results(
     test: Test, answers: dict, *, student_id: int, test_id: int
 ) -> dict[str, bool]:
@@ -530,6 +556,9 @@ def _question_results(
                 results[q_id] = True
         elif q_type == "true_false" and true_false_value(correct_answer) is not None:
             results[q_id] = true_false_value(student_answer) == true_false_value(correct_answer)
+        elif q_type in ("fill_blank", "vsa", "numerical") and (
+                verdict := _quantity_verdict(q_type, student_answer, correct_answer)) is not None:
+            results[q_id] = verdict
         elif q_type in ("true_false", "fill_blank"):
             typed = normalize_answer(student_answer)
             if typed and typed in key_alternatives(correct_answer):
@@ -548,17 +577,23 @@ def _question_results(
                               "में", "से", "को", "पर", "और", "एक", "यह", "वह"}
                 # Singular and plural count alike ("chloroplast" for a key of
                 # "chloroplasts" scored 0; QA 2026-12-16).
-                correct_words = {_singular(w) for w in normalize_answer(correct_answer).split()} - stop_words
-                student_words = {_singular(w) for w in normalize_answer(student_answer).split()} - stop_words
+                def words(text):
+                    return {_singular(w) for w in normalize_answer(text).split()} - stop_words
+                correct_words, student_words = words(correct_answer), words(student_answer)
                 # A pasted list of a chapter's keywords matched half of any
                 # key, so one dump scored every short answer (QA 2026-12-13).
                 # A real answer may run to three times the key's words, or six
                 # more; past that it isn't marked right automatically.
                 too_long = len(student_words) > max(3 * len(correct_words), len(correct_words) + 6)
                 if correct_words and not too_long:
-                    overlap = len(correct_words & student_words) / len(correct_words)
-                    if overlap >= 0.5:
-                        results[q_id] = True
+                    # Half the words of any one accepted answer.
+                    for part in key_parts(correct_answer):
+                        want = words(part)
+                        if same_quantity(student_answer, part) is False:
+                            continue
+                        if (want and len(want & student_words) / len(want) >= 0.5
+                                and not _other_number(student_answer, part)):
+                            results[q_id] = True
     return results
 
 

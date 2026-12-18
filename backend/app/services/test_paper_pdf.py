@@ -52,6 +52,16 @@ _LEVELS = [
 _SHORT_LAST_PAGE = 400
 
 
+_POWER = re.compile(r"(?<=[\w)])\^(?:\(([-\u2212+]?\d+)\)|([-\u2212+]?\d+))(?![\d.])")
+_RAISED = str.maketrans("0123456789-\u2212+", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁻⁺")
+
+
+def raise_powers(value: Any) -> str:
+    """"10^5" and "m s^-2" printed as 10⁵ and m s⁻²."""
+    return _POWER.sub(lambda m: (m.group(1) or m.group(2)).translate(_RAISED),
+                      "" if value is None else str(value))
+
+
 def _fmt(value: Any) -> str:
     try:
         v = float(value)
@@ -75,7 +85,7 @@ class _Kit:
 
     def __init__(self, P: Callable, safe: Callable, font: str, bold: str,
                  italic: str, level: int):
-        self.P, self.safe = P, safe
+        self.P, self.safe = P, lambda value: safe(raise_powers(value))
         self.font, self.bold, self.italic = font, bold, italic
         size, leading, gap, lr, tb = _LEVELS[level]
         self.gap, self.lr, self.tb = gap, lr, tb
@@ -221,7 +231,11 @@ def _option_lines(k: _Kit, options: Dict[str, str]) -> list:
     labelled = [f"{lab}) {k.safe(txt)}" for lab, txt in items]
     plain_len = sum(len(txt) + 4 for _, txt in items)
     if all(len(txt) <= 30 for _, txt in items) and plain_len <= 78:
-        return [k.P(" &nbsp;&nbsp;&nbsp;&nbsp; ".join(labelled), k.opt)]
+        # Counting letters isn't measuring: wide ones wrapped, splitting an
+        # option over two lines (a real paper, QA 2026-12-18).
+        line = k.P(" &nbsp;&nbsp;&nbsp;&nbsp; ".join(labelled), k.opt)
+        if line.wrap(k.width, 10 ** 6)[1] <= k.opt.leading * 1.5:
+            return [line]
     rows = [labelled[i:i + 2] for i in range(0, len(labelled), 2)]
     rows = [r + [""] * (2 - len(r)) for r in rows]
     t = Table([[k.P(c, k.opt) if c else "" for c in r] for r in rows],
