@@ -4278,5 +4278,13 @@ Real Anthropic library against a fake server on this machine, limit set to 4 s; 
 - **Run:** offline, Physics "Laws of Motion", 30 MCQ, 15 fill-in, 15 true/false, 15 very-short, 15 short, 10 long; no files. **Failed:** Claude hadn't finished after 285 s, so 503 and nothing saved. The longest length that fits is unknown: 17 questions took 52 s; 103 (with spares) don't fit in 285 s.
 - **Fixed before the run:** the 100-question cut-off ignored the spares of "attempt any n", so a full paper (103 written) would have lost its last three questions. Spares now come on top.
 - **Fixed after it:** a timeout said "unavailable, try again in a few minutes", inviting a second paid failure. It now answers 504 "took the AI too long to write. Ask for fewer questions, or split it into two tests." Checked through the route with a stand-in.
-- **Open (user):** cap the count (60 suggested), or write big papers in parts.
+- **Decided (user, 2026-12-18):** cap at 60; see below.
 - **Tests:** 2 new. Backend 1,345.
+
+### 2026-12-18 — tests capped at 60 questions (user decision)
+- **Server:** more than 60 is refused before any AI call. Spares of "attempt any n" and the two "Include Numericals" questions come on top, so a full offline paper is at most 65. Special instructions are told the same limit.
+- **App:** the form shows "n of 60"; at 60 every + greys out and it says "60 is the most per test".
+- **Small fix:** the Include Numericals switch's tap ripple was hidden by the card.
+- **Checked:** through the route with the AI faked, 61 gives 422 and 60 keeps all 65; the form was drawn at phone width (375).
+- **Not checked:** a real 60-question generation. About 3 minutes is an estimate from one 17-question paper.
+- **Tests:** 1 new in the app. Backend 1,345; Flutter 493; analyze 34.

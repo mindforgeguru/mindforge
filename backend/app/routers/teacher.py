@@ -84,7 +84,9 @@ from app.services.realtime_service import (
 
 # Test generation limits (the app's steppers stop at MAX_PER_TYPE too).
 MAX_PER_TYPE = 50
-MAX_QUESTIONS_PER_TEST = 100
+# 60 (user decision 2026-12-18; was 100): a real 100-question paper wasn't
+# written in 285 s and was lost. The app's form stops at the same number.
+MAX_QUESTIONS_PER_TEST = 60
 
 
 
@@ -1481,7 +1483,9 @@ async def generate_test(
     # Instructions can ask for any number of questions; the paper's cap holds.
     # The spares of "attempt any 8 of 10" come on top: a 100-question paper
     # lost its last three long answers to this cut (QA 2026-12-18).
-    most = MAX_QUESTIONS_PER_TEST + (sum(SPARES.values()) if test_type == "offline" else 0)
+    # So do the two that "Include Numericals" adds.
+    most = (MAX_QUESTIONS_PER_TEST + (2 if include_numericals else 0)
+            + (sum(SPARES.values()) if test_type == "offline" else 0))
     questions = questions[:most]
 
     # ── Offline paper: shuffle and choices (question-paper skill) ─────────────

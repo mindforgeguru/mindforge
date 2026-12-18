@@ -124,10 +124,11 @@ def test_a_full_paper_keeps_its_spare_questions():
     from app.core.paper_choices import SPARES, generated_count
     from app.routers import teacher
     src = inspect.getsource(teacher.generate_test)
-    assert "MAX_QUESTIONS_PER_TEST + (sum(SPARES.values())" in src
-    # 100 asked for, 15 short and 10 long among them.
-    written = 75 + generated_count("short_answer", 15) + generated_count("long_answer", 10)
-    assert written == 103 <= teacher.MAX_QUESTIONS_PER_TEST + sum(SPARES.values())
+    assert "sum(SPARES.values())" in src and "2 if include_numericals" in src
+    assert teacher.MAX_QUESTIONS_PER_TEST == 60  # user decision 2026-12-18
+    # 60 asked for, 10 short and 5 long among them.
+    written = 45 + generated_count("short_answer", 10) + generated_count("long_answer", 5)
+    assert written == 63 <= teacher.MAX_QUESTIONS_PER_TEST + sum(SPARES.values())
 
 
 def test_a_timeout_reaches_the_route_as_one(monkeypatch):

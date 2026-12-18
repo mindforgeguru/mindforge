@@ -125,6 +125,13 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
   int _srcPctE = 20;
   int _srcPctNP = 20;
   int _srcPctNE = 20;
+  // The server's limit for one test: more than this can take the AI longer
+  // than anyone can wait.
+  static const _maxQuestions = 60;
+  int get _questionCount => _mcqCount + _fillBlankCount + _trueFalseCount +
+      _matchFollowingCount + _vsaCount + _shortAnswerCount +
+      _longAnswerCount + _diagramCount;
+
   int get _srcPctAI => (100 - _srcPctP - _srcPctE - _srcPctNP - _srcPctNE).clamp(0, 100);
   int _timeLimitMinutes = 0;
   bool _isGenerating = false;
@@ -240,6 +247,7 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
   }
 
   Widget _buildGeneratorForm() {
+    final canAdd = _questionCount < _maxQuestions;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: mindForgeCardDecoration(
@@ -326,30 +334,45 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
           ],
 
           // Question type counts
-          Text('Question Types',
-              style: Theme.of(context).textTheme.titleSmall),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Question Types',
+                  style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                canAdd
+                    ? '$_questionCount of $_maxQuestions'
+                    : '$_maxQuestions is the most per test',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: canAdd ? AppColors.textMuted : AppColors.warning,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
-          _CountRow(label: 'MCQ (1 mark)', value: _mcqCount,
+          _CountRow(label: 'MCQ (1 mark)', value: _mcqCount, canAdd: canAdd,
               onChanged: (v) => setState(() => _mcqCount = v)),
-          _CountRow(label: 'True/False (1 mark)', value: _trueFalseCount,
+          _CountRow(label: 'True/False (1 mark)', value: _trueFalseCount, canAdd: canAdd,
               onChanged: (v) => setState(() => _trueFalseCount = v)),
-          _CountRow(label: 'Fill in the Blank (1 mark)', value: _fillBlankCount,
+          _CountRow(label: 'Fill in the Blank (1 mark)', value: _fillBlankCount, canAdd: canAdd,
               onChanged: (v) => setState(() => _fillBlankCount = v)),
-          _CountRow(label: 'VSA / One Word (1 mark)', value: _vsaCount,
+          _CountRow(label: 'VSA / One Word (1 mark)', value: _vsaCount, canAdd: canAdd,
               onChanged: (v) => setState(() => _vsaCount = v)),
 
           // Paper only: an online test can't show or mark these (matching
           // was offered online and scored 0 even when answered right).
           if (widget.testType == 'offline') ...[
-            _CountRow(label: 'Match the Following (1 mark/pair)', value: _matchFollowingCount,
+            _CountRow(label: 'Match the Following (1 mark/pair)', value: _matchFollowingCount, canAdd: canAdd,
                 onChanged: (v) => setState(() => _matchFollowingCount = v)),
             // The count is what a student attempts; the paper adds spares
             // ("attempt any 3 of 4" / "any 3 of 5").
-            _CountRow(label: 'Short Answer (3 marks, +1 choice)', value: _shortAnswerCount,
+            _CountRow(label: 'Short Answer (3 marks, +1 choice)', value: _shortAnswerCount, canAdd: canAdd,
                 onChanged: (v) => setState(() => _shortAnswerCount = v)),
-            _CountRow(label: 'Long Answer (5 marks, +2 choice)', value: _longAnswerCount,
+            _CountRow(label: 'Long Answer (5 marks, +2 choice)', value: _longAnswerCount, canAdd: canAdd,
                 onChanged: (v) => setState(() => _longAnswerCount = v)),
-            _CountRow(label: 'Diagram Based (5 marks)', value: _diagramCount,
+            _CountRow(label: 'Diagram Based (5 marks)', value: _diagramCount, canAdd: canAdd,
                 onChanged: (v) => setState(() => _diagramCount = v)),
           ],
 
@@ -380,20 +403,22 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
             ),
           ],
 
-          SwitchListTile(
-            value: _includeNumericals,
-            title: const Text('Include Numericals'),
-            onChanged: (v) => setState(() => _includeNumericals = v),
-            contentPadding: EdgeInsets.zero,
+          // Its own Material, or the card's color hides the tap ripple.
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              value: _includeNumericals,
+              title: const Text('Include Numericals'),
+              onChanged: (v) => setState(() => _includeNumericals = v),
+              contentPadding: EdgeInsets.zero,
+            ),
           ),
           _buildSourceModePicker(),
 
           const SizedBox(height: 8),
           if (widget.testType == 'online')
             Builder(builder: (context) {
-              final qCount = _mcqCount + _fillBlankCount + _trueFalseCount +
-                  _matchFollowingCount + _vsaCount + _shortAnswerCount +
-                  _longAnswerCount + _diagramCount;
+              final qCount = _questionCount;
               final mins = (qCount / 2).ceil();
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -938,11 +963,14 @@ class _ChapterPicker extends ConsumerWidget {
 class _CountRow extends StatelessWidget {
   final String label;
   final int value;
+  // False once the test has as many questions as allowed.
+  final bool canAdd;
   final void Function(int) onChanged;
 
   const _CountRow({
     required this.label,
     required this.value,
+    required this.canAdd,
     required this.onChanged,
   });
 
@@ -975,7 +1003,7 @@ class _CountRow extends StatelessWidget {
             tooltip: 'More',
             icon: const Icon(Icons.add_circle_outline, size: 20),
             // The server allows at most 50 of one question type per test.
-            onPressed: value < 50 ? () => onChanged(value + 1) : null,
+            onPressed: canAdd && value < 50 ? () => onChanged(value + 1) : null,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
           ),
