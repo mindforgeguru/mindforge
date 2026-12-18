@@ -21,4 +21,11 @@ void main() {
     expect(yearMenuOptions(const [], '', now: DateTime(2026, 12, 1)),
         ['2026-27']);
   });
+
+  test('January to March belong to the year that began last April', () {
+    expect(schoolYearLabel(DateTime(2026, 12, 31)), '2026-27');
+    expect(schoolYearLabel(DateTime(2027, 1, 1)), '2026-27');
+    expect(schoolYearLabel(DateTime(2027, 3, 31)), '2026-27');
+    expect(schoolYearLabel(DateTime(2027, 4, 1)), '2027-28');
+  });
 }

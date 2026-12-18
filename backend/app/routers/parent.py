@@ -18,6 +18,7 @@ from app.core.academic_year import since, year_started_at
 from app.core.holiday_attendance import not_on_holiday
 from app.core.school_time import parse_iso_date, school_today
 from app.core.slot_teacher import slot_teacher_join
+from app.core.year_label import make_year_label, school_year_start
 from app.core.mpin_guard import mpin_matches
 from app.models.grade import GradeType
 from app.models.attendance import Attendance, AttendanceStatus
@@ -344,9 +345,7 @@ async def get_child_fees(
         if current_ay:
             academic_year = current_ay.year_label
         else:
-            today = school_today()
-            year_start = today.year if today.month >= 6 else today.year - 1
-            academic_year = f"{year_start}-{str(year_start + 1)[2:]}"
+            academic_year = make_year_label(school_year_start(school_today()))
 
     # Fetch fee structure for this grade/year
     structure_result = await db.execute(
@@ -664,9 +663,7 @@ async def get_parent_dashboard_summary(
     if current_ay:
         academic_year = current_ay.year_label
     else:
-        _today = school_today()
-        year_start = _today.year if _today.month >= 6 else _today.year - 1
-        academic_year = f"{year_start}-{str(year_start + 1)[2:]}"
+        academic_year = make_year_label(school_year_start(school_today()))
 
     structure = (await db.execute(
         select(FeeStructure).where(

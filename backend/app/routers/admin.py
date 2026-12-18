@@ -21,7 +21,7 @@ from app.core.cpu_pool import run_cpu
 from app.core.board import BoardError, clean_board
 from app.services.school_branding import school_branding
 from app.core.downloads import attachment
-from app.core.year_label import make_year_label, next_year_label
+from app.core.year_label import make_year_label, next_year_label, school_year_start
 from app.core.grades_offered import GradesOfferedError, checked_grades_offered
 from app.core.username_guard import approved_lookalike, username_taken
 from app.core.username_identity import clean_username
@@ -1244,6 +1244,9 @@ async def _fee_year_students(db: AsyncSession, school_id: int, academic_year: st
             AcademicYear.school_id == school_id,
             AcademicYear.year_label == academic_year,
         )
+        # Older schools can have two years with one label (#30): take the
+        # current one, else the latest, not whichever row comes first.
+        .order_by(AcademicYear.is_current.desc(), AcademicYear.id.desc())
     )).scalars().first()
     conditions = [User.role == UserRole.student, User.school_id == school_id]
     if year is None or year.is_current:
@@ -2027,7 +2030,7 @@ async def get_current_academic_year(
         # What Close Year would name the next year, so the admin is told
         # before confirming (#30).
         "next_year_label": next_year_label(
-            y.year_label, datetime.now(timezone.utc).year, used_labels
+            y.year_label, school_year_start(school_today()), used_labels
         ),
         # What Close Year would leave behind (J-25): students who still owe
         # fees drop off the Payments list once they're removed, and tests
@@ -2217,7 +2220,8 @@ async def start_new_academic_year(
         )
     )).scalars().all())
     new_label = next_year_label(
-        current_year.year_label if current_year else None, now.year, used_labels
+        current_year.year_label if current_year else None,
+        school_year_start(school_today()), used_labels
     )
     new_year = AcademicYear(
         year_label=new_label,
@@ -2286,7 +2290,7 @@ async def init_academic_year(
         raise HTTPException(status_code=409, detail="Academic year already exists.")
 
     now = datetime.now(timezone.utc)
-    label = make_year_label(now.year)
+    label = make_year_label(school_year_start(school_today()))
     year = AcademicYear(
         year_label=label,
         is_current=True,

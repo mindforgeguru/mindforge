@@ -193,6 +193,7 @@ async def get_current_academic_year_cached(
     """Returns one school's current academic year label (e.g. '2025-26')."""
     from app.models.academic_year import AcademicYear
     from app.core.school_time import school_today
+    from app.core.year_label import make_year_label, school_year_start
 
     key = f"cache:academic_year_current:{school_id}"
     raw = await redis_manager.get_cache(key)
@@ -211,9 +212,7 @@ async def get_current_academic_year_cached(
         return ay.year_label
 
     # Fallback: derive from current date
-    today = school_today()
-    year_start = today.year if today.month >= 6 else today.year - 1
-    return f"{year_start}-{str(year_start + 1)[2:]}"
+    return make_year_label(school_year_start(school_today()))
 
 
 async def invalidate_academic_year(school_id: int):

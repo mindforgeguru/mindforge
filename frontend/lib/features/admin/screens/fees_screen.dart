@@ -41,7 +41,7 @@ class AdminFeesScreen extends ConsumerStatefulWidget {
 class _AdminFeesScreenState extends ConsumerState<AdminFeesScreen>
     with SingleTickerProviderStateMixin, SecureScreenMixin {
   late final TabController _tabController;
-  String _selectedYear = calendarYearLabel();
+  String _selectedYear = schoolYearLabel();
 
   @override
   void initState() {

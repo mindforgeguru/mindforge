@@ -4217,3 +4217,13 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Fix:** `text_clean.drop_unstorable` drops only NUL and lone surrogates, at any depth. Used for `Answers`, the 422 body and the parsed AI JSON. 22P05 and lone surrogates (Redis or DB) answer 422 with the accurate message; other encoding errors stay 500.
 - **Checked live** on a temp test (cleaned up): all bad saves now 200 with the rest kept; Hindi joiners, family emoji, tabs and line breaks untouched. Sign-in → 422. Submit was not run live.
 - **Tests:** 10 new. Backend 1,299.
+
+### 2026-12-18 — sweep of every read-only route, and year labels (one fix)
+- **OK:** all 93 GET routes, as each role they serve, with one odd value at a time (0, negative, huge and non-numeric ids, impossible dates, odd years, 5,000-character text, NUL): 1,984 requests, no 500s, none over 1.5 s. The 403s are correct role checks.
+- **Left alone:** the fee routes accept any text as the year (the app only offers a menu); `/teacher/students` ignores a bad `date` unless `period` is sent too (by reading).
+- **Found:**
+  1. A school's first year was labelled from the calendar year, so one set up in January–March 2027 (mid 2026-27) would have become "2027-28". Labels can't be edited and fees are stored under them. Closing an overdue year in those months skipped a year the same way. The app's fallback label had the same rule, and three server fallbacks used June.
+  2. `_fee_year_students` looked a year up by label and took any match. Older schools can hold two "2026-27" (#30; new ones are blocked).
+- **Fix:** one rule, `school_year_start` (April–March, Indian date), used by init, close, "next year", the fallbacks, and the app's `schoolYearLabel`. The lookup prefers the current year, then the newest.
+- **Checked:** with the clock set to 2027-01-15, a throwaway school's first year is "2026-27" and the next offered "2027-28" (cleaned up). On school 181 the old lookup's first row was the closed year; the new order gives the current one.
+- **Tests:** 7 backend, 1 app. Backend 1,306; Flutter 492; analyze 34.

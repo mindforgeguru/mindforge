@@ -1,6 +1,9 @@
-/// The calendar-year label ("2026-27") used before the school's years load.
-String calendarYearLabel([DateTime? now]) {
-  final y = (now ?? DateTime.now()).year;
+/// The label ("2026-27") used before the school's years load. School years run
+/// April to March, so January 2027 is still 2026-27 (same rule as the server's
+/// year_label.py).
+String schoolYearLabel([DateTime? now]) {
+  final d = now ?? DateTime.now();
+  final y = d.month >= 4 ? d.year : d.year - 1;
   return '$y-${(y + 1).toString().substring(2)}';
 }
 
@@ -14,7 +17,7 @@ String calendarYearLabel([DateTime? now]) {
 /// way, as two items with one value.
 ///
 /// So: the school's own labels, newest first as the server sends them, without
-/// repeats, and always including [selected]. Falls back to the calendar year
+/// repeats, and always including [selected]. Falls back to today's school year
 /// when the school's years haven't loaded.
 List<String> yearMenuOptions(Iterable<String> schoolYears, String selected,
     {DateTime? now}) {
@@ -23,6 +26,6 @@ List<String> yearMenuOptions(Iterable<String> schoolYears, String selected,
     if (y.isNotEmpty && !out.contains(y)) out.add(y);
   }
   if (selected.isNotEmpty && !out.contains(selected)) out.insert(0, selected);
-  if (out.isEmpty) out.add(calendarYearLabel(now));
+  if (out.isEmpty) out.add(schoolYearLabel(now));
   return out;
 }
