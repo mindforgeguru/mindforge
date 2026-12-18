@@ -4175,3 +4175,20 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Found:** a deck job makes two paid Claude calls in a row (`analyze_chapter`, then `generate_slides`). If the deck was deleted during the first, the second still ran, was paid for, and was thrown away.
 - **Fix:** between the two calls, `run_generation` re-checks that the row exists and stops if not. It commits after the check, so the connection stays released during Claude.
 - **Tests:** 1 new (all faked): the deck is deleted during planning, and the slides call is never made. It fails on the old code. Backend 1,284.
+
+### 2026-12-18 — huge uploads (one fix)
+- **OK:** all 12 upload routes check the file's size before `file.read()`. Starlette's `UploadFile.size` is the real byte count, so those checks are accurate.
+- **Found:**
+  - Prod runs `uvicorn --workers 4` directly (start.sh), so nginx's 50 MB cap doesn't apply.
+  - Starlette writes a whole multipart body to a temp file before the route runs.
+  - Live: 1.5 GB sent to the 5 MB photo route took 14 s and 1.5 GB of disk (df 12,467 → 13,950 MB) before the 413. A few at once could fill the container's disk.
+- **Fix:** a new pure-ASGI `app/core/body_limit.py`, registered innermost so its 413 carries the CORS and security headers.
+  - Limit: 60 MB by default; 510 MB for `old-tests/upload` (20 × 25 MB).
+  - A declared Content-Length over the limit gets a 413 at once.
+  - A chunked body is cut off at the limit; FastAPI's resulting 400 is replaced with the 413.
+- **Checked live:**
+  - Declared 100 MB → 413 in 0.09 s.
+  - Chunked 1.5 GB → 413 in 1.1 s, disk +40 MB.
+  - A tiny non-image, a 20 MB photo and a 100 MB old-test upload still reach their routes and get the routes' own messages.
+  - The 413 carries the CORS header.
+- **Tests:** 4 new. Backend 1,288.

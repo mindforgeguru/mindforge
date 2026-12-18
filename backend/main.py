@@ -17,6 +17,7 @@ import logging
 from sqlalchemy.exc import DBAPIError
 
 from app.core.config import settings
+from app.core.body_limit import BodySizeLimitMiddleware
 from fastapi.exceptions import RequestValidationError
 from app.core.error_handlers import db_value_error, internal_error, validation_error
 from app.core.database import engine, Base
@@ -313,6 +314,8 @@ class GlobalThrottleMiddleware(BaseHTTPMiddleware):
 # the 429 short-circuits above the header middleware and ships bare. That was
 # caught by curling a throttled response, not by the test suite, which does not
 # exercise the assembled middleware stack.
+# Innermost of all, so its 413 also gets the security and CORS headers.
+app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(GlobalThrottleMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
