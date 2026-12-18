@@ -8,7 +8,7 @@ import asyncio
 from app.core import body_limit as bl
 
 
-def _run(path, chunks, declared=None):
+def _run(path, chunks, declared=None, upload=True):
     reached, sent = [], []
 
     async def app(scope, receive, send):
@@ -30,6 +30,8 @@ def _run(path, chunks, declared=None):
         sent.append(m)
 
     headers = [] if declared is None else [(b"content-length", str(declared).encode())]
+    headers.append((b"content-type", b"multipart/form-data; boundary=x" if upload
+                    else b"application/json"))
     scope = {"type": "http", "path": path, "headers": headers}
     asyncio.run(bl.BodySizeLimitMiddleware(app)(scope, receive, send))
     status = next(m["status"] for m in sent if m["type"] == "http.response.start")
@@ -56,4 +58,12 @@ def test_a_normal_body_passes():
 
 def test_old_test_uploads_keep_their_larger_allowance():
     status, _ = _run("/api/teacher/database/old-tests/upload", [b""], declared=400 * MB)
+    assert status == 200
+
+
+def test_json_bodies_get_the_smaller_cap():
+    # 2026-12-18: a 59 MB JSON body passed and was parsed whole into memory.
+    status, reached = _run("/x", [b""], declared=9 * MB, upload=False)
+    assert status == 413 and reached == []
+    status, _ = _run("/x", [b"a" * MB] * 4, declared=4 * MB, upload=False)
     assert status == 200

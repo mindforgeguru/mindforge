@@ -16,6 +16,11 @@ PATH_MAX_BYTES = {
     "/api/teacher/database/old-tests/upload": 20 * 25 * 1024 * 1024 + 10 * 1024 * 1024,
 }
 
+# Anything but a file upload (JSON forms) is read whole into memory and becomes
+# Python objects several times its size. The largest legitimate one is a test
+# submission: 200 answers x 5,000 characters, ~3 MB in Hindi (2026-12-18).
+NON_UPLOAD_MAX_BYTES = 8 * 1024 * 1024
+
 
 class _TooLarge(Exception):
     pass
@@ -26,7 +31,7 @@ def _limit_for(path: str) -> int:
 
 
 async def _send_413(send, limit: int) -> None:
-    body = json.dumps({"detail": f"Upload too large. Maximum allowed size is "
+    body = json.dumps({"detail": f"Request too large. Maximum allowed size is "
                                  f"{limit // (1024 * 1024)} MB."}).encode()
     await send({"type": "http.response.start", "status": 413,
                 "headers": [(b"content-type", b"application/json"),
@@ -43,15 +48,20 @@ class BodySizeLimitMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         limit = _limit_for(scope.get("path", ""))
+        declared = 0
+        upload = False
         for name, value in scope.get("headers", []):
             if name == b"content-length":
                 try:
                     declared = int(value)
                 except ValueError:
                     declared = 0
-                if declared > limit:
-                    return await _send_413(send, limit)
-                break
+            elif name == b"content-type":
+                upload = value.lower().startswith(b"multipart/form-data")
+        if not upload:
+            limit = min(limit, NON_UPLOAD_MAX_BYTES)
+        if declared > limit:
+            return await _send_413(send, limit)
 
         seen = 0
         cut = False      # the body passed the cap and reading stopped

@@ -4192,3 +4192,16 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - A tiny non-image, a 20 MB photo and a 100 MB old-test upload still reach their routes and get the routes' own messages.
   - The 413 carries the CORS header.
 - **Tests:** 4 new. Backend 1,288.
+
+### 2026-12-18 — big JSON requests (follow-up to the upload cap)
+- **Found:** after e55ad74, non-upload JSON bodies could still reach 60 MB, and each is parsed whole into memory, several times its size as Python objects.
+- **Largest legitimate JSON:**
+  - In the DB: 6 KB of test questions; 1.3 KB per slide.
+  - Allowed by the rules: a test save or submission, 200 answers × 5,000 characters, which is 2.9 MB in Hindi.
+  - No route reads a raw body, and question images aren't inline.
+- **Fix:** anything that isn't `multipart/form-data` is capped at 8 MB (`NON_UPLOAD_MAX_BYTES`). The message now reads "Request too large".
+- **Checked live:**
+  - The 2.9 MB worst case reaches the route (404 for a test that doesn't exist; nothing saved).
+  - 20 MB of JSON → 413 in 0.01 s.
+  - A 20 MB photo still gets the route's own 5 MB message.
+- **Tests:** 1 new. Backend 1,289.
