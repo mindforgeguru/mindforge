@@ -4146,3 +4146,15 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
   - The teacher screens list only approved students, so normal use is unchanged.
   - Live: both now 404, nothing written; temp rows and the XP they earned are gone.
 - **Tests:** 1 source check, failing on the old code. Backend 1,279.
+
+### 2026-12-18 — suspending a school (one fix)
+- **OK:**
+  - There is no route to delete a school; suspension is the only control, and it keeps all data.
+  - Sign-in, the school picker, every HTTP request (`assert_school_active`, Redis-cached and invalidated on change) and token refresh all refuse a suspended school.
+- **Found:** the WebSocket's handshake and 30 s recheck (`_ws_account_allows`) checked only the user. A socket opened before suspension kept receiving the school's live events (broadcasts, attendance and marks updates) while it stayed open.
+- **Fix:** `_ws_account_allows` also checks `is_school_active_cached`. The owner, who has no school, is never gated.
+  - Live with a throwaway school: allowed while active, refused once suspended. Cleaned up.
+- **Tests:**
+  - 1 source check, failing on the old code.
+  - `test_websocket_auth` helper fakes the school check, with 2 new cases: suspended → refused, owner → allowed.
+  - Backend 1,282.

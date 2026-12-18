@@ -182,10 +182,11 @@ def test_account_that_fails_db_checks_is_rejected_with_1008():
 
 # ── The account check itself (the tests above replace it with a mock) ─────────
 
-def _account_allows(user) -> bool:
+def _account_allows(user, school_active=True) -> bool:
     """Run the real _ws_account_allows against a session that yields `user`."""
     import main
     import sqlalchemy
+    from app.core import cache
 
     result = MagicMock()
     result.scalar_one_or_none = MagicMock(return_value=user)
@@ -200,7 +201,9 @@ def _account_allows(user) -> bool:
             return False
 
     with patch.object(sys.modules["app.core.database"], "AsyncSessionLocal", _Session), \
-         patch.object(sqlalchemy, "select", lambda *a, **k: MagicMock()):
+         patch.object(sqlalchemy, "select", lambda *a, **k: MagicMock()), \
+         patch.object(cache, "is_school_active_cached",
+                      AsyncMock(return_value=school_active)):
         return asyncio.run(main._ws_account_allows(42, {"iat": 0}))
 
 
@@ -210,6 +213,7 @@ def _account(**overrides):
     user.is_active = True
     user.deleted_at = None
     user.tokens_valid_after = None
+    user.school_id = 7
     for k, v in overrides.items():
         setattr(user, k, v)
     return user
@@ -226,6 +230,15 @@ def test_account_check_refuses_a_deactivated_account():
 
 def test_account_check_refuses_an_unapproved_account():
     assert _account_allows(_account(is_approved=False)) is False
+
+
+def test_account_check_refuses_a_suspended_school():
+    # Found 2026-12-18: an open socket kept the school's live events coming.
+    assert _account_allows(_account(), school_active=False) is False
+
+
+def test_account_check_never_gates_the_owner_on_a_school():
+    assert _account_allows(_account(school_id=None), school_active=False) is True
 
 
 # ── Re-check on an open socket ────────────────────────────────────────────────

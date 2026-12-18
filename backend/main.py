@@ -369,16 +369,26 @@ async def _ws_account_allows(user_id: int, payload: dict) -> bool:
     from app.core.security import token_predates_revocation
     from app.models.user import User
 
+    from app.core.cache import is_school_active_cached
+
     async with AsyncSessionLocal() as db:
         user = (await db.execute(
             select(User).where(User.id == user_id, User.deleted_at.is_(None))
         )).scalar_one_or_none()
-    return (
-        user is not None
-        and user.is_approved
-        and user.is_active
-        and not token_predates_revocation(payload, user)
-    )
+        if (
+            user is None
+            or not user.is_approved
+            or not user.is_active
+            or token_predates_revocation(payload, user)
+        ):
+            return False
+        # A suspended school, as the HTTP dependency checks per request:
+        # without it an open socket kept getting the school's live events
+        # after suspension (2026-12-18). The owner has no school.
+        if user.school_id is not None and not await is_school_active_cached(
+                user.school_id, db):
+            return False
+    return True
 
 
 WS_RECHECK_SECONDS = 30
