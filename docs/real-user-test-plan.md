@@ -4307,3 +4307,9 @@ Real Anthropic library against a fake server on this machine, limit set to 4 s; 
 - **Real run:** offline, Physics "Laws of Motion", no files; 12 MCQ, 6 fill-in, 6 true/false, 6 very-short, 6+1 short, 4+2 long, 2 numericals. **201 in 185 s**, all 45 questions, 72 marks. Every answer read and correct.
 - **Margin:** 100 s of the 285. One run, without an attached chapter; a chapter or long special instructions may take longer.
 - **Tests:** backend 1,347; Flutter 493; analyze 34. Test 727 and its files deleted.
+
+### 2026-12-18 — a real 80-mark offline paper works under the cap of 40 (user's usual size)
+- **Run (approved):** Grade 9 Physics "Laws of Motion", no files; 10 MCQ, 5 fill-in, 5 true/false, 6 very-short, 10+1 short, 4+2 long, 2 numericals. **201 in 164 s**, 45 questions, Max Marks 80. Answers read: no mistakes found.
+- **PDFs looked at:** paper 3 pages, key 5; section totals 10+5+5+6+30+20+4 = 80.
+- **Cosmetic, not changed:** the key shows "10^5" as typed for one blank; one MCQ option wraps mid-option.
+- The cap stays at 40 (user's 80-mark tests are offline). Not tried: with an attached chapter. Test 728 and its files deleted.
