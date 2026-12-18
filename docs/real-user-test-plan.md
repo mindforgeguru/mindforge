@@ -4288,3 +4288,10 @@ Real Anthropic library against a fake server on this machine, limit set to 4 s; 
 - **Checked:** through the route with the AI faked, 61 gives 422 and 60 keeps all 65; the form was drawn at phone width (375).
 - **Not checked:** a real 60-question generation. About 3 minutes is an estimate from one 17-question paper.
 - **Tests:** 1 new in the app. Backend 1,345; Flutter 493; analyze 34.
+
+### 2026-12-18 — a real 60-question paper (user approved one run): also too long
+- **Run:** offline, Physics "Laws of Motion", no files; 60 asked for, 65 to write (18 MCQ, 9 fill-in, 9 true/false, 9 very-short, 9 short, 6 long, 2 numericals, 3 spares). **Failed:** at 285 s Claude reached our 32,000-token answer limit, so nothing was saved. Time and length run out together (about 112 tokens a second), so raising one alone won't help.
+- **So the cap of 60 doesn't fix large papers.** Only 17 questions (52 s) is proven. The limit in between is unknown.
+- **Fixed:** reaching the length limit said "unavailable, try again in a few minutes"; it now gives the same "too long, ask for fewer" message as a timeout (504). Checked through the route with a stand-in.
+- **Open (user):** write large papers in parts of about 20 at the same time (suggested), or a much lower cap.
+- **Tests:** backend 1,347.

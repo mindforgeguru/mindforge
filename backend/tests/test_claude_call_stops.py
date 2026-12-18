@@ -131,12 +131,19 @@ def test_a_full_paper_keeps_its_spare_questions():
     assert written == 63 <= teacher.MAX_QUESTIONS_PER_TEST + sum(SPARES.values())
 
 
-def test_a_timeout_reaches_the_route_as_one(monkeypatch):
+@pytest.mark.parametrize("error", [TimeoutError, ai.AnswerTooLong])
+def test_too_long_reaches_the_route_as_such(monkeypatch, error):
     # generate_test tells "too long" from "unavailable" by the cause.
     async def late(*a, **k):
-        raise TimeoutError("timed out after 285s")
-    monkeypatch.setattr(ai.settings, "ANTHROPIC_API_KEY", "x")
+        raise error("too long")
+    monkeypatch.setattr(ai.settings, "ANTHROPIC_API_KEY", "x", raising=False)
     monkeypatch.setattr(ai, "_with_time_limit", late)
     with pytest.raises(RuntimeError) as e:
         asyncio.run(ai.generate_test_questions([], [], [], None))
-    assert isinstance(e.value.__cause__, TimeoutError)
+    assert isinstance(e.value.__cause__, error)
+
+
+def test_the_length_limit_has_its_own_error(claude):
+    claude.plan = [_msg("[{", stop="max_tokens")]
+    with pytest.raises(ai.AnswerTooLong, match="cut off"):
+        _call()

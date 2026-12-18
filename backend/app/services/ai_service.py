@@ -206,6 +206,10 @@ def _final_text(msg: Any) -> str:
     return "".join(parts)
 
 
+class AnswerTooLong(ValueError):
+    """Claude reached the length limit before finishing: ask for less."""
+
+
 class _StopSwitch:
     """Lets the waiting side end a Claude call running in a worker thread.
 
@@ -319,7 +323,7 @@ def _claude_stream_text(
         raise ValueError("Claude declined this request (its safety filter "
                          "stopped it). Try different source material.")
     if msg.stop_reason == "max_tokens":
-        raise ValueError(f"Claude's answer was cut off at the {max_tokens}-token "
+        raise AnswerTooLong(f"Claude's answer was cut off at the {max_tokens}-token "
                          "limit. Ask for fewer questions or slides.")
     return _final_text(msg)
 

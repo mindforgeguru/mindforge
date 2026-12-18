@@ -1465,12 +1465,13 @@ async def generate_test(
     except RuntimeError as e:
         logger.error("Test generation failed for teacher=%s: %s",
                      current_teacher.id, e)
-        if isinstance(e.__cause__, TimeoutError):
+        if isinstance(e.__cause__, (TimeoutError, ai_service.AnswerTooLong)):
             # Trying the same again would only be paid for again: a real
-            # 100-question paper wasn't done in 285 s (QA 2026-12-18).
+            # 100-question paper wasn't done in 285 s, and a 60-question one
+            # reached the length limit at the same point (QA 2026-12-18).
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail=("This test took the AI too long to write. Ask for "
+                detail=("This test was too long for the AI to finish. Ask for "
                         "fewer questions, or split it into two tests."),
             )
         raise HTTPException(
