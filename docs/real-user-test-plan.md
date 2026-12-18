@@ -4261,3 +4261,15 @@ I snapshotted slide 1414 (deck 153, slide 2) into `qa_slide_1414_snap`, gave it 
 - **Checked live:** a 48 MP, 4.6 MB sideways photo as a student's picture is served upright at 1536 x 2048, 441 KB (removed afterwards). A batch of three with two bad files named both, one in Hindi, and stored nothing.
 - **Left alone:** pictures already stored on their side need uploading again, as the tag is gone. The 5 MB cap on pictures stays.
 - **Tests:** 6 new. Backend 1,336; Flutter 492; analyze 34.
+
+### 2026-12-18 — Claude being slow, silent or cut off (three fixes)
+Real Anthropic library against a fake server on this machine, limit set to 4 s; no AI credit used.
+- **Found:**
+  1. After "timed out", the worker thread read the whole answer anyway, so it was paid for and thrown away.
+  2. If Claude stayed silent, the library's own retries made two more full calls after the app had given up.
+  3. A connection dropped halfway gave a partial answer that was accepted as complete.
+  4. The 170 s limit for a test was too short: 17 questions really took 52 s, so roughly 55 or more would time out, and 100 are allowed.
+- **Fix:** when the wait ends, the connection itself is shut (closing the stream didn't wake a waiting thread). The library's retries are off; ours repeat only refusals that cost nothing (busy, rate limit, no connection), up to 3 tries, never a timeout. An answer with no stop reason is an error. A test may take 285 s; the app waits 300 s, as nginx does.
+- **Checked:** plain and TLS, the call is hung up within 0.5 s; one call only when silent; a normal answer still arrives.
+- **Not checked:** a real 60–100 question test; how long Railway lets one request run (an older app version still gives up at 180 s, though the test is saved and appears in the list). That Anthropic stops billing at the hang-up is expected, not measured.
+- **Tests:** 7 new. Backend 1,343; Flutter 492; analyze 34.

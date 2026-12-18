@@ -22,6 +22,8 @@ import json
 import math
 import logging
 import re
+import socket
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import anthropic
@@ -46,8 +48,10 @@ _anthropic_client: Optional["anthropic.Anthropic"] = None
 # itself stops, not just our wait for it; without one a stalled call holds on
 # for the SDK default (10 minutes).
 _TIME_LIMITS: Dict[str, float] = {
-    # A teacher waits on this request; the app gives up at 180s.
-    "test": 170,
+    # A teacher waits on this request; the app gives up at 300s. Was 170: a
+    # 17-question paper took 52s, so the 100 allowed could never finish, and
+    # were paid for (QA 2026-12-18). 285 covers a full-length answer.
+    "test": 285,
     # Auto-quiz after a period log — background, nobody waits on it.
     "quiz": 480,
     # Per uploaded file, inside a request the app gives up on at 120s.
@@ -67,8 +71,8 @@ _AI_POOL = ThreadPoolExecutor(max_workers=32, thread_name_prefix="claude")
 async def _with_time_limit(task: str, make_call):
     """Run `make_call(timeout)` under the time limit for `task`.
 
-    The timeout is also handed to the call so the SDK request stops too:
-    cancelling the await can't stop a worker thread that is still streaming.
+    Cancelling the wait also hangs up on Claude (`_stream_in_thread`). The
+    timeout handed to the call is how long it may stay silent.
     """
     limit = _TIME_LIMITS[task]
     try:
@@ -202,11 +206,68 @@ def _final_text(msg: Any) -> str:
     return "".join(parts)
 
 
+class _StopSwitch:
+    """Lets the waiting side end a Claude call running in a worker thread.
+
+    Giving up only stopped our wait: the thread streamed (and paid for) the
+    whole answer, and after a silent call the SDK retried twice more for
+    nobody (QA 2026-12-18)."""
+
+    def __init__(self) -> None:
+        self.stopped = False
+        self._stream: Any = None
+
+    def watch(self, stream: Any) -> None:
+        self._stream = stream
+        if self.stopped:
+            self.stop()
+
+    def stop(self) -> None:
+        self.stopped = True
+        if self._stream is None:
+            return
+        try:
+            # Hang up the connection itself, so Claude stops writing. Closing
+            # the stream doesn't wake a thread already waiting on it: that
+            # lasted until the read timeout. Called on the plain socket class,
+            # as the TLS one drops state the reading thread still uses.
+            conn = self._stream.response.extensions["network_stream"]
+            socket.socket.shutdown(conn.get_extra_info("socket"), socket.SHUT_RDWR)
+        except Exception as exc:
+            logger.warning("Couldn't hang up a stopped Claude call: %s", exc)
+
+
+async def _stream_in_thread(content_blocks: List[Any], max_tokens: int, effort: str,
+                            timeout: Optional[float]) -> str:
+    """`_claude_stream_text` off the event loop, stopped if we stop waiting."""
+    switch = _StopSwitch()
+    try:
+        return await asyncio.get_running_loop().run_in_executor(
+            _AI_POOL, lambda: _claude_stream_text(
+                content_blocks, max_tokens, effort, timeout, switch))
+    except asyncio.CancelledError:  # the time limit, or the server stopping
+        switch.stop()
+        raise
+
+
+_MAX_TRIES = 3
+
+
+def _worth_retrying(exc: BaseException) -> bool:
+    """Refused before any work was done: busy, rate-limited, or no connection.
+    Not a timeout, where Claude may have been working (and billing)."""
+    if _is(exc, "APITimeoutError"):
+        return False
+    return (_is(exc, "RateLimitError") or _is(exc, "APIConnectionError")
+            or (_is(exc, "APIStatusError") and getattr(exc, "status_code", 0) >= 500))
+
+
 def _claude_stream_text(
     content_blocks: List[Any],
     max_tokens: int,
     effort: str,
     timeout: Optional[float] = None,
+    switch: Optional[_StopSwitch] = None,
 ) -> str:
     """Synchronous streaming Messages call → the answer's text.
 
@@ -215,7 +276,9 @@ def _claude_stream_text(
     Claude thinks: "high" for writing tests and outlines, "low" for simple
     fill-in work and scans.
     """
-    client = _get_anthropic_client()
+    switch = switch or _StopSwitch()
+    # Our own retries: the SDK's also repeat a call that timed out.
+    client = _get_anthropic_client().with_options(max_retries=0)
     model = settings.ANTHROPIC_MODEL
     betas = [_CLAUDE_FILES_BETA]
     kwargs: Dict[str, Any] = dict(
@@ -231,8 +294,27 @@ def _claude_stream_text(
     kwargs["betas"] = betas
     if timeout is not None:
         kwargs["timeout"] = timeout
-    with client.beta.messages.stream(**kwargs) as stream:
-        msg = stream.get_final_message()
+    for attempt in range(1, _MAX_TRIES + 1):
+        started = False
+        try:
+            with client.beta.messages.stream(**kwargs) as stream:
+                started = True
+                switch.watch(stream)
+                msg = stream.get_final_message()
+            break
+        except Exception as exc:
+            if (started or switch.stopped or attempt == _MAX_TRIES
+                    or not _worth_retrying(exc)):
+                raise
+            logger.warning("Claude call refused (try %s of %s): %s",
+                           attempt, _MAX_TRIES, claude_error_reason(exc))
+            time.sleep(2 ** attempt)
+            if switch.stopped:
+                raise
+    if msg.stop_reason is None:
+        # The connection closed early; what arrived is only part of the answer.
+        raise ConnectionError("the connection to Anthropic dropped partway "
+                              "through the answer. Try again")
     if msg.stop_reason == "refusal":
         raise ValueError("Claude declined this request (its safety filter "
                          "stopped it). Try different source material.")
@@ -271,9 +353,7 @@ async def claude_generate(
             uploaded_ids.append(fid)
             content.append(block)
         content.append({"type": "text", "text": prompt})
-        return await loop.run_in_executor(
-            _AI_POOL, lambda: _claude_stream_text(content, max_tokens, effort, timeout)
-        )
+        return await _stream_in_thread(content, max_tokens, effort, timeout)
     finally:
         for fid in uploaded_ids:
             try:
@@ -941,9 +1021,7 @@ async def _generate_with_claude(
                                               has_chapter=has_chapter,
                                               has_old_papers=has_old_papers)})
 
-        raw_text = await loop.run_in_executor(
-            _AI_POOL, lambda: _claude_stream_text(content, 32000, "high", timeout)
-        )
+        raw_text = await _stream_in_thread(content, 32000, "high", timeout)
         if not raw_text:
             raise ValueError("Claude returned an empty response.")
         questions = _parse_questions(raw_text, params, has_chapter=has_chapter,

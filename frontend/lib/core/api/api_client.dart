@@ -721,7 +721,9 @@ class ApiClient {
     final res = await _dio.post(
       '/teacher/tests/generate',
       data: formData,
-      options: Options(receiveTimeout: const Duration(seconds: 180)),
+      // Longer than the server's own limit for a test (285 s), so its message
+      // arrives and a paper that was paid for isn't given up on.
+      options: Options(receiveTimeout: const Duration(seconds: 300)),
     );
     return res.data as Map<String, dynamic>;
   }

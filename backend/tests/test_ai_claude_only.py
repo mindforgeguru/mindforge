@@ -328,6 +328,7 @@ def fake_client(monkeypatch):
         return FakeStream(rec.msg)
 
     client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(stream=stream)))
+    client.with_options = lambda **kw: client
     monkeypatch.setattr(ai_service, "_get_anthropic_client", lambda: client)
     return rec
 
