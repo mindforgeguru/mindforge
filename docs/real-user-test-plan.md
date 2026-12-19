@@ -4360,3 +4360,19 @@ A temporary school with 8 students, two weeks of timetable and attendance, marks
 - **Fixed, small:** the marks chart popup was coloured text on grey; admin Home tiles are three across on a wide screen; "1 user(s)" and "question(s)" now read properly.
 - **Not checked:** a real iPad; the owner's pages at this width; dialogs other than log out.
 - **Tests:** Flutter 533, analyze 34. No backend change.
+
+### 2026-12-19 — pop-up forms, saved for real (web, iPad size)
+
+Temp school "AAA QA Screens", deleted afterwards. No AI call was made.
+
+- **Bug fixed: no fee payment could be recorded on the web** (this branch only, since 42f701d, 2026-10-26; not on `main`). The payment key used `Random().nextInt(1 << 32)`. In a browser `1 << 32` is 0, so it threw before sending, and the button hung on "Saving…". Phones were fine. Live: ₹1,50,000 refused as over the balance, then ₹30,000 saved once on a double-click.
+- **Bug fixed: editing a just-recorded payment opened with another payment's amount and note.** ₹30,000 opened as ₹25,000; Save would have overwritten it. Payment rows had no key. The same gap let an amount typed for one student move to another when the filter changed. Payment, student, fee-structure and user rows are now keyed, and the edit forms always start from the saved values.
+- **Bug fixed: a timetable period set back to None stayed,** while the app said "Timetable saved". New `POST /teacher/timetable/clear-period` (keeps the period and returns 409 if someone else changed it).
+- **Bug fixed: changing day or grade in the timetable editor dropped unsaved periods silently,** as did looking at another tab. It now asks first; another tab keeps them. The day can't be changed during a save (the remaining periods would have gone to the new day).
+- **Fixed: a saved subject outside the teacher's own list showed as "None"** in the timetable editor.
+- **Bug fixed: two quick taps sent twice.** Buttons are only disabled on the next redraw, so a broadcast that was sent said "Failed: That message was just sent." 40 save/send/delete actions now ignore the second tap. The server also refuses a second identical Generate Test or chapter upload while the first runs; each would have been a second paid AI job.
+- **Fixed: `nginx.conf` told browsers to keep `main.dart.js` for a year** as "immutable", though its name never changes, so people would have stayed on an old version. Now `no-cache` (checked in a throwaway nginx: security headers still sent).
+- **Smaller fixes:** a cleared base fee is refused on edit (it saved ₹0); the selected optional-subject chip was white on pale grey; "Ai" → "AI"; photo hint says "up to 5 MB".
+- **Pass:** homework, broadcast, teacher bio and user edit (phone check, Economics added) each saved once; the parent saw the homework, both school-wide broadcasts, the bio, the timetable and ₹65,000 paid / ₹60,000 due.
+- **Not done:** attendance was opened but not saved in this round; the Bank/Payment and Academic Year forms weren't tried.
+- Tests: backend 1,627, Flutter 542, all passing (`test_prod_guard` can't run in the container, as before).

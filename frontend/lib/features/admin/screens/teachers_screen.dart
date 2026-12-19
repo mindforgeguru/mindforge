@@ -229,6 +229,7 @@ class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
   }
 
   Future<void> _pickPhoto() async {
+    if (_uploading) return;
     final picker = ImagePicker();
     final picked = await pickImageBytes(picker, imageQuality: 85);
     if (picked == null) return;
@@ -256,6 +257,7 @@ class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     setState(() => _saving = true);
     try {
       final api = ref.read(apiClientProvider);
@@ -329,7 +331,7 @@ class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'JPEG or PNG, ≤ a few MB.',
+                          'JPEG or PNG, up to 5 MB.',
                           style: GoogleFonts.poppins(
                               fontSize: 11, color: AppColors.textMuted),
                         ),

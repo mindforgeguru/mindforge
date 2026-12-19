@@ -492,6 +492,7 @@ class _TeacherAttendanceScreenState
 
   Future<void> _submit(BuildContext context, List<UserModel> students,
       {required bool isUpdate}) async {
+    if (_submitting) return;
     if (students.isEmpty) return;
     setState(() => _submitting = true);
     final api = ref.read(apiClientProvider);

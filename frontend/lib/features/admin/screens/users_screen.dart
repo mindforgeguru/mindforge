@@ -449,6 +449,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
   void _showError(String message) => setState(() => _error = message);
 
   Future<void> _save() async {
+    if (_saving) return;
     setState(() => _error = null);
     final newUsername = _usernameCtrl.text.trim();
     if (newUsername.isEmpty) {
@@ -776,7 +777,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                 children: _kAllSubjects.map((s) {
                   final selected = _selectedAdditionalSubjects.contains(s);
                   return FilterChip(
-                    label: Text(s[0].toUpperCase() + s.substring(1)),
+                    label: Text(s == 'ai' ? 'AI' : s[0].toUpperCase() + s.substring(1)),
                     selected: selected,
                     onSelected: (v) => setState(() {
                       if (v) {
@@ -787,6 +788,8 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                     }),
                     selectedColor: AppColors.primary.withValues(alpha: 0.2),
                     checkmarkColor: AppColors.primary,
+                    // The default is white, unreadable on this pale fill.
+                    labelStyle: TextStyle(color: AppColors.primary),
                   );
                 }).toList(),
               ),
@@ -1166,6 +1169,7 @@ class _ActiveUsersTabState extends ConsumerState<_ActiveUsersTab> {
                 itemCount: users.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (ctx, i) => _ActiveUserTile(
+                  key: ValueKey(users[i].id),
                   user: users[i],
                   providerParam: providerParam,
                 ),
@@ -1183,6 +1187,7 @@ class _ActiveUserTile extends ConsumerStatefulWidget {
   final (String?, int?) providerParam;
 
   const _ActiveUserTile({
+    super.key,
     required this.user,
     required this.providerParam,
   });
@@ -1201,6 +1206,15 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
     _isActive = widget.user.isActive;
   }
 
+  @override
+  void didUpdateWidget(_ActiveUserTile old) {
+    super.didUpdateWidget(old);
+    // A reloaded list wins (a parent goes inactive with their child).
+    if (old.user.isActive != widget.user.isActive) {
+      _isActive = widget.user.isActive;
+    }
+  }
+
   Color _roleColor(String role) {
     switch (role) {
       case 'teacher':
@@ -1217,6 +1231,7 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
   }
 
   Future<void> _toggleActive(bool newValue) async {
+    if (_toggling) return;
     if (widget.user.role == 'admin') return;
 
     // Warn when deactivating a student that parent will also be deactivated

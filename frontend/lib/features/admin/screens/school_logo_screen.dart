@@ -28,6 +28,7 @@ class _AdminSchoolLogoScreenState extends ConsumerState<AdminSchoolLogoScreen> {
   bool _uploading = false;
 
   Future<void> _pickAndUpload() async {
+    if (_uploading) return;
     final picker = ImagePicker();
     final picked = await pickImageBytes(picker, imageQuality: 90, maxDimension: 2048);
     if (picked == null || !mounted) return;

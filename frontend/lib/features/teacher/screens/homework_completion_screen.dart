@@ -96,6 +96,7 @@ class _TeacherHomeworkCompletionScreenState
   }
 
   Future<void> _submit({required bool isUpdate}) async {
+    if (_submitting) return;
     if (_state.isEmpty) return;
     setState(() => _submitting = true);
     try {

@@ -162,6 +162,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     // Validate: each period end must be after start
     for (int i = 0; i < _periodTimes.length; i++) {
       final pt = _periodTimes[i];
@@ -507,6 +508,7 @@ class _GradesTaughtCardState extends ConsumerState<_GradesTaughtCard> {
   bool _saving = false;
 
   Future<void> _toggle(List<int> current, int grade) async {
+    if (_saving) return;
     final next = current.contains(grade)
         ? (current.where((g) => g != grade).toList())
         : ([...current, grade]..sort());
@@ -596,6 +598,7 @@ class _BoardCardState extends ConsumerState<_BoardCard> {
   }
 
   Future<void> _save(String board) async {
+    if (_saving) return;
     setState(() => _saving = true);
     try {
       // The server tidies the name ("cbse" → CBSE, ’ → '): show and keep

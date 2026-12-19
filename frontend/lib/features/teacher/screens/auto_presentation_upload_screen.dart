@@ -175,6 +175,7 @@ class _PickFromDatabaseTabState extends ConsumerState<_PickFromDatabaseTab> {
   }
 
   Future<void> _generate(int chapterDocumentId) async {
+    if (_submittingChapterId != null) return;
     setState(() => _submittingChapterId = chapterDocumentId);
     try {
       final api = ref.read(apiClientProvider);
@@ -444,6 +445,7 @@ class _UploadNewTabState extends ConsumerState<_UploadNewTab> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     final subject = _subjectCtrl.text.trim();
     final chapter = _chapterCtrl.text.trim();
     if (subject.isEmpty || chapter.isEmpty || _picked == null) {
@@ -669,6 +671,7 @@ class _UploadDeckTabState extends ConsumerState<_UploadDeckTab> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     final subject = _subjectCtrl.text.trim();
     final chapter = _chapterCtrl.text.trim();
     if (subject.isEmpty || chapter.isEmpty || _picked == null) {

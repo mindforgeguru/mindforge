@@ -599,6 +599,7 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
   }
 
   Future<void> _submit() async {
+    if (_loading) return;
     if (!_formKey.currentState!.validate()) {
       setState(() => _showErrors = true);
       return;

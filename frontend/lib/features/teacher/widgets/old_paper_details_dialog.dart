@@ -55,6 +55,7 @@ class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     setState(() {
       _saving = true;
       _error = null;

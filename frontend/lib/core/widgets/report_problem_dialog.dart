@@ -48,6 +48,7 @@ class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     final msg = _controller.text.trim();
     if (msg.length < 3) {
       setState(() => _error = 'Please write at least 3 characters.');

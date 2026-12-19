@@ -40,6 +40,7 @@ class _ParentProfileScreenState extends ConsumerState<ParentProfileScreen> {
   }
 
   Future<void> _saveMpin() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) {
       setState(() => _showErrors = true);
       return;

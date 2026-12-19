@@ -273,7 +273,7 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
               }
               return Column(
                 children: structures
-                    .map((s) => _FeeStructureTile(structure: s))
+                    .map((s) => _FeeStructureTile(key: ValueKey(s.id), structure: s))
                     .toList(),
               );
             },
@@ -513,8 +513,10 @@ class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
                 ),
               ),
 
-            // Per-student cards
+            // Per-student cards. Keyed, or an amount typed for one student
+            // moves to another when the filter changes.
             ...displayed.map((s) => _StudentPaymentCard(
+                  key: ValueKey((s['student_id'], widget.selectedYear)),
                   summary: s,
                   academicYear: widget.selectedYear,
                   onPaymentRecorded: () {
@@ -563,6 +565,7 @@ class _StudentPaymentCard extends ConsumerStatefulWidget {
   final VoidCallback onPaymentRecorded;
 
   const _StudentPaymentCard({
+    super.key,
     required this.summary,
     required this.academicYear,
     required this.onPaymentRecorded,
@@ -761,7 +764,11 @@ class _StudentPaymentCardState extends ConsumerState<_StudentPaymentCard> {
                         style: TextStyle(
                             fontWeight: FontWeight.w600, fontSize: 13)),
                     const SizedBox(height: 8),
+                    // Keyed: a new payment goes on top, and its row used to
+                    // keep the text of the one it pushed down, so Edit, Save
+                    // would have overwritten it (2026-12-19).
                     ...payments.map((p) => _PaymentLogTile(
+                          key: ValueKey(p['id']),
                           payment: p,
                           onChanged: widget.onPaymentRecorded,
                         )),
@@ -858,6 +865,7 @@ class _StudentPaymentCardState extends ConsumerState<_StudentPaymentCard> {
   }
 
   Future<void> _recordPayment() async {
+    if (_recording) return;
     final amount = double.tryParse(_amountCtrl.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -869,8 +877,10 @@ class _StudentPaymentCardState extends ConsumerState<_StudentPaymentCard> {
     // Reuse the pending key if this is a retry of the same payment; mint a new
     // one for a fresh payment. '${micros}-${rand}' is a unique opaque token —
     // the backend treats it as a string, so it needs no uuid package.
+    // (Not `1 << 32`: that is 0 in a browser, and nextInt(0) throws, so no
+    // payment could be recorded on the web, 2026-12-19.)
     final key = _paymentKey ??=
-        '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 32)}';
+        '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(0x7fffffff)}';
     try {
       final api = ref.read(apiClientProvider);
       await api.recordFeePayment(
@@ -1026,6 +1036,7 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final acct = _accountCtrl.text.trim();
     final ifsc = _ifscCtrl.text.trim().toUpperCase();
     final upi = _upiCtrl.text.trim();
@@ -1327,7 +1338,7 @@ class _FeeField extends StatelessWidget {
 
 class _FeeStructureTile extends ConsumerStatefulWidget {
   final FeeStructureModel structure;
-  const _FeeStructureTile({required this.structure});
+  const _FeeStructureTile({super.key, required this.structure});
 
   @override
   ConsumerState<_FeeStructureTile> createState() => _FeeStructureTileState();
@@ -1337,21 +1348,18 @@ class _FeeStructureTileState extends ConsumerState<_FeeStructureTile> {
   bool _editing = false;
   bool _saving = false;
 
-  late final TextEditingController _baseCtrl;
-  late final TextEditingController _econCtrl;
-  late final TextEditingController _compCtrl;
-  late final TextEditingController _aiCtrl;
+  final _baseCtrl = TextEditingController();
+  final _econCtrl = TextEditingController();
+  final _compCtrl = TextEditingController();
+  final _aiCtrl = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _baseCtrl =
-        TextEditingController(text: feeFieldText(widget.structure.baseAmount));
-    _econCtrl = TextEditingController(
-        text: feeFieldText(widget.structure.economicsFee));
-    _compCtrl = TextEditingController(
-        text: feeFieldText(widget.structure.computerFee));
-    _aiCtrl = TextEditingController(text: feeFieldText(widget.structure.aiFee));
+  /// As in the payment rows: always start from the saved amounts.
+  void _toggleEditing() {
+    _baseCtrl.text = feeFieldText(widget.structure.baseAmount);
+    _econCtrl.text = feeFieldText(widget.structure.economicsFee);
+    _compCtrl.text = feeFieldText(widget.structure.computerFee);
+    _aiCtrl.text = feeFieldText(widget.structure.aiFee);
+    setState(() => _editing = !_editing);
   }
 
   @override
@@ -1364,6 +1372,15 @@ class _FeeStructureTileState extends ConsumerState<_FeeStructureTile> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
+    // Blank means 0 for an optional subject, but a cleared base amount would
+    // have set the grade's whole fee to 0.
+    if (double.tryParse(_baseCtrl.text) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Enter the base amount.'),
+          backgroundColor: AppColors.error));
+      return;
+    }
     setState(() => _saving = true);
     try {
       final api = ref.read(apiClientProvider);
@@ -1477,7 +1494,7 @@ class _FeeStructureTileState extends ConsumerState<_FeeStructureTile> {
                   size: 20,
                 ),
                 tooltip: _editing ? 'Cancel' : 'Edit',
-                onPressed: () => setState(() => _editing = !_editing),
+                onPressed: _toggleEditing,
               ),
               IconButton(
                 icon: const Icon(Icons.delete_outline,
@@ -1559,6 +1576,7 @@ class _PaymentLogTile extends ConsumerStatefulWidget {
   final VoidCallback onChanged;
 
   const _PaymentLogTile({
+    super.key,
     required this.payment,
     required this.onChanged,
   });
@@ -1570,16 +1588,15 @@ class _PaymentLogTile extends ConsumerStatefulWidget {
 class _PaymentLogTileState extends ConsumerState<_PaymentLogTile> {
   bool _editing = false;
   bool _saving = false;
-  late final TextEditingController _amountCtrl;
-  late final TextEditingController _notesCtrl;
+  final _amountCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _amountCtrl = TextEditingController(
-        text: editableAmount(widget.payment['amount'] as num));
-    _notesCtrl =
-        TextEditingController(text: widget.payment['notes'] as String? ?? '');
+  /// Open the form on what's saved now, not on what an earlier, cancelled edit
+  /// left or what it was when the list first loaded.
+  void _startEditing() {
+    _amountCtrl.text = editableAmount(widget.payment['amount'] as num);
+    _notesCtrl.text = widget.payment['notes'] as String? ?? '';
+    setState(() => _editing = true);
   }
 
   @override
@@ -1590,6 +1607,7 @@ class _PaymentLogTileState extends ConsumerState<_PaymentLogTile> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final amount = double.tryParse(_amountCtrl.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1759,7 +1777,7 @@ class _PaymentLogTileState extends ConsumerState<_PaymentLogTile> {
                   tooltip: 'Edit',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  onPressed: () => setState(() => _editing = true),
+                  onPressed: _startEditing,
                 ),
                 const SizedBox(width: 4),
                 IconButton(

@@ -103,6 +103,14 @@ class TimetableSlotCreate(BaseModel):
     expected: Optional[TimetableSlotSnapshot] = None
 
 
+class TimetablePeriodClear(BaseModel):
+    """Take one period off a day, if it's still as the editor loaded it."""
+    grade: SchoolGrade
+    slot_date: SlotDate
+    period_number: Period
+    expected: TimetableSlotSnapshot
+
+
 class TimetableSlotUpdate(BaseModel):
     subject: Optional[OptionalSubject(100)] = None
     teacher_id: Optional[int] = None

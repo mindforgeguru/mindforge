@@ -75,6 +75,7 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
   }
 
   Future<void> _saveMpin() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) {
       setState(() => _showErrors = true);
       return;

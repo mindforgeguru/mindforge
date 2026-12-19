@@ -15,7 +15,9 @@ LeaveCheck? _check;
 void setUnsavedCheck(LeaveCheck check) => _check = check;
 
 void clearUnsavedCheck(LeaveCheck check) {
-  if (identical(_check, check)) _check = null;
+  // Two reads of one method are equal, not identical, so `identical` never
+  // matched and a closed screen's check was left behind.
+  if (_check == check) _check = null;
 }
 
 /// True when navigation may go ahead (nothing unsaved, or the user agreed).

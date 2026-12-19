@@ -691,6 +691,11 @@ class ApiClient {
         queryParameters: {'grade': grade, 'date': date});
   }
 
+  /// Takes one period off a day; 409 if someone changed it meanwhile.
+  Future<void> clearTimetablePeriod(Map<String, dynamic> data) async {
+    await _dio.post('/teacher/timetable/clear-period', data: data);
+  }
+
   Future<List<dynamic>> getTeacherGrades({int? grade, String? subject, int? studentId, int skip = 0, int limit = 50}) async {
     final res = await _dio.get('/teacher/grades', queryParameters: {
       if (grade != null) 'grade': grade,

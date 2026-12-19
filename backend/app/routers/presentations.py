@@ -15,6 +15,7 @@ teacher can read any presentation; only the period-log writer's own progress
 row is mutated by their period log.
 """
 
+import hashlib
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -452,6 +453,16 @@ async def upload_chapter(
     # not a PDF) used to spend one of the teacher's hourly generations.
     await _enforce_ai_generation_quota(current_user)
 
+    # A second tap on Upload made, and paid for, the same deck twice (QA
+    # 2026-12-19): the same PDF for the same chapter within a minute.
+    sent_key = "deck:" + hashlib.sha256(repr((
+        current_user.id, grade, subject, chapter_name,
+        hashlib.sha256(data).hexdigest())).encode()).hexdigest()[:32]
+    if not await redis_manager.consume_idempotency_key(sent_key, ttl_seconds=60):
+        raise HTTPException(
+            status_code=409,
+            detail="That chapter was just uploaded. Its slides are being made.")
+
     # Store the PDF in object storage. Key includes a uuid so re-uploads of
     # the same chapter never collide.
     pdf_key = f"presentations/{current_user.id}/{uuid.uuid4().hex}.pdf"
@@ -459,9 +470,11 @@ async def upload_chapter(
     try:
         await storage_service.upload_file(bucket, pdf_key, data, "application/pdf")
     except HTTPException:
+        await redis_manager.release_idempotency_key(sent_key)
         raise
     except Exception as exc:
         logger.exception("Storage upload failed for presentation source PDF.")
+        await redis_manager.release_idempotency_key(sent_key)
         raise HTTPException(status_code=502, detail="Storage upload failed.") from exc
 
     row = ChapterPresentation(

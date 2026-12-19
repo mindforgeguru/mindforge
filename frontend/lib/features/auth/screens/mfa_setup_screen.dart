@@ -77,6 +77,7 @@ class _MfaSetupScreenState extends ConsumerState<MfaSetupScreen>
   }
 
   Future<void> _startSetup() async {
+    if (_busy) return;
     setState(() { _busy = true; _error = null; });
     try {
       final r = await _api.mfaSetup();
@@ -95,6 +96,7 @@ class _MfaSetupScreenState extends ConsumerState<MfaSetupScreen>
   }
 
   Future<void> _confirm() async {
+    if (_busy) return;
     final code = _codeController.text.trim();
     if (code.length != 6) {
       setState(() => _error = 'Enter the 6-digit code from your app.');
@@ -123,6 +125,7 @@ class _MfaSetupScreenState extends ConsumerState<MfaSetupScreen>
   }
 
   Future<void> _disable() async {
+    if (_busy) return;
     // The dialog owns its own text controllers (see _DisableTwoFactorDialog).
     // Creating them here and disposing them right after `showDialog` returned
     // crashed the close animation: the dialog rebuilds its TextFields while

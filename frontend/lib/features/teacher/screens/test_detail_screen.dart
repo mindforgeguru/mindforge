@@ -68,6 +68,7 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
   // ── Delete test ─────────────────────────────────────────────────────────────
 
   Future<void> _deleteTest() async {
+    if (_deleting) return;
     final confirm = await showDialog<bool>(
       context: context,
       useRootNavigator: false,
@@ -1473,6 +1474,7 @@ class _OfflineGradeEntryTabState
   }
 
   Future<void> _saveGrades(List<UserModel> students) async {
+    if (_saving) return;
     // Close the number keyboard: it otherwise stays up over the result
     // snackbar and follows the teacher onto the other tabs.
     FocusManager.instance.primaryFocus?.unfocus();

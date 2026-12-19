@@ -20,6 +20,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/a11y.dart';
 import '../../../core/utils/unassigned_classes.dart';
+import '../../../core/utils/unsaved_guard.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 
 class TeacherTimetableScreen extends ConsumerStatefulWidget {
@@ -54,7 +55,9 @@ class _TeacherTimetableScreenState
     super.dispose();
   }
 
-  void _editTimetable(int grade, DateTime date) {
+  Future<void> _editTimetable(int grade, DateTime date) async {
+    // Opening another day replaces the editor, with anything unsaved in it.
+    if (!await mayLeave() || !mounted) return;
     setState(() {
       _createGrade = grade;
       _createDate = date;
@@ -378,7 +381,8 @@ class _CreateTab extends ConsumerStatefulWidget {
   ConsumerState<_CreateTab> createState() => _CreateTabState();
 }
 
-class _CreateTabState extends ConsumerState<_CreateTab> {
+class _CreateTabState extends ConsumerState<_CreateTab>
+    with AutomaticKeepAliveClientMixin, UnsavedChangesGuard {
   late int _selectedGrade;
 
   // Calendar state
@@ -400,6 +404,61 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
   int? _populatedGrade;
   String? _populatedDate;
   bool _saving = false;
+  // Bumped when a grade change is called off, to redraw the picker.
+  int _gradeEpoch = 0;
+
+  static String? _orNull(String? s) => s == null || s.isEmpty ? null : s;
+
+  /// What the editor shows for period [p].
+  (int?, String?, String?) _edited(int p) =>
+      (_teacherIds[p], _orNull(_subjects[p]), _orNull(_comments[p]));
+
+  bool _periodChanged(int p) {
+    final (teacher, subject, comment) = _loadedEditor[p] ?? (null, null, null);
+    return _edited(p) != (teacher, _orNull(subject), _orNull(comment));
+  }
+
+  @override
+  bool get hasUnsavedChanges =>
+      {..._teacherIds.keys, ..._subjects.keys, ..._comments.keys}
+          .any(_periodChanged);
+
+  @override
+  String get unsavedMessage =>
+      "The periods you changed haven't been saved yet.";
+
+  // Looking at another tab keeps what's been typed here.
+  @override
+  bool get wantKeepAlive => hasUnsavedChanges;
+
+  void _edit(VoidCallback change) {
+    setState(change);
+    updateKeepAlive();
+  }
+
+  /// Another grade or day reloads the editor. It dropped unsaved periods
+  /// without a word, and during a save sent the rest to the new day.
+  Future<void> _switchTo(VoidCallback apply) async {
+    if (_saving || (hasUnsavedChanges && !await confirmDiscard())) {
+      if (mounted) setState(() => _gradeEpoch++);
+      return;
+    }
+    if (!mounted) return;
+    _edit(() {
+      apply();
+      _resetEditor();
+    });
+  }
+
+  void _resetEditor() {
+    _teacherIds.clear();
+    _subjects.clear();
+    _comments.clear();
+    _loaded.clear();
+    _loadedEditor.clear();
+    _populatedGrade = null;
+    _populatedDate = null;
+  }
 
   @override
   void initState() {
@@ -459,6 +518,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final timetableAsync =
         ref.watch(teacherTimetableProvider((_selectedGrade, _dateString)));
     final teachersAsync = ref.watch(teachersListProvider);
@@ -606,7 +666,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
               busyByPeriod: busyByPeriod,
               teacherSubjectsMap: teacherSubjectsMap,
               footer: actionButtons,
-              onTeacherChanged: (p, id) => setState(() {
+              onTeacherChanged: (p, id) => _edit(() {
                 _teacherIds[p] = id;
                 if (id != null && teacherSubjectsMap.containsKey(id)) {
                   final allowed = teacherSubjectsMap[id]!;
@@ -615,7 +675,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
                   }
                 }
               }),
-              onSubjectChanged: (p, s) => setState(() {
+              onSubjectChanged: (p, s) => _edit(() {
                 _subjects[p] = s;
                 // Default the optional comment to "THEORY" once the slot has
                 // a subject; the user can still clear or override it.
@@ -623,9 +683,11 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
                     (_comments[p] == null || _comments[p]!.isEmpty)) {
                   _comments[p] = 'THEORY';
                 }
+                // ...and goes with the subject, or the period isn't empty.
+                if (s == null && _comments[p] == 'THEORY') _comments[p] = null;
               }),
               onCommentChanged: (p, c) =>
-                  setState(() => _comments[p] = c.isEmpty ? null : c),
+                  _edit(() => _comments[p] = c.isEmpty ? null : c),
             );
           },
         );
@@ -635,7 +697,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
     // ── Calendar panel widget ────────────────────────────────────────────
     // ── Mobile layout ────────────────────────────────────────────────────
     // Rebuilt when the keyboard shrinks the body, which is when this checks.
-    return LayoutBuilder(builder: (context, box) => Column(
+    return guardUnsaved(LayoutBuilder(builder: (context, box) => Column(
       children: [
         // While typing a comment, the grade picker and week strip are put
         // away: with them pinned above, an iPhone SE's keyboard left about
@@ -645,6 +707,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: DropdownButtonFormField<int>(
+            key: ValueKey(_gradeEpoch),
             initialValue: _selectedGrade,
             decoration: const InputDecoration(
               labelText: 'Grade',
@@ -656,15 +719,8 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
                 .map((g) => DropdownMenuItem(value: g, child: Text('Grade $g')))
                 .toList(),
             onChanged: (g) {
-              if (g == null) return;
-              setState(() {
-                _selectedGrade = g;
-                _teacherIds.clear();
-                _subjects.clear();
-                _comments.clear();
-                _populatedGrade = null;
-                _populatedDate = null;
-              });
+              if (g == null || g == _selectedGrade) return;
+              _switchTo(() => _selectedGrade = g);
             },
           ),
         ),
@@ -675,14 +731,10 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
           selectedDate: _selectedDate,
           datesWithTimetable: datesWithTimetable,
           onDateSelected: (date) {
-            setState(() {
+            if (DateUtils.isSameDay(date, _selectedDate)) return;
+            _switchTo(() {
               _selectedDate = date;
               _weekStart = date.subtract(Duration(days: date.weekday - 1));
-              _teacherIds.clear();
-              _subjects.clear();
-              _comments.clear();
-              _populatedGrade = null;
-              _populatedDate = null;
             });
           },
           onWeekChanged: (newWeekStart) =>
@@ -746,10 +798,11 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
           ),
         ),
       ],
-    ));
+    )));
   }
 
   Future<void> _markHoliday(BuildContext context, int periodsPerDay) async {
+    if (_saving) return;
     final dateLabel = DateFormat('d MMM yyyy').format(_selectedDate);
     final reasonCtrl = TextEditingController();
     final confirmed = await showDialog<bool>(
@@ -815,13 +868,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
       ref.invalidate(teacherTodayWorkflowProvider);
       ref.invalidate(teacherDashboardSummaryProvider);
       // Clear the in-memory editor so it doesn't re-save old periods.
-      setState(() {
-        _teacherIds.clear();
-        _subjects.clear();
-        _comments.clear();
-        _populatedGrade = null;
-        _populatedDate = null;
-      });
+      if (mounted) _edit(_resetEditor);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
@@ -843,6 +890,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
+    if (_saving) return;
     final dateLabel = DateFormat('d MMM yyyy').format(_selectedDate);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -874,13 +922,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
       ref.invalidate(myTimetableProvider);
       ref.invalidate(teacherDashboardSummaryProvider);
       // Clear form
-      setState(() {
-        _teacherIds.clear();
-        _subjects.clear();
-        _comments.clear();
-        _populatedGrade = null;
-        _populatedDate = null;
-      });
+      if (mounted) _edit(_resetEditor);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
@@ -902,6 +944,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
   }
 
   Future<void> _saveAll(BuildContext context, int periodsPerDay) async {
+    if (_saving) return;
     final allPeriods = List.generate(periodsPerDay, (i) => i + 1);
     // A period is worth saving if it has a subject, teacher, or comment
     final hasAny = allPeriods.any((p) {
@@ -910,7 +953,8 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
       final hasComment = _comments[p] != null && _comments[p]!.isNotEmpty;
       return hasSubject || hasTeacher || hasComment;
     });
-    if (!hasAny) {
+    // Emptying the day's last period is a change worth saving too.
+    if (!hasAny && !hasUnsavedChanges) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('Please fill in at least one period.')),
@@ -927,15 +971,26 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
         final subject = _subjects[p];
         final teacherId = _teacherIds[p];
         final comment = _comments[p];
-        // Skip empty periods (no subject, no teacher, no comment)
         final hasSubject = subject != null && subject.isNotEmpty;
         final hasTeacher = teacherId != null;
         final hasComment = comment != null && comment.isNotEmpty;
-        if (!hasSubject && !hasTeacher && !hasComment) continue;
         // Untouched periods aren't re-sent, so two teachers editing
         // different periods of the same day don't collide.
-        if (_loadedEditor[p] == (teacherId, subject, comment)) continue;
+        if (!_periodChanged(p)) continue;
         try {
+          if (!hasSubject && !hasTeacher && !hasComment) {
+            // Set back to None: take it off the day. It was skipped, so the
+            // period stayed while the app said "saved" (2026-12-19).
+            await api.clearTimetablePeriod({
+              'grade': _selectedGrade,
+              'slot_date': _dateString,
+              'period_number': p,
+              'expected': TimetableSlotModel.snapshotOf(_loaded[p]),
+            });
+            _loaded.remove(p);
+            _loadedEditor.remove(p);
+            continue;
+          }
           final saved = await api.createTimetableSlot({
             'grade': _selectedGrade,
             'slot_date': _dateString,
@@ -1021,7 +1076,7 @@ class _CreateTabState extends ConsumerState<_CreateTab> {
         );
       }
     } finally {
-      setState(() => _saving = false);
+      if (mounted) _edit(() => _saving = false);
     }
   }
 }
@@ -1161,6 +1216,7 @@ class _GradeSectionState extends ConsumerState<_GradeSection> {
   bool _deleting = false;
 
   Future<void> _confirmDelete(BuildContext context) async {
+    if (_deleting) return;
     final dateLabel = DateFormat('d MMM yyyy').format(widget.selectedDate);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1469,6 +1525,8 @@ class _PeriodList extends StatelessWidget {
                     teacherSubjectsMap.containsKey(selectedTeacherId)
                 ? teacherSubjectsMap[selectedTeacherId]!
                 : AppConstants.subjects;
+        // A saved subject outside this teacher's list read "None".
+        final current = subjects[period];
         return _PeriodRow(
           period: period,
           timeRange: periodTimes[period],
@@ -1477,7 +1535,13 @@ class _PeriodList extends StatelessWidget {
           selectedTeacherId: selectedTeacherId,
           selectedSubject: subjects[period],
           comment: comments[period],
-          allowedSubjects: allowedSubjects,
+          allowedSubjects: [
+            if (current != null &&
+                current.isNotEmpty &&
+                !allowedSubjects.contains(current))
+              current,
+            ...allowedSubjects,
+          ],
           onTeacherChanged: (id) => onTeacherChanged(period, id),
           onSubjectChanged: (s) => onSubjectChanged(period, s),
           onCommentChanged: (c) => onCommentChanged(period, c),

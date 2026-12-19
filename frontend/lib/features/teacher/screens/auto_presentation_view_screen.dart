@@ -2024,6 +2024,7 @@ Future<void> _showPeriodLogDialog(
             onPressed: submitting
                 ? null
                 : () async {
+                    if (submitting) return;
                     setSt(() => submitting = true);
                     try {
                       final api = ref.read(apiClientProvider);
@@ -2196,6 +2197,7 @@ Future<void> _showEditPeriodLogDialog(
             onPressed: submitting
                 ? null
                 : () async {
+                    if (submitting) return;
                     setSt(() => submitting = true);
                     try {
                       final api = ref.read(apiClientProvider);
@@ -2322,6 +2324,7 @@ Future<void> _showEditSlideDialog(
             onPressed: submitting
                 ? null
                 : () async {
+                    if (submitting) return;
                     setSt(() => submitting = true);
                     try {
                       final api = ref.read(apiClientProvider);

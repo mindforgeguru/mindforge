@@ -766,6 +766,7 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
   }
 
   Future<void> _generateTest() async {
+    if (_isGenerating) return;
     if (_titleCtrl.text.isEmpty || _selectedGrade == null || _selectedSubject == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please fill in title, grade, and subject.')),
@@ -1186,6 +1187,7 @@ class _TestTileState extends ConsumerState<_TestTile> {
   }
 
   Future<void> _retryGeneration() async {
+    if (_retrying) return;
     setState(() => _retrying = true);
     try {
       final api = ref.read(apiClientProvider);
@@ -1208,6 +1210,7 @@ class _TestTileState extends ConsumerState<_TestTile> {
   }
 
   Future<void> _togglePublish() async {
+    if (_publishing) return;
     if (widget.test.isPublished) {
       final confirm = await showDialog<bool>(
         context: context,
@@ -1251,6 +1254,7 @@ class _TestTileState extends ConsumerState<_TestTile> {
   }
 
   Future<void> _deleteTest() async {
+    if (_deleting) return;
     final confirm = await showDialog<bool>(
       context: context,
       useRootNavigator: false,

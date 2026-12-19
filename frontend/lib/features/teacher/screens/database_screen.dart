@@ -117,6 +117,7 @@ class _OldTestsTabState extends ConsumerState<_OldTestsTab> {
   bool _uploading = false;
 
   Future<void> _upload() async {
+    if (_uploading) return;
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
@@ -434,6 +435,7 @@ class _ChaptersTabState extends ConsumerState<_ChaptersTab> {
   }
 
   Future<void> _upload() async {
+    if (_uploading) return;
     if (_selectedGrade == null || _selectedSubject == null ||
         _chapterCtrl.text.isEmpty || _pickedFile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -719,6 +721,7 @@ class _SyllabusTabState extends ConsumerState<_SyllabusTab> {
   }
 
   Future<void> _upload() async {
+    if (_uploading) return;
     if (_selectedGrade == null || _selectedSubject == null || _pickedFile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Select grade, subject and pick a syllabus file.')),

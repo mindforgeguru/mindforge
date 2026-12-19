@@ -3,6 +3,7 @@ Teacher router — all endpoints require teacher role.
 """
 
 import asyncio
+import hashlib
 import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
@@ -55,7 +56,7 @@ from app.models.user import User, StudentProfile, TeacherProfile, UserRole
 from app.schemas.attendance import AttendanceBulkCreate, AttendanceResponse
 from app.schemas.grade import GradeCreate, GradeResponse
 from app.schemas.test import OfflineGradesBulk, TestGenerationParams, TestQuestionsUpdate, TestResponse
-from app.schemas.timetable import TimetableConfigResponse, TimetableSlotCreate, TimetableSlotResponse
+from app.schemas.timetable import TimetableConfigResponse, TimetablePeriodClear, TimetableSlotCreate, TimetableSlotResponse
 from app.schemas.user import AdminMpinUpdate, BioUpdate, UserResponse, TeacherWithSubjectsResponse
 from app.schemas.homework import (
     HomeworkCreate,
@@ -88,12 +89,14 @@ MAX_PER_TYPE = 50
 # 40 (user decision 2026-12-18; was 100): real papers of 100 and 60
 # both ran out of time and were lost. The app's form stops at the same number.
 MAX_QUESTIONS_PER_TEST = 40
+# A little over the AI call's own limit (285 s): how long "this test is being
+# made" outlives a server that stopped midway.
+_GENERATION_MAX_SECONDS = 330
 
 
 
 def _content_key(*parts) -> str:
     """Stable short key for 'the same request again' (double tap / retry)."""
-    import hashlib
     return hashlib.sha256(repr(parts).encode()).hexdigest()[:32]
 
 router = APIRouter()
@@ -730,6 +733,85 @@ async def delete_timetable_for_grade_date(
     return {"deleted": deleted, "message": f"Deleted {deleted} slot(s) for Grade {grade} on {date}."}
 
 
+def _slot_still(expected):
+    """SQL: the period is still as the editor loaded it."""
+    return and_(
+        func.coalesce(TimetableSlot.subject, "") == (expected.subject or ""),
+        TimetableSlot.teacher_id.is_not_distinct_from(expected.teacher_id),
+        TimetableSlot.is_holiday == expected.is_holiday,
+        func.coalesce(TimetableSlot.comment, "") == (expected.comment or ""),
+    )
+
+
+async def _slot_changed(db: AsyncSession, school_id: int, payload) -> HTTPException:
+    """The 409 for a period someone else changed, with what it holds now."""
+    current = (await db.execute(
+        select(TimetableSlot).where(
+            TimetableSlot.school_id == school_id,
+            TimetableSlot.grade == payload.grade,
+            TimetableSlot.slot_date == payload.slot_date,
+            TimetableSlot.period_number == payload.period_number,
+        )
+    )).scalar_one_or_none()
+    return HTTPException(
+        status_code=409,
+        detail={
+            "code": "timetable_slot_changed",
+            "message": (
+                f"Period {payload.period_number} was changed by someone "
+                f"else while you were editing."
+            ),
+            "current": (
+                TimetableSlotResponse.model_validate(current).model_dump(mode="json")
+                if current else None
+            ),
+        },
+    )
+
+
+@router.post("/timetable/clear-period", status_code=status.HTTP_200_OK)
+async def clear_timetable_period(
+    payload: TimetablePeriodClear,
+    db: AsyncSession = Depends(get_db),
+    current_teacher: User = Depends(get_current_teacher),
+):
+    """Take one period off a day. The editor had no way to: a period set back
+    to None was skipped, and the app still said "Timetable saved" (QA
+    2026-12-19). A period someone else changed meanwhile is kept (409)."""
+    was_holiday = await is_holiday(
+        db, current_teacher.school_id, payload.grade, payload.slot_date)
+    removed = (await db.execute(
+        delete(TimetableSlot).where(
+            TimetableSlot.school_id == current_teacher.school_id,
+            TimetableSlot.grade == payload.grade,
+            TimetableSlot.slot_date == payload.slot_date,
+            TimetableSlot.period_number == payload.period_number,
+            _slot_still(payload.expected),
+        )
+    )).rowcount
+    if not removed:
+        changed = await _slot_changed(db, current_teacher.school_id, payload)
+        if changed.detail["current"] is None:
+            return {"cleared": False}  # already gone, which is what was asked
+        raise changed
+    await db.commit()
+    await sync_attendance_xp(
+        db, current_teacher.school_id, payload.grade, payload.slot_date, was=was_holiday)
+    await publish_to_grade(
+        db,
+        school_id=current_teacher.school_id,
+        grade=payload.grade,
+        include_staff=True,
+        payload={
+            "event": "timetable_updated",
+            "grade": payload.grade,
+            "slot_date": str(payload.slot_date),
+            "deleted": True,
+        },
+    )
+    return {"cleared": True}
+
+
 @router.post("/timetable", response_model=TimetableSlotResponse, status_code=status.HTTP_200_OK)
 async def create_timetable_slot(
     payload: TimetableSlotCreate,
@@ -832,12 +914,7 @@ async def create_timetable_slot(
     else:
         unchanged = None
         if expected is not None:
-            unchanged = and_(
-                func.coalesce(TimetableSlot.subject, "") == (expected.subject or ""),
-                TimetableSlot.teacher_id.is_not_distinct_from(expected.teacher_id),
-                TimetableSlot.is_holiday == expected.is_holiday,
-                func.coalesce(TimetableSlot.comment, "") == (expected.comment or ""),
-            )
+            unchanged = _slot_still(expected)
         stmt = stmt.on_conflict_do_update(
             index_elements=conflict_target,
             set_={k: stmt.excluded[k] for k in fields},
@@ -846,29 +923,8 @@ async def create_timetable_slot(
     stmt = stmt.returning(TimetableSlot.id, literal_column("xmax = 0").label("inserted"))
     row = (await db.execute(stmt)).one_or_none()
     if row is None:
-        # Nothing was written; read what's there now to hand back.
-        current = (await db.execute(
-            select(TimetableSlot).where(
-                TimetableSlot.school_id == current_teacher.school_id,
-                TimetableSlot.grade == payload.grade,
-                TimetableSlot.slot_date == payload.slot_date,
-                TimetableSlot.period_number == payload.period_number,
-            )
-        )).scalar_one_or_none()
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "timetable_slot_changed",
-                "message": (
-                    f"Period {payload.period_number} was changed by someone "
-                    f"else while you were editing."
-                ),
-                "current": (
-                    TimetableSlotResponse.model_validate(current).model_dump(mode="json")
-                    if current else None
-                ),
-            },
-        )
+        # Nothing was written; hand back what's there now.
+        raise await _slot_changed(db, current_teacher.school_id, payload)
     is_new_slot = bool(row.inserted)
     if not payload.is_holiday:
         # A holiday is a marker in period 1. Teaching another period that day
@@ -1459,6 +1515,17 @@ async def generate_test(
     # Release the DB connection while Claude works (minutes): the pool would
     # otherwise run dry with a few AI jobs at once. Nothing is pending here.
     await db.commit()
+    # A second tap on Generate ran, and paid for, the same test again (QA
+    # 2026-12-19). Held only while the first is being made, so asking for a
+    # fresh version of the same test afterwards still works.
+    running_key = "gen_test:" + _content_key(
+        current_teacher.id, params.model_dump_json(),
+        [hashlib.sha256(raw).hexdigest() for raw, _ in checked_sources])
+    if not await redis_manager.consume_idempotency_key(
+            running_key, ttl_seconds=_GENERATION_MAX_SECONDS):
+        raise HTTPException(status_code=409, detail=(
+            "That test is already being made. It will appear in your Tests "
+            "list when it's ready."))
     try:
         questions = await ai_service.generate_test_questions(
             chapter_files, old_paper_files, syllabus_chapters, params
@@ -1481,6 +1548,8 @@ async def generate_test(
                     "Please try again in a few minutes; if it keeps "
                     "failing, let your school admin know."),
         )
+    finally:
+        await redis_manager.release_idempotency_key(running_key)
 
     # Instructions can ask for any number of questions; the paper's cap holds.
     # The spares of "attempt any 8 of 10" come on top: a 100-question paper

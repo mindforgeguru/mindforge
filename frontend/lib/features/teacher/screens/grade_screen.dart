@@ -722,6 +722,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
   void _showError(String message) => setState(() => _error = message);
 
   Future<void> _saveMarks(List<UserModel> students) async {
+    if (_saving) return;
     setState(() => _error = null);
     final grades = <Map<String, dynamic>>[];
     final cleared = <int>[];
