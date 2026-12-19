@@ -221,7 +221,8 @@ class _PendingUsersTab extends ConsumerWidget {
                 16 + MediaQuery.of(context).padding.bottom + 72),
             itemCount: users.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (ctx, i) => _PendingUserTile(user: users[i]),
+            itemBuilder: (ctx, i) => _PendingUserTile(
+                key: ValueKey(users[i].id), user: users[i]),
           );
         },
       ),
@@ -229,12 +230,45 @@ class _PendingUsersTab extends ConsumerWidget {
   }
 }
 
-class _PendingUserTile extends ConsumerWidget {
+/// What someone signed up with, for the admin deciding on the request. The card
+/// used to give only the name and role, so a wrong grade or a stranger's child
+/// was approved unseen (QA 2026-12-19).
+List<String> signUpDetails(UserModel user) {
+  String subjects(List<String>? list) => (list ?? const <String>[])
+      .map((s) => s == 'ai'
+          ? 'AI'
+          : s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}')
+      .join(', ');
+  final extra = subjects(user.additionalSubjects);
+  final teaches = subjects(user.teachableSubjects);
+  final kids = user.studentUsernames;
+  return [
+    if (user.grade != null)
+      'Grade ${user.grade}${extra.isEmpty ? '' : ' · $extra'}',
+    if (user.role == 'student' && user.parentUsername != null)
+      'Parent: ${user.parentUsername}',
+    if (user.role == 'parent' && kids.isNotEmpty)
+      '${kids.length > 1 ? 'Students' : 'Student'}: ${kids.join(', ')}',
+    if (teaches.isNotEmpty) 'Teaches: $teaches',
+    if ((user.phone ?? '').isNotEmpty) 'Phone: ${user.phone}',
+    if ((user.email ?? '').isNotEmpty) 'Email: ${user.email}',
+  ];
+}
+
+class _PendingUserTile extends ConsumerStatefulWidget {
   final UserModel user;
-  const _PendingUserTile({required this.user});
+  const _PendingUserTile({super.key, required this.user});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PendingUserTile> createState() => _PendingUserTileState();
+}
+
+class _PendingUserTileState extends ConsumerState<_PendingUserTile> {
+  bool _approving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = widget.user;
     return Container(
       decoration: mindForgeCardDecoration(
           color: AppColors.warning.withValues(alpha: 0.04)),
@@ -257,6 +291,8 @@ class _PendingUserTile extends ConsumerWidget {
                     color: _roleColor(user.role),
                     fontWeight: FontWeight.bold,
                     fontSize: 11)),
+            for (final line in signUpDetails(user))
+              Text(line, style: const TextStyle(fontSize: 12)),
             Text('Registered: ${DateFormat('dd MMM yyyy').format(user.createdAt)}',
                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
           ],
@@ -270,7 +306,7 @@ class _PendingUserTile extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
-              onPressed: () => _approveUser(context, ref, user.id),
+              onPressed: _approving ? null : () => _approveUser(user),
               child: const Text('Approve', style: TextStyle(fontSize: 12)),
             ),
             const SizedBox(width: 6),
@@ -279,7 +315,8 @@ class _PendingUserTile extends ConsumerWidget {
               icon: const Icon(Icons.delete_outline),
               color: AppColors.error,
               visualDensity: VisualDensity.compact,
-              onPressed: () => _rejectUser(context, ref, user),
+              onPressed:
+                  _approving ? null : () => _rejectUser(context, ref, user),
             ),
           ],
         ),
@@ -287,19 +324,33 @@ class _PendingUserTile extends ConsumerWidget {
     );
   }
 
-  Future<void> _approveUser(
-      BuildContext context, WidgetRef ref, int userId) async {
-    final api = ref.read(apiClientProvider);
-    await api.approveUser(userId);
-    ref.invalidate(pendingUsersProvider);
-    ref.invalidate(allUsersProvider);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('User approved!'),
-            backgroundColor: AppColors.success),
-      );
+  Future<void> _approveUser(UserModel user) async {
+    // Two taps can land before the button is redrawn as disabled.
+    if (_approving) return;
+    // Both outlive this card, which goes once the list reloads.
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _approving = true);
+    String message;
+    var ok = false;
+    try {
+      await ref.read(apiClientProvider).approveUser(user.id);
+      ok = true;
+      message = '${user.username} approved!';
+    } catch (e) {
+      // Without this a refusal (a look-alike username, a request another admin
+      // already handled) showed nothing at all.
+      message = apiErrorMessage(e);
     }
+    container.invalidate(pendingUsersProvider);
+    if (ok) container.invalidate(allUsersProvider);
+    // Once approved it stays off: this card shows until the list reloads, and a
+    // second tap would answer "already approved".
+    if (mounted && !ok) setState(() => _approving = false);
+    messenger.showSnackBar(SnackBar(
+      content: Text(message),
+      backgroundColor: ok ? AppColors.success : AppColors.error,
+    ));
   }
 
   Future<void> _rejectUser(

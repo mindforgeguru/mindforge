@@ -4404,3 +4404,25 @@ everyone but the admin.
 
 Not driven live: holding the homework status and marks forms still during a
 save (same wrapper as attendance, which has a test), and uploading a payment QR.
+
+### 2026-12-19 — Payment QR, then a new year: signing up again and approving
+
+Temp school, in a browser. Fixed:
+
+- **First day of a new year:** last year's username and correct MPIN got
+  "Invalid username or MPIN". They are now told a new school year has started
+  and to use Request Access. A wrong MPIN still says only "Invalid…", and
+  failed tries still lock the account.
+- **Pending Approval:** cards showed only name, role and date. They now show
+  grade, extra subjects, parent, children, subjects taught, phone and email.
+- **Approve:** a refusal (look-alike username, already handled) showed nothing;
+  it now says why. A double tap approves once.
+
+Checked and fine: uploading a QR keeps half-typed details; a non-image is
+refused; replacing it deletes the old picture, and the parent's Pay tab shows
+the new one. Last year's usernames can be used again; a sibling links only with
+the parent's current MPIN. New accounts start empty, with the new year's fee.
+
+By design: teachers still see last year's broadcasts and tests (shared staff
+history). A student is approved separately from their parent.
+Not tried: an oversized QR file.

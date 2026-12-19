@@ -24,6 +24,12 @@ _BLOCKS = {
     "unapproved":  (status.HTTP_403_FORBIDDEN, "Your account is pending admin approval. Please wait."),
     "deactivated": (status.HTTP_403_FORBIDDEN, "Your account has been deactivated."),
     "deleted":     (status.HTTP_401_UNAUTHORIZED, "Invalid username or MPIN."),
+    # Starting a new school year closes every account, so on day one the whole
+    # school typed the right MPIN and read "Invalid username or MPIN" (QA
+    # 2026-12-19). Like the first two, only the right MPIN gets this far.
+    "year_closed": (status.HTTP_403_FORBIDDEN,
+                    "A new school year has started, so last year's accounts are closed. "
+                    "Tap Request Access to sign up again."),
 }
 
 

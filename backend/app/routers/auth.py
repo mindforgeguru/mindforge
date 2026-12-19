@@ -13,7 +13,7 @@ from typing import Optional
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from jwt import PyJWTError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import func as sa_func, update as sa_update, select
+from sqlalchemy import and_, func as sa_func, update as sa_update, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.database import get_db
@@ -204,6 +204,27 @@ PENDING_FULL_DETAIL = (
     "This school has too many sign-up requests waiting for approval. "
     "Please ask the school to review them, then try again."
 )
+
+
+async def _account_closed_with_year(
+    db: AsyncSession, school_id: int, username: str,
+) -> Optional[User]:
+    """The account this username had until the school started a new year.
+
+    Closing a year stamps every account's deleted_at with the year's ended_at.
+    An account the admin deleted has its own time and isn't found here, so
+    nothing says it ever existed.
+    """
+    return (await db.execute(
+        select(User)
+        .join(AcademicYear, and_(
+            AcademicYear.school_id == User.school_id,
+            AcademicYear.ended_at == User.deleted_at,
+        ))
+        .where(User.username == username, User.school_id == school_id)
+        .order_by(User.deleted_at.desc())
+        .limit(1)
+    )).scalars().first()
 
 
 async def _refuse_when_pending_full(db: AsyncSession, school, payload) -> None:
@@ -498,6 +519,7 @@ async def login(
     # first when no school is selected, so the owner never needs to pick one.
     user = None
     school: Optional[School] = None
+    year_closed = False
     if payload.school_id is None:
         owner_result = await db.execute(
             select(User).where(
@@ -519,6 +541,11 @@ async def login(
             )
         )
         user = result.scalar_one_or_none()
+        if user is None:
+            # Checked like a live account below (lockout, MPIN), and only then
+            # told to sign up again.
+            user = await _account_closed_with_year(db, school.id, payload.username)
+            year_closed = user is not None
 
     # Check per-user lockout before touching the DB password check
     if user and await redis_manager.is_user_locked_out(user.id, ip):
@@ -566,7 +593,7 @@ async def login(
     # Account-state gate (approved / active / not-deleted). Decision is a pure,
     # tested function in app.core.account_state; the logging and the raise stay
     # here where the caller's IP is in scope.
-    block = login_block_reason(user)
+    block = "year_closed" if year_closed else login_block_reason(user)
     if block:
         logger.warning(
             "Login rejected: %s account user_id=%s ip=%s", block, user.id, ip,

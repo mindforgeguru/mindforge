@@ -11,7 +11,7 @@ def test_list_and_edit_return_every_child():
     from app.routers import admin   # lazily: see test_fee_payment_race
     from app.schemas.user import UserWithProfileResponse
     assert "student_usernames" in UserWithProfileResponse.model_fields
-    assert "children_map.setdefault(" in inspect.getsource(admin.get_all_users)
+    assert "children_map.setdefault(" in inspect.getsource(admin._with_profiles)
     edit = inspect.getsource(admin.edit_user)
     assert "student_usernames=student_usernames" in edit
 

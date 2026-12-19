@@ -291,21 +291,24 @@ async def change_admin_mpin(
 
 # ─── User Management ──────────────────────────────────────────────────────────
 
-@router.get("/users/pending", response_model=List[UserResponse])
+@router.get("/users/pending", response_model=List[UserWithProfileResponse])
 async def get_pending_users(
     db: AsyncSession = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
-    """List all users awaiting approval."""
+    """List all users awaiting approval, with the grade, family and subjects
+    each signed up with: the admin decides from this list."""
     result = await db.execute(
-        select(User).where(
+        select(User, StudentProfile)
+        .outerjoin(StudentProfile, StudentProfile.user_id == User.id)
+        .where(
             User.is_approved == False,
             User.school_id == current_admin.school_id,
             User.deleted_at.is_(None),
         )
         .order_by(User.created_at.asc())
     )
-    return result.scalars().all()
+    return await _with_profiles(db, result.all())
 
 
 @router.get("/users", response_model=List[UserWithProfileResponse])
@@ -344,8 +347,11 @@ async def get_all_users(
             base_query = base_query.where(StudentProfile.grade == grade)
 
     result = await db.execute(base_query.order_by(User.created_at.desc()))
-    rows = result.all()
+    return await _with_profiles(db, result.all())
 
+
+async def _with_profiles(db: AsyncSession, rows) -> List[UserWithProfileResponse]:
+    """(User, StudentProfile or None) rows as the admin's user lists show them."""
     # Batch-fetch parent usernames
     parent_ids = {
         profile.parent_user_id
