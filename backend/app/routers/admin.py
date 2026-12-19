@@ -1083,13 +1083,14 @@ async def list_teachers_for_admin(
     db: AsyncSession = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
-    """List every approved+active teacher with their bio, photo, and subjects."""
+    """List every approved teacher with their bio, photo, and subjects."""
     result = await db.execute(
         select(User, TeacherProfile)
         .outerjoin(TeacherProfile, TeacherProfile.user_id == User.id)
         .where(User.role == UserRole.teacher)
         .where(User.school_id == current_admin.school_id)
         .where(User.deleted_at == None)
+        .where(User.is_approved.is_(True))  # sign-ups wait on the Users page
         .order_by(sqlfunc.lower(User.username), User.username)
     )
     return [

@@ -4426,3 +4426,29 @@ the parent's current MPIN. New accounts start empty, with the new year's fee.
 By design: teachers still see last year's broadcasts and tests (shared staff
 history). A student is approved separately from their parent.
 Not tried: an oversized QR file.
+
+### 2026-12-19 — Big uploads, and the admin managing existing people
+
+Temp school, in a browser. Fixed:
+
+- **Pop-up forms lost typed work:** a tap outside closed them without a word.
+  Edit user, teacher description, broadcast, new homework, report a problem,
+  edit question and old paper details now ask "Discard changes?". Edit user has
+  a Close button: on a small phone it fills the screen.
+- **Teacher photo:** upload then Cancel kept showing the old photo.
+- **Removing a student:** their payments left "Collected" with no word. The
+  admin is now told what was paid and owed first, that it can't be undone, and
+  that the switch is there for a pause. A failed removal now says so.
+- **Stale pages:** Payments, Reports and Teachers kept old names and figures
+  after a change on Users, until refreshed by hand.
+- **Edit user:** renaming only the parent said "No changes made."
+- **Broadcast:** an error showed behind the form; it now shows inside it.
+- **Teacher Profiles** also listed teachers not yet approved.
+
+Checked and fine: a 6 MB QR is refused with the 5 MB limit; adding a subject
+changes the fee for student and parent; a new parent can sign in at once;
+switching a student off also stops the parent, and on restores both; a removed
+student can't sign in.
+
+Not tried: oversized logo and profile photos (same server check), and the
+"Discard" question in a browser outside Edit user.

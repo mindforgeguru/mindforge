@@ -10,6 +10,7 @@ import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/user.dart';
 import '../../../core/utils/unassigned_classes.dart';
+import '../../../core/utils/removal_warning.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/widgets/error_view.dart';
@@ -19,6 +20,17 @@ import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import 'package:mindforge/core/utils/unsaved_guard.dart';
+
+/// Everything that lists people or is worked out from them. Payments, Reports
+/// and Teachers kept a removed student or the old grade's fee until a manual
+/// refresh (QA 2026-12-19).
+void _usersChanged(ProviderContainer container) {
+  container.invalidate(pendingUsersProvider);
+  container.invalidate(allUsersProvider);
+  container.invalidate(adminTeachersProvider);
+  container.invalidate(feeSummariesProvider);
+}
 
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key});
@@ -342,8 +354,7 @@ class _PendingUserTileState extends ConsumerState<_PendingUserTile> {
       // already handled) showed nothing at all.
       message = apiErrorMessage(e);
     }
-    container.invalidate(pendingUsersProvider);
-    if (ok) container.invalidate(allUsersProvider);
+    _usersChanged(container);
     // Once approved it stays off: this card shows until the list reloads, and a
     // second tap would answer "already approved".
     if (mounted && !ok) setState(() => _approving = false);
@@ -430,7 +441,31 @@ class _EditUserSheet extends StatefulWidget {
 
 const _kAllSubjects = ['economics', 'computer', 'ai'];
 
-class _EditUserSheetState extends State<_EditUserSheet> {
+class _EditUserSheetState extends State<_EditUserSheet>
+    with UnsavedChangesGuard {
+  @override
+  bool get hasUnsavedChanges {
+    final u = widget.user;
+    bool differs(Set<String> now, List<String>? was) =>
+        now.length != (was ?? const []).toSet().length ||
+        !now.containsAll(was ?? const []);
+    return _usernameCtrl.text.trim() != u.username ||
+        _phoneCtrl.text.trim() != (u.phone ?? '') ||
+        _emailCtrl.text.trim() != (u.email ?? '') ||
+        _parentUsernameCtrl.text.trim() != (u.parentUsername ?? '') ||
+        _studentUsernameCtrl.text.trim() !=
+            (_hasSiblings ? '' : (u.studentUsername ?? '')) ||
+        _selectedRole != u.role ||
+        _selectedGrade != u.grade ||
+        _mpinIndex > 0 ||
+        differs(_selectedTeachableSubjects, u.teachableSubjects) ||
+        differs(_selectedAdditionalSubjects, u.additionalSubjects);
+  }
+
+  @override
+  String get unsavedMessage =>
+      "Your changes to ${widget.user.username} haven't been saved yet.";
+
   late final TextEditingController _usernameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _emailCtrl;
@@ -637,7 +672,9 @@ class _EditUserSheetState extends State<_EditUserSheet> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
 
-    return Container(
+    return guardUnsavedPopup(saving: _saving, child: FrozenWhileSaving(
+      saving: _saving,
+      child: Container(
       decoration: const BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -648,30 +685,20 @@ class _EditUserSheetState extends State<_EditUserSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.divider,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
             Row(
               children: [
                       Icon(Icons.edit_outlined, color: AppColors.primary),
                 const SizedBox(width: 8),
-                Text(
-                  'Edit  ${widget.user.username}',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                Expanded(
+                  child: Text(
+                    'Edit  ${widget.user.username}',
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -686,6 +713,11 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                         fontWeight: FontWeight.bold,
                         color: AppColors.primary),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.maybePop(context), // asks first
                 ),
               ],
             ),
@@ -1109,7 +1141,8 @@ class _EditUserSheetState extends State<_EditUserSheet> {
           ],
         ),
       ),
-    );
+      ),
+    ));
   }
 }
 
@@ -1342,12 +1375,15 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
       }
     }
 
+    if (!mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _toggling = true);
     try {
       final api = ref.read(apiClientProvider);
       await api.setUserActive(widget.user.id, newValue);
+      _usersChanged(container);
+      if (!mounted) return;
       setState(() => _isActive = newValue);
-      ref.invalidate(allUsersProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(newValue
@@ -1370,14 +1406,22 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
   }
 
   Future<void> _openEditSheet() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final result = await showModalBottomSheet<Map<String, dynamic>?>(
       context: context,
       isScrollControlled: true,
+      // A drag closes the sheet without asking about unsaved changes.
+      enableDrag: false,
+      // Clear of the status bar: on a small phone it fills the screen.
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _EditUserSheet(
         user: widget.user,
         grades: ref.read(schoolGradesProvider),
-        onSave: (data) async {
+        onSave: (changes) async {
+          // A copy: removing the parent's keys from the sheet's own map left
+          // the message below saying "No changes made." after a rename.
+          final data = {...changes};
           final api = ref.read(apiClientProvider);
           // Extract parent-rename keys — handled separately
           final parentId = data.remove('_rename_parent_id') as int?;
@@ -1390,7 +1434,7 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
           if (parentId != null && parentNewName != null && parentNewName.isNotEmpty) {
             await api.editUser(parentId, {'username': parentNewName});
           }
-          ref.invalidate(allUsersProvider);
+          _usersChanged(container);
         },
       ),
     );
@@ -1490,10 +1534,43 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
     }
   }
 
+  /// What this student has paid and owes this year. A courtesy too.
+  Future<String?> _feesWarning() async {
+    try {
+      final year = await ref.read(currentAcademicYearProvider.future);
+      final label = year?['year_label'] as String?;
+      if (label == null) return null;
+      final all = await ref.read(apiClientProvider).getFeeSummaries(label);
+      for (final s in all) {
+        if (s['student_id'] == widget.user.id) {
+          return removedStudentFeesWarning(widget.user.username,
+              paid: s['total_paid'] as num? ?? 0,
+              due: s['balance_due'] as num? ?? 0);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  bool _revoking = false;
+
   Future<void> _confirmRevoke() async {
-    final warning = widget.user.role == 'teacher'
-        ? upcomingClassesWarning(widget.user.username, await _upcomingClasses())
-        : null;
+    if (_revoking) return;
+    _revoking = true;
+    try {
+      await _askAndRevoke();
+    } finally {
+      _revoking = false;
+    }
+  }
+
+  Future<void> _askAndRevoke() async {
+    final warning = switch (widget.user.role) {
+      'teacher' =>
+        upcomingClassesWarning(widget.user.username, await _upcomingClasses()),
+      'student' => await _feesWarning(),
+      _ => null,
+    };
     if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1501,7 +1578,9 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
       builder: (_) => AlertDialog(
         title: const Text('Revoke Access'),
         content: Text(
-            'Are you sure you want to permanently revoke access for "${widget.user.username}"?'
+            'Permanently remove "${widget.user.username}"? They won\'t be able to '
+            'sign in again, and this can\'t be undone. To stop access for a '
+            'while, use the switch instead.'
             '${warning == null ? '' : '\n\n$warning'}'),
         actions: [
           TextButton(
@@ -1516,18 +1595,22 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
         ],
       ),
     );
-    if (confirmed == true && mounted) {
-      final api = ref.read(apiClientProvider);
-      await api.revokeUser(widget.user.id);
-      ref.invalidate(allUsersProvider);
-      ref.invalidate(pendingUsersProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('User access revoked.'),
-          backgroundColor: AppColors.error,
-        ));
-      }
+    if (confirmed != true || !mounted) return;
+    // Both outlive this row, which goes once the list reloads.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    String message;
+    try {
+      await ref.read(apiClientProvider).revokeUser(widget.user.id);
+      message = '${widget.user.username} removed.';
+    } catch (e) {
+      message = "Couldn't remove ${widget.user.username}: ${apiErrorMessage(e)}";
     }
+    _usersChanged(container);
+    messenger.showSnackBar(SnackBar(
+      content: Text(message),
+      backgroundColor: AppColors.error,
+    ));
   }
 
   @override

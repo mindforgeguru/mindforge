@@ -272,6 +272,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
     final phoneCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
+      barrierDismissible: false, // a tap outside lost what was typed
       builder: (ctx) => _SubmitDialog(
         title: Text('Add School', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
         content: Column(
@@ -309,6 +310,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
     final mpinCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
+      barrierDismissible: false, // a tap outside lost what was typed
       builder: (ctx) => _SubmitDialog(
         title: Text('Add Admin — ${s['name']}',
             style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16)),

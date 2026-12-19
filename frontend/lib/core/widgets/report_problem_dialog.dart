@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../api/api_client.dart';
 import '../utils/constants.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import 'package:mindforge/core/utils/unsaved_guard.dart';
 
 /// Show a "Report a problem" modal. Submits the message + the user's current
 /// route to /api/feedback so the admin can see where the user was.
@@ -36,7 +37,14 @@ class _ReportProblemDialog extends ConsumerStatefulWidget {
   ConsumerState<_ReportProblemDialog> createState() => _ReportProblemDialogState();
 }
 
-class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
+class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog>
+    with UnsavedChangesGuard {
+  @override
+  bool get hasUnsavedChanges => _controller.text.trim().isNotEmpty;
+
+  @override
+  String get unsavedMessage => "Your report hasn't been sent yet.";
+
   final _controller = TextEditingController();
   bool _submitting = false;
   String? _error;
@@ -82,7 +90,7 @@ class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return guardUnsavedPopup(saving: _submitting, child: AlertDialog(
       title: const Text('Report a problem'),
       // Scrollable: with the keyboard up on a short phone (iPhone SE) the
       // two-line validation message overflowed the dialog by 11 px.
@@ -124,6 +132,6 @@ class _ReportProblemDialogState extends ConsumerState<_ReportProblemDialog> {
               : const Text('Send'),
         ),
       ],
-    );
+    ));
   }
 }

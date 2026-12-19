@@ -15,6 +15,7 @@ import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import 'package:mindforge/core/utils/unsaved_guard.dart';
 
 // ─── Responsive helpers ───────────────────────────────────────────────────────
 double _s(BuildContext ctx, double base, {double min = 0, double max = double.infinity}) {
@@ -166,7 +167,18 @@ class _SendBroadcastDialog extends ConsumerStatefulWidget {
       _SendBroadcastDialogState();
 }
 
-class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
+class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog>
+    with UnsavedChangesGuard {
+  @override
+  bool get hasUnsavedChanges =>
+      _title.trim().isNotEmpty || _message.trim().isNotEmpty;
+
+  @override
+  String get unsavedMessage => "Your broadcast hasn't been sent yet.";
+
+  // Shown in the dialog: a snackbar lands on the page behind its scrim.
+  String? _error;
+
   final _formKey = GlobalKey<FormState>();
   // Set by a submit that fails: from then on each field re-checks as it is
   // edited, so its error clears once fixed instead of staying until Send.
@@ -182,7 +194,7 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
     final sw = MediaQuery.of(context).size.width;
     final dialogWidth = (sw * 0.9).clamp(280.0, 480.0);
 
-    return AlertDialog(
+    return guardUnsavedPopup(saving: _loading, child: AlertDialog(
       title: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
@@ -281,6 +293,13 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
                         v == null ? 'Please select a grade' : null,
                   ),
                 ],
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(_error!,
+                      style: GoogleFonts.poppins(
+                          fontSize: _fs(context, 12, min: 11, max: 14),
+                          color: AppColors.error)),
+                ],
                 SizedBox(height: _s(context, 4, min: 2, max: 8)),
               ],
             ),
@@ -289,7 +308,7 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _loading ? null : () => Navigator.pop(context),
           child: Text('Cancel',
               style: GoogleFonts.poppins(
                   fontSize: _fs(context, 13, min: 11, max: 15))),
@@ -311,7 +330,7 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
                       fontWeight: FontWeight.w600)),
         ),
       ],
-    );
+    ));
   }
 
   Future<void> _submit() async {
@@ -320,7 +339,10 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
       setState(() => _showErrors = true);
       return;
     }
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final api = ref.read(apiClientProvider);
       await api.sendBroadcast({
@@ -338,9 +360,7 @@ class _SendBroadcastDialogState extends ConsumerState<_SendBroadcastDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed: ${apiErrorMessage(e)}')),
-        );
+        setState(() => _error = apiErrorMessage(e));
       }
     } finally {
       if (mounted) setState(() => _loading = false);

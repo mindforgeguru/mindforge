@@ -87,6 +87,22 @@ mixin UnsavedChangesGuard<T extends StatefulWidget> on State<T> {
         },
         child: child,
       );
+
+  /// [guardUnsaved] for a pop-up form. A tap outside it threw the typing away
+  /// (QA 2026-12-19). Its own buttons close it with `Navigator.pop`, which
+  /// doesn't ask. Nothing closes it while [saving]. The check runs when the tap
+  /// comes, so the form needn't rebuild on each keystroke.
+  Widget guardUnsavedPopup({required bool saving, required Widget child}) =>
+      PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop || saving) return;
+          if (!hasUnsavedChanges || await confirmDiscard()) {
+            if (mounted) Navigator.of(context).pop();
+          }
+        },
+        child: child,
+      );
 }
 
 /// Holds a form still while it saves. A change made after the save was sent

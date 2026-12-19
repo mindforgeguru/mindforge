@@ -17,6 +17,7 @@ import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import 'package:mindforge/core/utils/unsaved_guard.dart';
 
 // ─── Responsive helpers (local) ───────────────────────────────────────────────
 // Scale a base value linearly with screen width (reference = 390 px).
@@ -357,7 +358,15 @@ class _CreateHomeworkDialog extends ConsumerStatefulWidget {
       _CreateHomeworkDialogState();
 }
 
-class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
+class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog>
+    with UnsavedChangesGuard {
+  @override
+  bool get hasUnsavedChanges =>
+      _title.trim().isNotEmpty || _description.trim().isNotEmpty;
+
+  @override
+  String get unsavedMessage => "This homework hasn't been assigned yet.";
+
   final _formKey = GlobalKey<FormState>();
   // Set by a submit that fails: from then on each field re-checks as it is
   // edited, so its error clears once fixed instead of staying until Send.
@@ -390,7 +399,7 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
     // Dialog width: at most 90% of screen, capped at 480
     final dialogWidth = (sw * 0.9).clamp(280.0, 480.0);
 
-    return AlertDialog(
+    return guardUnsavedPopup(saving: _loading, child: AlertDialog(
       title: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
@@ -595,7 +604,7 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog> {
                       fontWeight: FontWeight.w600)),
         ),
       ],
-    );
+    ));
   }
 
   Future<void> _submit() async {

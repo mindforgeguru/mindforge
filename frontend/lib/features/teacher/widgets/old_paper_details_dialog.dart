@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/constants.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import 'package:mindforge/core/utils/unsaved_guard.dart';
 
 /// Set an old test paper's grade, subject and chapter by hand — for a paper the
 /// AI couldn't classify, or got wrong.
@@ -30,7 +31,17 @@ class OldPaperDetailsDialog extends StatefulWidget {
   State<OldPaperDetailsDialog> createState() => _OldPaperDetailsDialogState();
 }
 
-class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog> {
+class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog>
+    with UnsavedChangesGuard {
+  @override
+  bool get hasUnsavedChanges =>
+      _chapter.text.trim() != (widget.chapter ?? '').trim() ||
+      (_grade != null && _grade != widget.grade) ||
+      (_subject != null && _subject != widget.subject);
+
+  @override
+  String get unsavedMessage => "This paper's details haven't been saved yet.";
+
   int? _grade;
   String? _subject;
   late final TextEditingController _chapter;
@@ -77,7 +88,7 @@ class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog> {
   @override
   Widget build(BuildContext context) {
     final canSave = _grade != null && _subject != null && !_saving;
-    return AlertDialog(
+    return guardUnsavedPopup(saving: _saving, child: AlertDialog(
       title: const Text('Paper details'),
       content: SingleChildScrollView(
         child: Column(
@@ -152,6 +163,6 @@ class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog> {
               : const Text('Save'),
         ),
       ],
-    );
+    ));
   }
 }

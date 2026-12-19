@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import '../providers/teacher_provider.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
 import '../../../core/utils/marks.dart';
+import 'package:mindforge/core/utils/unsaved_guard.dart';
 
 class TestDetailScreen extends ConsumerStatefulWidget {
   final TestModel test;
@@ -888,7 +890,22 @@ class _EditQuestionDialog extends StatefulWidget {
   State<_EditQuestionDialog> createState() => _EditQuestionDialogState();
 }
 
-class _EditQuestionDialogState extends State<_EditQuestionDialog> {
+class _EditQuestionDialogState extends State<_EditQuestionDialog>
+    with UnsavedChangesGuard {
+  List<Object> get _values => [
+        for (final c in [
+          _questionCtrl, _answerCtrl, _optACtrl, _optBCtrl, _optCCtrl, _optDCtrl,
+        ]) c.text,
+        _marks,
+      ];
+  late final List<Object> _opened;
+
+  @override
+  bool get hasUnsavedChanges => !listEquals(_values, _opened);
+
+  @override
+  String get unsavedMessage => "Your changes to this question haven't been saved yet.";
+
   late final TextEditingController _questionCtrl;
   late final TextEditingController _answerCtrl;
   late final TextEditingController _optACtrl;
@@ -918,6 +935,7 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
     _optBCtrl = TextEditingController(text: opt('B'));
     _optCCtrl = TextEditingController(text: opt('C'));
     _optDCtrl = TextEditingController(text: opt('D'));
+    _opened = _values;
   }
 
   @override
@@ -979,7 +997,7 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
   @override
   Widget build(BuildContext context) {
     final isMcq = _qType == 'mcq';
-    return Dialog(
+    return guardUnsavedPopup(saving: false, child: Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1121,7 +1139,7 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog> {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

@@ -13,6 +13,7 @@ import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import 'package:mindforge/core/utils/unsaved_guard.dart';
 
 class AdminTeachersScreen extends ConsumerWidget {
   const AdminTeachersScreen({super.key});
@@ -208,7 +209,8 @@ class _TeacherEditorDialog extends ConsumerStatefulWidget {
       _TeacherEditorDialogState();
 }
 
-class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
+class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog>
+    with UnsavedChangesGuard {
   late final TextEditingController _bioCtrl;
   late String? _picUrl;
   bool _saving = false;
@@ -223,6 +225,14 @@ class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
   }
 
   @override
+  bool get hasUnsavedChanges =>
+      _bioCtrl.text.trim() != (widget.teacher['bio'] as String? ?? '').trim();
+
+  @override
+  String get unsavedMessage =>
+      "The description you typed hasn't been saved yet.";
+
+  @override
   void dispose() {
     _bioCtrl.dispose();
     super.dispose();
@@ -232,14 +242,20 @@ class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
     if (_uploading) return;
     final picker = ImagePicker();
     final picked = await pickImageBytes(picker, imageQuality: 85);
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
+    // The photo is saved straight away, so the list must show it however this
+    // dialog closes (QA 2026-12-19: Cancel left the old photo there).
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _uploading = true);
     try {
       final bytes = picked.bytes;
       final api = ref.read(apiClientProvider);
       final result = await api.uploadTeacherPhotoAsAdmin(
           widget.teacher['id'] as int, bytes, picked.name);
-      setState(() => _picUrl = result['profile_pic_url'] as String?);
+      container.invalidate(adminTeachersProvider);
+      if (mounted) {
+        setState(() => _picUrl = result['profile_pic_url'] as String?);
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Photo updated.'),
@@ -279,11 +295,14 @@ class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final name = widget.teacher['username'] as String? ?? '';
-    return Dialog(
+    return guardUnsavedPopup(saving: _saving, child: Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ConstrainedBox(
+      child: FrozenWhileSaving(
+        saving: _saving,
+        child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        child: Padding(
+        // Scrolls: with the keyboard up it doesn't fit on a small phone.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -387,8 +406,9 @@ class _TeacherEditorDialogState extends ConsumerState<_TeacherEditorDialog> {
             ],
           ),
         ),
+        ),
       ),
-    );
+    ));
   }
 }
 
