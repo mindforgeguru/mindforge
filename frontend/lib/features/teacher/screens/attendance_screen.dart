@@ -416,18 +416,27 @@ class _TeacherAttendanceScreenState
   (int, String, int)? _loadedKey;
 
   bool _submitting = false;
+  // The records were refetched, by a save or a live update.
+  bool _recordsChanged = false;
   // Bumped when a selector change is cancelled, to reset the dropdowns.
   int _selectorEpoch = 0;
 
   String get _dateStr => DateFormat('yyyy-MM-dd').format(_selectedDate);
 
   /// Initialise _attendance from student list + any existing records.
-  /// Only runs when the key (grade, date, period) changes.
+  /// Runs when the key (grade, date, period) changes, or the records do.
   void _initAttendance(
       List<UserModel> students, List<AttendanceModel> records) {
     final key = (_selectedGrade, _dateStr, _selectedPeriod);
-    if (_loadedKey == key) return;
+    if (_loadedKey == key && !_recordsChanged) return;
+    // Any teacher's submit, for any class, refreshes these records. That used
+    // to reset the marks this teacher hadn't submitted yet, so at the start
+    // of the day absences vanished one colleague at a time (2026-12-19).
+    final unsaved = _loadedKey == key && hasUnsavedChanges
+        ? Map.of(_attendance)
+        : const <int, bool>{};
     _loadedKey = key;
+    _recordsChanged = false;
 
     // Default everyone to present
     final newMap = {for (final s in students) s.id: true};
@@ -457,10 +466,20 @@ class _TeacherAttendanceScreenState
         }
       }
     }
-    _attendance
+    final before = Map.of(_savedAttendance);
+    _savedAttendance
       ..clear()
       ..addAll(newMap);
-    _savedAttendance
+    for (final MapEntry(key: id, value: present) in unsaved.entries) {
+      // Until someone submits this period, the rest of the list is only a
+      // pre-fill the teacher has been reading: leave all of it alone. After
+      // that, take what was submitted and keep this teacher's own changes.
+      if (newMap.containsKey(id) &&
+          (!thisPeriodHasData || before[id] != present)) {
+        newMap[id] = present;
+      }
+    }
+    _attendance
       ..clear()
       ..addAll(newMap);
   }
@@ -572,7 +591,7 @@ class _TeacherAttendanceScreenState
       teacherAttendanceProvider((_selectedGrade, _dateStr)),
       (prev, next) {
         if (next.hasValue && prev?.value != next.value) {
-          _loadedKey = null;
+          _recordsChanged = true;
         }
       },
     );
@@ -605,7 +624,9 @@ class _TeacherAttendanceScreenState
           ),
         ],
       ),
-      body: Column(
+      body: FrozenWhileSaving(
+        saving: _submitting,
+        child: Column(
         children: [
           // ── Filter bar ──────────────────────────────────────────────
           _FilterBar(
@@ -719,6 +740,7 @@ class _TeacherAttendanceScreenState
             ),
           ),
         ],
+      ),
       ),
 
     ));

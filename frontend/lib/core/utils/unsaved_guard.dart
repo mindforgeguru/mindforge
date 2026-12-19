@@ -88,3 +88,19 @@ mixin UnsavedChangesGuard<T extends StatefulWidget> on State<T> {
         child: child,
       );
 }
+
+/// Holds a form still while it saves. A change made after the save was sent
+/// isn't in it, but the form then counts as saved: a student marked absent
+/// during a slow "Submitting…" went back to Present under "Attendance
+/// submitted successfully!" (2026-12-19).
+class FrozenWhileSaving extends StatelessWidget {
+  final bool saving;
+  final Widget child;
+  const FrozenWhileSaving({super.key, required this.saving, required this.child});
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+        excluding: saving,
+        child: AbsorbPointer(absorbing: saving, child: child),
+      );
+}

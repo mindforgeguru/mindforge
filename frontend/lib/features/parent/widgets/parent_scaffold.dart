@@ -88,6 +88,11 @@ class ParentScaffold extends ConsumerWidget {
     // capped at 600 px and centred so they don't stretch on desktop. Screens
     // that already build a desktop-wide layout opt out with `wideContent`.
     final auth = ref.watch(authProvider);
+    // The side nav replaces the app bar here, but not the tabs in it: without
+    // them a parent on the web or a wide iPad couldn't reach Pay, Offline
+    // Tests, Analysis or Announcements at all (QA 2026-12-19).
+    final bar = appBar;
+    final tabs = bar is AppBar ? bar.bottom : null;
     final innerBody = wideContent
         ? content
         : Center(
@@ -106,7 +111,25 @@ class ParentScaffold extends ConsumerWidget {
           Expanded(
             child: NavyStatusInset(
               child: Scaffold(
-                body: innerBody,
+                body: tabs == null
+                    ? innerBody
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Material(
+                            color: AppColors.primary,
+                            child: Center(
+                              heightFactor: 1,
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 600),
+                                child: tabs,
+                              ),
+                            ),
+                          ),
+                          Expanded(child: innerBody),
+                        ],
+                      ),
                 backgroundColor: backgroundColor ?? const Color(0xFFF0F4F8),
               ),
             ),

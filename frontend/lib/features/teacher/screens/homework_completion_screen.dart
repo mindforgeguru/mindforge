@@ -182,7 +182,9 @@ class _TeacherHomeworkCompletionScreenState
           ),
         ),
       ),
-      body: detailsAsync.when(
+      body: FrozenWhileSaving(
+        saving: _submitting,
+        child: detailsAsync.when(
         loading: () => const ShimmerList(),
         error: (e, _) => ErrorView(
           error: e,
@@ -308,6 +310,7 @@ class _TeacherHomeworkCompletionScreenState
             ],
           );
         },
+      ),
       ),
     ),
     );

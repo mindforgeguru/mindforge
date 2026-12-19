@@ -4376,3 +4376,31 @@ Temp school "AAA QA Screens", deleted afterwards. No AI call was made.
 - **Pass:** homework, broadcast, teacher bio and user edit (phone check, Economics added) each saved once; the parent saw the homework, both school-wide broadcasts, the bio, the timetable and ₹65,000 paid / ₹60,000 due.
 - **Not done:** attendance was opened but not saved in this round; the Bank/Payment and Academic Year forms weren't tried.
 - Tests: backend 1,627, Flutter 542, all passing (`test_prod_guard` can't run in the container, as before).
+
+### 2026-12-19 — Attendance, bank details, timetable settings and academic year, in a browser
+
+Temp school, each role signed in by hand at 1024 px. Fixed:
+
+- **Parent app, wide screens:** the tabs were dropped with the app bar, so a
+  parent on the web or a landscape iPad could not open Pay (bank details),
+  Offline Tests, Analysis or Announcements. Now shown above the page.
+- **Attendance:** another teacher's submit, for any class, reset marks not yet
+  submitted to Present. They are kept now.
+- **Attendance, homework status, marks, timetable settings:** a change made
+  while the save was running counted as saved and was then lost. The form is
+  held still until the save is done.
+- **Bank details:** another tab wiped half-typed details. They stay, and
+  leaving asks first. The form shows the values as saved; an option families
+  can't pay to says "Incomplete", not "Set".
+- **Timetable settings:** sliding the periods down and back replaced the last
+  periods' times with defaults.
+- **Academic year:** the button shows the new year being started; a failed load
+  no longer offers "Start First Academic Year".
+
+Checked and fine: a double-click submits attendance once; a wrong IFSC is
+refused; parent and student show the same attendance; closing the year keeps
+attendance, payments and bank details, clears the timetable and deactivates
+everyone but the admin.
+
+Not driven live: holding the homework status and marks forms still during a
+save (same wrapper as attendance, which has a test), and uploading a payment QR.

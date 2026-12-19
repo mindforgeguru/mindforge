@@ -79,14 +79,23 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
     _savedPeriods = config?.periodsPerDay;
   }
 
+  // Times of periods the slider has taken off, last one first. Sliding from 8
+  // to 7 and back used to bring period 8 back at a default time, replacing
+  // the one the school had set (QA 2026-12-19).
+  final List<_PeriodTime> _removedTimes = [];
+
   void _syncPeriodTimes() {
     while (_periodTimes.length < _periodsPerDay) {
+      if (_removedTimes.isNotEmpty) {
+        _periodTimes.add(_removedTimes.removeLast());
+        continue;
+      }
       final next = defaultPeriodAfter(
           _periodTimes.isNotEmpty ? _periodTimes.last.end : null);
       _periodTimes.add(_PeriodTime(start: next.start, end: next.end));
     }
     while (_periodTimes.length > _periodsPerDay) {
-      _periodTimes.removeLast();
+      _removedTimes.add(_periodTimes.removeLast());
     }
   }
 
@@ -112,7 +121,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
         child: child!,
       ),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       if (isStart) {
         _periodTimes[periodIndex] =
@@ -201,7 +210,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
           title: Text('Cut the day to $_periodsPerDay periods?'),
           content: Text(
               '$dropped will be removed from today and every upcoming day, '
-              'for every grade, along with any lessons already planned in them. '
+              'for every grade, along with any lessons already planned then. '
               'Past days are kept.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -280,6 +289,8 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
       body: SafeArea(
         top: false,
         bottom: true,
+        child: FrozenWhileSaving(
+        saving: _saving,
         child: configAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorView(
@@ -488,6 +499,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
           ),
           );
         },
+      ),
       ),
       ),
     ));

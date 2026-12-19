@@ -25,6 +25,7 @@ import '../../../core/security/screen_security.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
 import '../../../core/utils/menu_value.dart';
+import '../../../core/utils/unsaved_guard.dart';
 import '../../../core/utils/year_options.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 
@@ -945,13 +946,42 @@ class _StudentPaymentCardState extends ConsumerState<_StudentPaymentCard> {
 // Tab 3: Payment Info
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _PaymentInfoTab extends ConsumerWidget {
+class _PaymentInfoTab extends ConsumerStatefulWidget {
   const _PaymentInfoTab();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PaymentInfoTab> createState() => _PaymentInfoTabState();
+}
+
+class _PaymentInfoTabState extends ConsumerState<_PaymentInfoTab>
+    with AutomaticKeepAliveClientMixin, UnsavedChangesGuard {
+  // Options with typing that isn't saved. Looking at the Payments tab used to
+  // throw away a half-typed account without a word (QA 2026-12-19).
+  final Set<int> _unsaved = {};
+
+  @override
+  bool get wantKeepAlive => _unsaved.isNotEmpty;
+
+  @override
+  bool get hasUnsavedChanges => _unsaved.isNotEmpty;
+
+  @override
+  String get unsavedMessage =>
+      "The payment details you typed haven't been saved yet.";
+
+  void _onUnsaved(int slot, bool unsaved) {
+    if (_unsaved.contains(slot) == unsaved) return;
+    setState(() => unsaved ? _unsaved.add(slot) : _unsaved.remove(slot));
+    updateKeepAlive();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
     final infoAsync = ref.watch(paymentInfoProvider);
-    return infoAsync.when(
+    return guardUnsaved(infoAsync.when(
+      // A failed refresh keeps the forms, and what's typed in them.
+      skipError: true,
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => ErrorView(
         error: e,
@@ -962,9 +992,13 @@ class _PaymentInfoTab extends ConsumerWidget {
         final bySlot = {for (final o in options) o.slot: o};
         return RefreshIndicator(
           onRefresh: () async => ref.invalidate(paymentInfoProvider),
-          child: ListView(
+          // Not a ListView: that drops a card scrolled out of view, and the
+          // typing in it.
+          child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Payment Options',
                 style: Theme.of(context).textTheme.headlineSmall),
@@ -975,34 +1009,47 @@ class _PaymentInfoTab extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             for (int slot = 1; slot <= 3; slot++) ...[
-              _PaymentSlotCard(key: ValueKey('slot_$slot'), slot: slot, existing: bySlot[slot]),
+              _PaymentSlotCard(
+                  key: ValueKey('slot_$slot'),
+                  slot: slot,
+                  existing: bySlot[slot],
+                  onUnsaved: (v) => _onUnsaved(slot, v)),
               const SizedBox(height: 16),
             ],
           ],
           ),
+          ),
         );
       },
-    );
+    ));
   }
 }
 
 class _PaymentSlotCard extends ConsumerStatefulWidget {
   final int slot;
   final PaymentInfoModel? existing;
-  const _PaymentSlotCard({super.key, required this.slot, this.existing});
+  final ValueChanged<bool> onUnsaved;
+  const _PaymentSlotCard(
+      {super.key, required this.slot, this.existing, required this.onUnsaved});
 
   @override
   ConsumerState<_PaymentSlotCard> createState() => _PaymentSlotCardState();
 }
 
 class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
-  late final TextEditingController _labelCtrl;
-  late final TextEditingController _bankNameCtrl;
-  late final TextEditingController _branchCtrl;
-  late final TextEditingController _holderCtrl;
-  late final TextEditingController _accountCtrl;
-  late final TextEditingController _ifscCtrl;
-  late final TextEditingController _upiCtrl;
+  final _labelCtrl = TextEditingController();
+  final _bankNameCtrl = TextEditingController();
+  final _branchCtrl = TextEditingController();
+  final _holderCtrl = TextEditingController();
+  final _accountCtrl = TextEditingController();
+  final _ifscCtrl = TextEditingController();
+  final _upiCtrl = TextEditingController();
+  late final _ctrls = [
+    _labelCtrl, _bankNameCtrl, _branchCtrl, _holderCtrl, _accountCtrl,
+    _ifscCtrl, _upiCtrl,
+  ];
+  // The form as loaded or last saved.
+  List<String> _savedText = const [];
   bool _expanded = false;
   bool _saving = false;
   bool _uploadingQr = false;
@@ -1011,27 +1058,57 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
   @override
   void initState() {
     super.initState();
-    final e = widget.existing;
-    _labelCtrl = TextEditingController(text: e?.label ?? 'Option ${widget.slot}');
-    _bankNameCtrl = TextEditingController(text: e?.bankName ?? '');
-    _branchCtrl = TextEditingController(text: e?.branch ?? '');
-    _holderCtrl = TextEditingController(text: e?.accountHolder ?? '');
-    _accountCtrl = TextEditingController(text: e?.accountNumber ?? '');
-    _ifscCtrl = TextEditingController(text: e?.ifsc ?? '');
-    _upiCtrl = TextEditingController(text: e?.upiId ?? '');
+    _fill(widget.existing);
+    _expanded = widget.existing != null;
+    for (final c in _ctrls) {
+      c.addListener(_onEdit);
+    }
+  }
+
+  bool get _unsaved {
+    for (var i = 0; i < _ctrls.length; i++) {
+      if (_ctrls[i].text.trim() != _savedText[i].trim()) return true;
+    }
+    return false;
+  }
+
+  void _onEdit() => widget.onUnsaved(_unsaved);
+
+  /// Shows [e] as the server has it (an IFSC in capitals, an account number
+  /// without spaces).
+  void _fill(PaymentInfoModel? e) {
+    _savedText = [
+      e?.label ?? 'Option ${widget.slot}',
+      e?.bankName ?? '',
+      e?.branch ?? '',
+      e?.accountHolder ?? '',
+      e?.accountNumber ?? '',
+      e?.ifsc ?? '',
+      e?.upiId ?? '',
+    ];
+    for (var i = 0; i < _ctrls.length; i++) {
+      if (_ctrls[i].text != _savedText[i]) _ctrls[i].text = _savedText[i];
+    }
     _qrUrl = e?.qrCodeUrl;
-    _expanded = e != null;
+  }
+
+  @override
+  void didUpdateWidget(_PaymentSlotCard old) {
+    super.didUpdateWidget(old);
+    // Saved elsewhere, or refreshed: follow it unless something is being typed.
+    // Filling reports to the parent, which can't rebuild during a build.
+    if (old.existing?.updatedAt != widget.existing?.updatedAt && !_unsaved) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_unsaved) setState(() => _fill(widget.existing));
+      });
+    }
   }
 
   @override
   void dispose() {
-    _labelCtrl.dispose();
-    _bankNameCtrl.dispose();
-    _branchCtrl.dispose();
-    _holderCtrl.dispose();
-    _accountCtrl.dispose();
-    _ifscCtrl.dispose();
-    _upiCtrl.dispose();
+    for (final c in _ctrls) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -1055,7 +1132,7 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
     setState(() => _saving = true);
     try {
       final api = ref.read(apiClientProvider);
-      await api.updatePaymentInfo(widget.slot, {
+      final saved = await api.updatePaymentInfo(widget.slot, {
         'label': _labelCtrl.text.trim(),
         'bank_name': _bankNameCtrl.text.trim(),
         'branch': _branchCtrl.text.trim(),
@@ -1064,6 +1141,10 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
         'ifsc': ifsc,
         'upi_id': upi,
       });
+      if (mounted) {
+        setState(() => _fill(PaymentInfoModel.fromJson(saved)));
+        _onEdit();
+      }
       ref.invalidate(paymentInfoProvider);
       ref.invalidate(adminSetupStatusProvider);
       if (mounted) {
@@ -1087,15 +1168,16 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
   }
 
   Future<void> _uploadQr() async {
+    if (_uploadingQr) return;
     final picker = ImagePicker();
     final picked = await pickImageBytes(picker, imageQuality: 90, maxDimension: 2048);
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() => _uploadingQr = true);
     try {
       final bytes = picked.bytes;
       final api = ref.read(apiClientProvider);
       final result = await api.uploadQrCode(bytes, picked.name, widget.slot);
-      setState(() => _qrUrl = result['qr_code_url'] as String?);
+      if (mounted) setState(() => _qrUrl = result['qr_code_url'] as String?);
       ref.invalidate(paymentInfoProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1114,6 +1196,11 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
   @override
   Widget build(BuildContext context) {
     final hasData = widget.existing != null;
+    // Families only see an option they can pay to (the server's rule), so a
+    // name with no account, UPI ID or QR isn't "Set".
+    final e = widget.existing;
+    final payable = e != null &&
+        (e.accountNumber != null || e.upiId != null || e.qrCodeUrl != null);
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -1161,12 +1248,15 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.12),
+                          color: (payable ? AppColors.success : AppColors.warning)
+                              .withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8)),
-                      child: const Text('Set',
+                      child: Text(payable ? 'Set' : 'Incomplete',
                           style: TextStyle(
                               fontSize: 11,
-                              color: AppColors.success,
+                              color: payable
+                                  ? AppColors.success
+                                  : AppColors.warning,
                               fontWeight: FontWeight.w600)),
                     ),
                   const SizedBox(width: 8),
@@ -1180,6 +1270,8 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
           if (_expanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: FrozenWhileSaving(
+              saving: _saving,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1292,6 +1384,7 @@ class _PaymentSlotCardState extends ConsumerState<_PaymentSlotCard> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
         ],

@@ -792,7 +792,9 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
         color: AppColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      child: Column(
+      child: FrozenWhileSaving(
+        saving: _saving,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Handle
@@ -973,6 +975,7 @@ class _GradeEntrySheetState extends ConsumerState<_GradeEntrySheet>
             ),
           ),
         ],
+      ),
       ),
     ));
   }

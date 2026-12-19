@@ -11,11 +11,22 @@ import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 
-class AdminAcademicYearScreen extends ConsumerWidget {
+class AdminAcademicYearScreen extends ConsumerStatefulWidget {
   const AdminAcademicYearScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdminAcademicYearScreen> createState() =>
+      _AdminAcademicYearScreenState();
+}
+
+class _AdminAcademicYearScreenState
+    extends ConsumerState<AdminAcademicYearScreen> {
+  // Closing a year takes a few seconds, and the page looked as if the button
+  // had done nothing (QA 2026-12-19).
+  bool _starting = false;
+
+  @override
+  Widget build(BuildContext context) {
     final yearsAsync = ref.watch(academicYearsProvider);
     final currentAsync = ref.watch(currentAcademicYearProvider);
 
@@ -45,6 +56,17 @@ class AdminAcademicYearScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(academicYearsProvider),
         ),
         data: (years) {
+          // Not knowing the current year isn't having none: this offered
+          // "Start First Academic Year" to a school that had one.
+          if (!currentAsync.hasValue) {
+            return currentAsync.hasError
+                ? ErrorView(
+                    error: currentAsync.error!,
+                    onRetry: () =>
+                        ref.invalidate(currentAcademicYearProvider),
+                  )
+                : const Center(child: CircularProgressIndicator());
+          }
           final current = currentAsync.valueOrNull;
           final previous = years.where((y) => y['is_current'] == false).toList();
 
@@ -71,15 +93,22 @@ class AdminAcademicYearScreen extends ConsumerWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14)),
                   ),
-                  icon: const Icon(Icons.celebration_outlined),
+                  icon: _starting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.celebration_outlined),
                   label: Text(
-                    current == null
+                    _starting
+                        ? 'Starting the new year…'
+                        : current == null
                         ? 'Start First Academic Year'
                         : 'Start New Academic Year',
                     style: const TextStyle(
                         fontSize: 15, fontWeight: FontWeight.bold),
                   ),
-                  onPressed: () =>
+                  onPressed: _starting ? null : () =>
                       _confirmNewYear(context, ref, current == null,
                           currentId: current?['id'] as int?,
                           currentLabel: current?['year_label'] as String?,
@@ -158,8 +187,9 @@ class AdminAcademicYearScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !context.mounted || _starting) return;
 
+    setState(() => _starting = true);
     try {
       final api = ref.read(apiClientProvider);
       final started = isFirst
@@ -187,6 +217,8 @@ class AdminAcademicYearScreen extends ConsumerWidget {
               backgroundColor: AppColors.error),
         );
       }
+    } finally {
+      if (mounted) setState(() => _starting = false);
     }
   }
 }

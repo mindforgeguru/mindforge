@@ -144,6 +144,20 @@ Future<void> _pumpAt(WidgetTester tester, Size size,
 }
 
 void main() {
+  // The wide layout swapped the app bar for the side nav, tabs and all: on the
+  // web a parent had no way to the school's bank details (QA 2026-12-19).
+  for (final size in const [Size(1024, 768), Size(1440, 900)]) {
+    testWidgets('Pay can be reached on a ${size.width.toInt()} px wide screen',
+        (tester) async {
+      await _pumpAt(tester, size);
+      await tester.tap(find.text('Pay'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('hansal@hdfc', findRichText: true),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   final variants = <String, Map<String, dynamic>? Function()>{
     'real data': () => null,
     'every fee + payment history': _fuller,
