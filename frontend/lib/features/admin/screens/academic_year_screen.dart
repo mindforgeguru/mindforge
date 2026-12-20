@@ -189,6 +189,7 @@ class _AdminAcademicYearScreenState
 
     if (confirmed != true || !context.mounted || _starting) return;
 
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _starting = true);
     try {
       final api = ref.read(apiClientProvider);
@@ -196,8 +197,7 @@ class _AdminAcademicYearScreenState
           ? await api.initAcademicYear()
           : await api.startNewAcademicYear(expectedYearId: currentId);
       final startedLabel = started['year_label'] as String?;
-      ref.invalidate(academicYearsProvider);
-      ref.invalidate(currentAcademicYearProvider);
+      academicYearChanged(container);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

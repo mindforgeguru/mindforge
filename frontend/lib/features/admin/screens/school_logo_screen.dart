@@ -39,6 +39,14 @@ class _AdminSchoolLogoScreenState extends ConsumerState<AdminSchoolLogoScreen> {
       message: 'This logo will be shown across the app above the MindForge '
           'logo. Is this the image you want to use?',
       confirmLabel: 'Upload',
+      // It asked "is this the image?" without showing it.
+      preview: Image.memory(
+        picked.bytes,
+        height: 140,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) =>
+            const Text("This file can't be shown. It may not be an image."),
+      ),
     );
     if (!ok || !mounted) return;
 

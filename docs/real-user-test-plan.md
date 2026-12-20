@@ -4452,3 +4452,27 @@ student can't sign in.
 
 Not tried: oversized logo and profile photos (same server check), and the
 "Discard" question in a browser outside Edit user.
+
+### 2026-12-20 — Logo, reports, feedback and closing the year
+
+Temp school, in a browser. Fixed:
+
+- **Reports, student ledger:** a grade with no fee set showed "Paid" in green,
+  and an overpaid student "Paid" instead of a refund due. It now uses the
+  Payments page's words.
+- **Report PDFs:** the line under the school's name cut through the letters,
+  and a long name overlapped itself.
+- **School logo:** "Is this the image you want to use?" didn't show the image.
+- **Closing the year:** Users and Teachers could go on listing last year's
+  people until refreshed by hand.
+- **Owner's problem reports** now show the app version, as the admin's do.
+- Clearer empty messages on Users, Reports (no students yet) and Feedback
+  (no open reports).
+
+Checked and fine: oversized profile photo and logo are refused with the 5 MB
+limit; "Discard changes?" in broadcast, homework and report a problem; a report
+reaches the admin's Feedback; pending fees, ledger, attendance and marks PDFs
+agree with the screens; the Close Year warning matches the pending fees total.
+
+Not tried in a browser: "Discard changes?" in edit question and old paper
+details; the owner's report list; the refund wording (unit test only).

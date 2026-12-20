@@ -22,16 +22,6 @@ import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import 'package:mindforge/core/utils/unsaved_guard.dart';
 
-/// Everything that lists people or is worked out from them. Payments, Reports
-/// and Teachers kept a removed student or the old grade's fee until a manual
-/// refresh (QA 2026-12-19).
-void _usersChanged(ProviderContainer container) {
-  container.invalidate(pendingUsersProvider);
-  container.invalidate(allUsersProvider);
-  container.invalidate(adminTeachersProvider);
-  container.invalidate(feeSummariesProvider);
-}
-
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key});
 
@@ -354,7 +344,7 @@ class _PendingUserTileState extends ConsumerState<_PendingUserTile> {
       // already handled) showed nothing at all.
       message = apiErrorMessage(e);
     }
-    _usersChanged(container);
+    usersChanged(container);
     // Once approved it stays off: this card shows until the list reloads, and a
     // second tap would answer "already approved".
     if (mounted && !ok) setState(() => _approving = false);
@@ -1237,8 +1227,9 @@ class _ActiveUsersTabState extends ConsumerState<_ActiveUsersTab> {
                           size: 56, color: AppColors.textMuted),
                       const SizedBox(height: 12),
                       Text(
+                        // "All Grades" already lists everyone.
                         _needsGrade && _selectedGrade == null
-                            ? 'Select a grade to view ${_selectedRole}s.'
+                            ? 'No ${_selectedRole}s yet.'
                             : 'No ${_selectedRole}s found.',
                         style: const TextStyle(
                             color: AppColors.textSecondary),
@@ -1381,7 +1372,7 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
     try {
       final api = ref.read(apiClientProvider);
       await api.setUserActive(widget.user.id, newValue);
-      _usersChanged(container);
+      usersChanged(container);
       if (!mounted) return;
       setState(() => _isActive = newValue);
       if (mounted) {
@@ -1434,7 +1425,7 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
           if (parentId != null && parentNewName != null && parentNewName.isNotEmpty) {
             await api.editUser(parentId, {'username': parentNewName});
           }
-          _usersChanged(container);
+          usersChanged(container);
         },
       ),
     );
@@ -1606,7 +1597,7 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
     } catch (e) {
       message = "Couldn't remove ${widget.user.username}: ${apiErrorMessage(e)}";
     }
-    _usersChanged(container);
+    usersChanged(container);
     messenger.showSnackBar(SnackBar(
       content: Text(message),
       backgroundColor: AppColors.error,

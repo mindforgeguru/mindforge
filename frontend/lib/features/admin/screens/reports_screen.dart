@@ -15,6 +15,7 @@ import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/currency.dart';
+import '../../../core/utils/fee_totals.dart';
 import '../../../core/utils/menu_value.dart';
 import '../../../core/utils/year_options.dart';
 
@@ -390,6 +391,10 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                       context: context,
                       child: DropdownButton<int>(
                         value: gradeShown,
+                        // Shown while the menu is empty, e.g. a new year.
+                        disabledHint: Text('No students in this year yet',
+                            style: GoogleFonts.poppins(
+                                fontSize: _sp(context, 13))),
                         hint: Text('Select grade',
                             style: GoogleFonts.poppins(
                                 fontSize: _sp(context, 13))),
@@ -446,16 +451,15 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          (s['balance_due'] as num) > 0
-                                              ? 'Due: ${formatInr(s['balance_due'] as num)}'
-                                              : 'Paid',
+                                          feeStatusLabel(s),
                                           style: GoogleFonts.poppins(
                                             fontSize: _sp(context, 10),
-                                            color:
-                                                (s['balance_due'] as num) >
-                                                        0
-                                                    ? AppColors.error
-                                                    : AppColors.success,
+                                            color: switch (feeStatusLabel(s)) {
+                                              'Paid' => AppColors.success,
+                                              'No fee set' =>
+                                                AppColors.textSecondary,
+                                              _ => AppColors.error,
+                                            },
                                           ),
                                         ),
                                       ],
@@ -498,6 +502,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                           total: total,
                           paid: paid,
                           balance: balance,
+                          refund: (student['refund_due'] as num?)?.toDouble() ?? 0,
                         );
                       }),
                       SizedBox(height: _sp(context, 12)),
@@ -578,11 +583,15 @@ class _BalanceCard extends StatelessWidget {
   final double total;
   final double paid;
   final double balance;
+  final double refund;
   const _BalanceCard(
       {required this.context,
       required this.total,
       required this.paid,
-      required this.balance});
+      required this.balance,
+      this.refund = 0});
+
+  bool get _noFee => total <= 0;
 
   @override
   Widget build(BuildContext ctx) {
@@ -593,9 +602,11 @@ class _BalanceCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-            color: balance > 0
-                ? AppColors.error.withValues(alpha: 0.3)
-                : AppColors.success.withValues(alpha: 0.3)),
+            color: _noFee
+                ? AppColors.divider
+                : balance > 0 || refund > 0
+                    ? AppColors.error.withValues(alpha: 0.3)
+                    : AppColors.success.withValues(alpha: 0.3)),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -604,7 +615,7 @@ class _BalanceCard extends StatelessWidget {
                 child: _StatCell(
                     context: context,
                     label: 'Total Fee',
-                    value: formatInr(total))),
+                    value: _noFee ? 'Not set' : formatInr(total))),
             VerticalDivider(
                 color: Colors.grey.withValues(alpha: 0.3), width: 1),
             Expanded(
@@ -618,10 +629,15 @@ class _BalanceCard extends StatelessWidget {
             Expanded(
                 child: _StatCell(
                     context: context,
-                    label: 'Balance',
-                    value: formatInr(balance),
-                    color:
-                        balance > 0 ? AppColors.error : AppColors.success)),
+                    label: refund > 0 && !_noFee ? 'Refund due' : 'Balance',
+                    value: _noFee
+                        ? '—'
+                        : formatInr(refund > 0 ? refund : balance),
+                    color: _noFee
+                        ? AppColors.textSecondary
+                        : balance > 0 || refund > 0
+                            ? AppColors.error
+                            : AppColors.success)),
           ],
         ),
       ),

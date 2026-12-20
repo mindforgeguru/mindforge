@@ -63,6 +63,7 @@ class _AdminFeedbackScreenState extends ConsumerState<AdminFeedbackScreen> {
               PopupMenuItem(value: true, child: Text('Open only')),
               PopupMenuItem(value: false, child: Text('Show all')),
             ],
+            tooltip: 'Filter',
             icon: const Icon(Icons.filter_list),
           ),
         ],
@@ -78,9 +79,12 @@ class _AdminFeedbackScreenState extends ConsumerState<AdminFeedbackScreen> {
           data: (reports) {
             if (reports.isEmpty) {
               return ListView(
-                children: const [
-                  SizedBox(height: 120),
-                  Center(child: Text('No feedback reports.')),
+                children: [
+                  const SizedBox(height: 120),
+                  Center(
+                      child: Text(_onlyOpen
+                          ? 'No open reports.'
+                          : 'No feedback reports.')),
                 ],
               );
             }

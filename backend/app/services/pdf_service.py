@@ -269,6 +269,9 @@ def _get_styles() -> dict:
             "brand_title",
             parent=base["Title"],
             fontSize=24,
+            # Inherited a smaller line height: the rule below cut through the
+            # letters' tails and a name on two lines overlapped itself.
+            leading=30,
             fontName=_BOLD,
             textColor=BRAND_PURPLE,
             spaceAfter=2,
@@ -287,6 +290,7 @@ def _get_styles() -> dict:
             "test_title",
             parent=base["Heading1"],
             fontSize=16,
+            leading=20,
             fontName=_BOLD,
             textColor=BRAND_BLUE,
             spaceAfter=4,

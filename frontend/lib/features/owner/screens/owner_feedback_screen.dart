@@ -159,7 +159,11 @@ class _OwnerFeedbackScreenState extends ConsumerState<OwnerFeedbackScreen> {
                 ]),
                 const SizedBox(height: 2),
                 Text(
-                  [who, if ((r['route'] as String?)?.isNotEmpty ?? false) r['route'], _when(r['created_at'] as String?)]
+                  [who, if ((r['route'] as String?)?.isNotEmpty ?? false) r['route'],
+                    // Which build to look at; only the school's admin saw it.
+                    if ((r['app_version'] as String?)?.isNotEmpty ?? false)
+                      'v${r['app_version']}',
+                    _when(r['created_at'] as String?)]
                       .where((s) => s.toString().isNotEmpty)
                       .join('  ·  '),
                   style: GoogleFonts.poppins(

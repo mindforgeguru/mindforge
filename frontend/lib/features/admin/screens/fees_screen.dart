@@ -1528,6 +1528,7 @@ class _FeeStructureTileState extends ConsumerState<_FeeStructureTile> {
       await api.deleteFeeStructure(widget.structure.id);
       ref.invalidate(feeStructuresProvider);
       ref.invalidate(feeSummariesProvider);
+      ref.invalidate(adminSetupStatusProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Fee structure deleted.'),

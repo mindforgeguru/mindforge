@@ -75,16 +75,13 @@ class SetupRoadCard extends ConsumerWidget {
           'This cannot be undone. Continue?',
       confirmLabel: 'Close Year',
     );
-    if (!ok) return;
+    if (!ok || !context.mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       final started = await ref.read(apiClientProvider)
           .startNewAcademicYear(expectedYearId: year?['id'] as int?);
       final startedLabel = started['year_label'] as String?;
-      ref.invalidate(academicYearsProvider);
-      ref.invalidate(currentAcademicYearProvider);
-      ref.invalidate(timetableConfigProvider);
-      ref.invalidate(pendingUsersProvider);
-      ref.invalidate(adminSetupStatusProvider);
+      academicYearChanged(container);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(startedLabel != null

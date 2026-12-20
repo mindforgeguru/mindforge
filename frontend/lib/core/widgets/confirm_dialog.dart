@@ -15,13 +15,21 @@ Future<bool> showConfirmDialog(
   required String message,
   String confirmLabel = 'OK',
   String cancelLabel = 'Cancel',
+  Widget? preview,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
     useRootNavigator: false,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: Text(message),
+      content: preview == null
+          ? Text(message)
+          : SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [preview, const SizedBox(height: 16), Text(message)],
+              ),
+            ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),

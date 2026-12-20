@@ -103,6 +103,27 @@ final currentAcademicYearProvider =
       .timeout(const Duration(seconds: 20));
 });
 
+/// Everything that lists people or is worked out from them. Payments, Reports
+/// and Teachers kept a removed student or the old grade's fee until a manual
+/// refresh (QA 2026-12-19).
+void usersChanged(ProviderContainer container) {
+  container.invalidate(pendingUsersProvider);
+  container.invalidate(allUsersProvider);
+  container.invalidate(adminTeachersProvider);
+  container.invalidate(feeSummariesProvider);
+}
+
+/// After a year starts or closes: everyone is removed and the timetable is
+/// cleared, but Users and Teachers went on listing last year's people.
+void academicYearChanged(ProviderContainer container) {
+  usersChanged(container);
+  container.invalidate(academicYearsProvider);
+  container.invalidate(currentAcademicYearProvider);
+  container.invalidate(timetableConfigProvider);
+  container.invalidate(feeStructuresProvider);
+  container.invalidate(adminSetupStatusProvider);
+}
+
 /// One-time school setup progress, derived from the existing providers. The
 /// five bootstrapping tasks must be finished in order — academic year →
 /// timetable → fees → bank/payment → logo — before the admin dashboard unlocks.
