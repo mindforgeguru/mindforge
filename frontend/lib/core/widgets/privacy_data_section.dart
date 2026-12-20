@@ -100,7 +100,9 @@ class PrivacyDataSection extends ConsumerWidget {
     } on DioMultiChildException catch (e) {
       // Server rejected because the parent has more than one linked student.
       messenger.showSnackBar(
-        SnackBar(content: Text(e.message)),
+        // Four sentences: gone before they could be read at the usual 4 s.
+        SnackBar(
+            content: Text(e.message), duration: const Duration(seconds: 12)),
       );
       return;
     } catch (e) {
@@ -114,6 +116,11 @@ class PrivacyDataSection extends ConsumerWidget {
     }
     // Clear local state — logout() handles tokens, storage, ws, FCM.
     await ref.read(authProvider.notifier).logout();
+    if (messenger.mounted) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Your account has been deleted.')),
+      );
+    }
   }
 }
 

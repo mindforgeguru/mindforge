@@ -8,22 +8,23 @@ import 'package:flutter/material.dart';
 /// A screen registers a check while it is open; the nav widgets ask it first.
 typedef LeaveCheck = Future<bool> Function();
 
-LeaveCheck? _check;
+/// Innermost last. A pop-up form registers its own check over its screen's; with
+/// room for only one, closing the pop-up left the screen unguarded (2026-12-20).
+final List<LeaveCheck> _checks = [];
 
-/// Register [check] (or clear with null). Only the screen that set it should
-/// clear it, so pass the same function to [clearUnsavedCheck].
-void setUnsavedCheck(LeaveCheck check) => _check = check;
+/// Register [check]. Only the screen that set it should clear it, so pass the
+/// same function to [clearUnsavedCheck].
+void setUnsavedCheck(LeaveCheck check) => _checks.add(check);
 
-void clearUnsavedCheck(LeaveCheck check) {
-  // Two reads of one method are equal, not identical, so `identical` never
-  // matched and a closed screen's check was left behind.
-  if (_check == check) _check = null;
-}
+// Two reads of one method are equal, not identical; `remove` compares with ==.
+void clearUnsavedCheck(LeaveCheck check) => _checks.remove(check);
 
 /// True when navigation may go ahead (nothing unsaved, or the user agreed).
 Future<bool> mayLeave() async {
-  final check = _check;
-  return check == null ? true : await check();
+  for (final check in _checks.reversed.toList()) {
+    if (!await check()) return false;
+  }
+  return true;
 }
 
 /// Guard for a screen (or sheet) that edits locally until the user saves.

@@ -35,6 +35,7 @@ class _FakeApiClient extends Fake implements ApiClient {
           'name': 'Greenwood Academy',
           'slug': 'greenwood-academy',
           'is_active': true,
+          'contact_email': 'head@greenwood.test',
           'admin_count': 1,
           'teacher_count': 0,
           'student_count': 0,
@@ -53,6 +54,18 @@ class _FakeApiClient extends Fake implements ApiClient {
     createSchoolCalls++;
     if (createSchoolError != null) throw createSchoolError!;
     return {'id': 8, 'name': name};
+  }
+
+  Map<String, String?>? saved;
+
+  @override
+  Future<Map<String, dynamic>> updateSchool(int schoolId,
+      {bool? isActive,
+      String? name,
+      String? contactEmail,
+      String? contactPhone}) async {
+    saved = {'name': name, 'email': contactEmail, 'phone': contactPhone};
+    return {};
   }
 
   @override
@@ -128,6 +141,23 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(_inDialog(find.text('School name is required.')), findsOneWidget);
     });
+  });
+
+  testWidgets('a school shows its contact, and Edit corrects or clears it',
+      (tester) async {
+    final api = await _pump(tester);
+    expect(find.text('head@greenwood.test'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Edit school'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        _inDialog(find.byType(TextField)).at(0), 'Greenwood High');
+    await tester.enterText(_inDialog(find.byType(TextField)).at(1), '');
+    await tester.tap(_inDialog(find.text('Save')));
+    await tester.pumpAndSettle();
+
+    expect(api.saved, {'name': 'Greenwood High', 'email': '', 'phone': ''});
+    expect(find.text('School saved.'), findsOneWidget);
   });
 
   group('Add Admin', () {

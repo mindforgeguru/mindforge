@@ -15,6 +15,7 @@ would cost real time and buy nothing.
 
 import hashlib
 import hmac
+import re
 import secrets
 from typing import List, Optional, Tuple
 
@@ -28,10 +29,13 @@ _GROUPS = 3
 
 
 def _normalise(code) -> Optional[str]:
-    """Upper-case, strip surrounding space. None if it isn't a string."""
+    """The code as it was issued (ABCD-EFGH-JKMN), however it was typed: lower
+    case, spaces for dashes or no dashes at all (a correct code without its
+    dashes was refused, QA 2026-12-20). None if it isn't a string."""
     if not isinstance(code, str):
         return None
-    return code.strip().upper()
+    chars = re.sub(r"[\s\-\u2010-\u2015]", "", code).upper()
+    return "-".join(chars[i:i + _GROUP_LEN] for i in range(0, len(chars), _GROUP_LEN))
 
 
 def hash_recovery_code(code: str) -> str:

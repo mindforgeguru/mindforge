@@ -47,7 +47,7 @@ def test_a_fresh_code_turns_it_off():
 
 def test_a_wrong_code_counts_towards_the_lockout():
     result, user, redis = _call({"code": "000000", "recovery_code": None}, step=None)
-    assert isinstance(result, HTTPException) and result.status_code == 401
+    assert isinstance(result, HTTPException) and result.status_code == 400
     assert user.mfa_enabled is True
     redis.record_failed_login.assert_awaited_once_with(7, "1.2.3.4")
 

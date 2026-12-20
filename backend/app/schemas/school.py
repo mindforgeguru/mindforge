@@ -9,7 +9,7 @@ from pydantic import BaseModel, field_validator
 from app.core.username_identity import clean_username, has_hidden_characters
 from app.schemas.bounds import Text
 
-from app.schemas.user import _validate_strong_mpin
+from app.schemas.user import _check_email, _check_phone, _validate_strong_mpin
 
 
 def _clean_school_name(v: str) -> str:
@@ -75,6 +75,18 @@ class SchoolCreate(BaseModel):
     def validate_name(cls, v: str) -> str:
         return _clean_school_name(v)
 
+    # "not an email" was saved and shown nowhere (QA 2026-12-20). Blank is kept
+    # as "" so an edit can clear it.
+    @field_validator("contact_email")
+    @classmethod
+    def validate_contact_email(cls, v: Optional[str]) -> Optional[str]:
+        return v if v is None else _check_email(v)
+
+    @field_validator("contact_phone")
+    @classmethod
+    def validate_contact_phone(cls, v: Optional[str]) -> Optional[str]:
+        return v if v is None else _check_phone(v)
+
     @field_validator("slug")
     @classmethod
     def validate_slug(cls, v: Optional[str]) -> Optional[str]:
@@ -106,6 +118,16 @@ class SchoolUpdate(BaseModel):
         if v is None:
             return v
         return _clean_school_name(v)
+
+    @field_validator("contact_email")
+    @classmethod
+    def validate_contact_email(cls, v: Optional[str]) -> Optional[str]:
+        return v if v is None else _check_email(v)
+
+    @field_validator("contact_phone")
+    @classmethod
+    def validate_contact_phone(cls, v: Optional[str]) -> Optional[str]:
+        return v if v is None else _check_phone(v)
 
 
 class SchoolAdminCreate(BaseModel):

@@ -108,3 +108,15 @@ class TestHashing:
 
     def test_hash_normalises_the_same_way_consumption_does(self):
         assert hash_recovery_code(" abcd-efgh-jkmn ") == hash_recovery_code("ABCD-EFGH-JKMN")
+
+
+@pytest.mark.parametrize("typed", ["{c}", " {c} ", "{low}", "{bare}", "{spaced}"])
+def test_a_code_works_however_it_is_typed(typed):
+    """Without its dashes a correct code was refused (QA 2026-12-20)."""
+    plain, hashed = generate_recovery_codes()
+    c = plain[0]
+    entry = typed.format(c=c, low=c.lower(), bare=c.replace("-", "").lower(),
+                         spaced=c.replace("-", " "))
+    ok, left = consume_recovery_code(entry, hashed)
+    assert ok and len(left) == len(hashed) - 1
+    assert not consume_recovery_code(entry, left)[0]

@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/security/screen_security.dart';
+import '../../../core/utils/api_error.dart';
+import '../../../core/utils/unsaved_guard.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/qr_view.dart';
 
 /// Turn two-factor authentication on or off.
@@ -42,11 +45,13 @@ class _MfaSetupScreenState extends ConsumerState<MfaSetupScreen>
   @override
   void initState() {
     super.initState();
+    setUnsavedCheck(_mayLeave); // the admin's nav bars ask too
     _refreshStatus();
   }
 
   @override
   void dispose() {
+    clearUnsavedCheck(_mayLeave);
     _codeController.dispose();
     super.dispose();
   }
@@ -143,9 +148,9 @@ class _MfaSetupScreenState extends ConsumerState<MfaSetupScreen>
 
     setState(() { _busy = true; _error = null; });
     try {
-      // A recovery code carries a dash; a TOTP code is six digits. Sending the
-      // right field means someone falling back to a printed code still works.
-      final isRecovery = code.contains('-');
+      // Six digits is an authenticator code; anything else is a recovery code,
+      // also when it was typed without its dashes.
+      final isRecovery = !RegExp(r'^\d{6}$').hasMatch(code);
       await _api.mfaDisable(
         mpin: mpin,
         code: isRecovery ? null : code,
@@ -155,14 +160,41 @@ class _MfaSetupScreenState extends ConsumerState<MfaSetupScreen>
       setState(() { _stage = _Stage.off; _secret = null; _uri = null; });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'That MPIN or code was not accepted.');
+      // The server says which of the two was wrong, or that the account is
+      // locked after too many tries.
+      setState(() => _error = apiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  /// The recovery codes are never shown again, and Back threw them away without
+  /// a word (QA 2026-12-20).
+  Future<bool> _mayLeave() async {
+    if (_stage != _Stage.showingCodes || !mounted) return true;
+    return showConfirmDialog(
+      context,
+      title: 'Have you saved your recovery codes?',
+      message: 'They are shown only this once. Without them, losing your phone '
+          'means losing access to this account.',
+      confirmLabel: "I've saved them",
+      cancelLabel: 'Go back',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _stage != _Stage.showingCodes,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await _mayLeave() && mounted) Navigator.of(this.context).pop();
+      },
+      child: _page(context),
+    );
+  }
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Two-factor authentication')),
       body: SafeArea(
@@ -256,7 +288,13 @@ class _MfaSetupScreenState extends ConsumerState<MfaSetupScreen>
             TextButton(
               // Nothing to undo on the server: setup issues a secret but leaves
               // MFA off until a code is confirmed, so walking away here is safe.
-              onPressed: _busy ? null : () => setState(() => _stage = _Stage.off),
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                        _stage = _Stage.off;
+                        _error = null;
+                        _codeController.clear();
+                      }),
               child: const Text('Cancel'),
             ),
           ]),
@@ -405,6 +443,18 @@ class _DisableTwoFactorDialog extends StatefulWidget {
 class _DisableTwoFactorDialogState extends State<_DisableTwoFactorDialog> {
   final _mpin = TextEditingController();
   final _code = TextEditingController();
+  String? _error;
+
+  // A blank or short entry went to the server and counted as a wrong try.
+  void _submit() {
+    final mpin = _mpin.text.trim();
+    final code = _code.text.trim();
+    if (mpin.length != 6 || code.length < 6) {
+      setState(() => _error = 'Enter your 6-digit MPIN and a code.');
+      return;
+    }
+    Navigator.of(context).pop((mpin: mpin, code: code));
+  }
 
   @override
   void dispose() {
@@ -429,18 +479,28 @@ class _DisableTwoFactorDialogState extends State<_DisableTwoFactorDialog> {
           TextField(
             controller: _mpin,
             obscureText: true,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
-              labelText: 'Your MPIN', border: OutlineInputBorder()),
+              labelText: 'Your MPIN', counterText: '', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _code,
-            keyboardType: TextInputType.number,
+            // Recovery codes have letters, which a number keyboard can't type.
+            keyboardType: TextInputType.visiblePassword,
+            autocorrect: false,
             decoration: const InputDecoration(
               labelText: '6-digit code (or a recovery code)',
               border: OutlineInputBorder()),
+            onSubmitted: (_) => _submit(),
           ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
         ],
       ),
       actions: [
@@ -449,9 +509,7 @@ class _DisableTwoFactorDialogState extends State<_DisableTwoFactorDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          onPressed: () => Navigator.of(context).pop(
-            (mpin: _mpin.text.trim(), code: _code.text.trim()),
-          ),
+          onPressed: _submit,
           child: const Text('Turn off'),
         ),
       ],

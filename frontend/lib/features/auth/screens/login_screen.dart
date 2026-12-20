@@ -1840,6 +1840,8 @@ class _SecondFactorDialogState extends State<_SecondFactorDialog> {
         ],
       ),
       actionsPadding: const EdgeInsets.fromLTRB(22, 10, 22, 18),
+      // The two keys stack here; without this they touch.
+      actionsOverflowButtonSpacing: 5,
       actions: [
         _OutlineKey(
           label: 'Cancel',

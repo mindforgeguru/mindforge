@@ -236,6 +236,14 @@ class ApiClient {
               return handler.next(error);
             }
 
+            // Still refused with a token issued a moment ago: the server means
+            // this request, not the session. The re-send below comes back
+            // through here, and without this stop it looped (refresh, re-send)
+            // until the server's lockout ended it (QA 2026-12-20).
+            if (error.requestOptions.extra['_retriedAfterRefresh'] == true) {
+              return handler.next(error);
+            }
+
             // Don't retry the refresh endpoint, the login endpoint, or
             // requests that explicitly opted out.
             if (error.requestOptions.path.contains('/auth/refresh') ||
@@ -259,6 +267,7 @@ class ApiClient {
             if (newToken != null) {
               final retryOptions = error.requestOptions;
               retryOptions.headers['Authorization'] = 'Bearer $newToken';
+              retryOptions.extra['_retriedAfterRefresh'] = true;
               try {
                 final response =
                     await _dio.fetch(_withFreshBody(retryOptions));
@@ -431,10 +440,16 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> updateSchool(int schoolId,
-      {bool? isActive, String? name}) async {
+      {bool? isActive,
+      String? name,
+      String? contactEmail,
+      String? contactPhone}) async {
     final res = await _dio.patch('/owner/schools/$schoolId', data: {
       if (isActive != null) 'is_active': isActive,
       if (name != null) 'name': name,
+      // Sent even when blank: that clears it.
+      if (contactEmail != null) 'contact_email': contactEmail,
+      if (contactPhone != null) 'contact_phone': contactPhone,
     });
     return res.data as Map<String, dynamic>;
   }
@@ -535,7 +550,9 @@ class ApiClient {
         data: _cachedRefreshToken != null
             ? {'refresh_token': _cachedRefreshToken}
             : null,
-        options: Options(extra: {'_skipRefresh': true}),
+        // Goes through the normal refresh. Opted out of it, a tap after an
+        // idle hour got a 401 and only signed the user out: they believed the
+        // account was deleted and it wasn't (QA 2026-12-20).
       );
     } on DioException catch (e) {
       if (e.response?.statusCode == 409) {

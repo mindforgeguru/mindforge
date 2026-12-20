@@ -35,7 +35,9 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      // Keep the list up while refreshing: the spinner replaced it and lost
+      // the owner's place after every action.
+      _loading = _schools.isEmpty;
       _error = null;
     });
     try {
@@ -108,7 +110,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        onPressed: _showAddSchool,
+        onPressed: () => _showSchoolForm(),
         icon: const Icon(Icons.add),
         label: Text('Add School', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
       ),
@@ -154,6 +156,10 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
 
   Widget _schoolCard(Map<String, dynamic> s) {
     final active = s['is_active'] == true;
+    final contact = [s['contact_email'], s['contact_phone']]
+        .whereType<String>()
+        .where((v) => v.isNotEmpty)
+        .join(' · ');
     final counts = [
       ('Admins', s['admin_count']),
       ('Teachers', s['teacher_count']),
@@ -184,8 +190,17 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                     Text(s['slug'] ?? '',
                         style: GoogleFonts.poppins(
                             fontSize: 12, color: AppColors.textSecondary)),
+                    if (contact.isNotEmpty)
+                      Text(contact,
+                          style: GoogleFonts.poppins(
+                              fontSize: 12, color: AppColors.textSecondary)),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Edit school',
+                onPressed: () => _showSchoolForm(s),
+                icon: const Icon(Icons.edit_outlined, size: 18),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -266,33 +281,42 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
     }
   }
 
-  Future<void> _showAddSchool() async {
-    final nameCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
+  /// Add a school, or with [school] correct one's name and contact details.
+  Future<void> _showSchoolForm([Map<String, dynamic>? school]) async {
+    final nameCtrl = TextEditingController(text: school?['name'] as String?);
+    final emailCtrl = TextEditingController(text: school?['contact_email'] as String?);
+    final phoneCtrl = TextEditingController(text: school?['contact_phone'] as String?);
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false, // a tap outside lost what was typed
       builder: (ctx) => _SubmitDialog(
-        title: Text('Add School', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+        title: Text(school == null ? 'Add School' : 'Edit school',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+        submitLabel: school == null ? 'Create' : 'Save',
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'School name *'), inputFormatters: const [CodePointLimit(200)]),
             const SizedBox(height: 8),
-            TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Contact email'), inputFormatters: [LengthLimitingTextInputFormatter(255)]),
+            TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: const InputDecoration(labelText: 'Contact email'), inputFormatters: [LengthLimitingTextInputFormatter(255)]),
             const SizedBox(height: 8),
-            TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Contact phone'), inputFormatters: [LengthLimitingTextInputFormatter(20)]),
+            TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact phone'), inputFormatters: [LengthLimitingTextInputFormatter(20)]),
           ],
         ),
         onSubmit: () async {
           if (nameCtrl.text.trim().isEmpty) return 'School name is required.';
           try {
-            await ref.read(apiClientProvider).createSchool(
-                  name: nameCtrl.text.trim(),
-                  contactEmail: emailCtrl.text.trim(),
-                  contactPhone: phoneCtrl.text.trim(),
-                );
+            final api = ref.read(apiClientProvider);
+            final name = nameCtrl.text.trim();
+            final email = emailCtrl.text.trim();
+            final phone = phoneCtrl.text.trim();
+            if (school == null) {
+              await api.createSchool(
+                  name: name, contactEmail: email, contactPhone: phone);
+            } else {
+              await api.updateSchool(school['id'] as int,
+                  name: name, contactEmail: email, contactPhone: phone);
+            }
             return null;
           } catch (e) {
             return _msg(e);
@@ -301,13 +325,14 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       ),
     );
     if (ok != true) return;
-    _snack('School created.');
+    _snack(school == null ? 'School created.' : 'School saved.');
     await _load();
   }
 
   Future<void> _showAddAdmin(Map<String, dynamic> s) async {
     final userCtrl = TextEditingController();
     final mpinCtrl = TextEditingController();
+    var hideMpin = true;
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false, // a tap outside lost what was typed
@@ -323,13 +348,27 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s')), const CodePointLimit(100)],
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: mpinCtrl,
-              decoration: const InputDecoration(labelText: '6-digit MPIN *', counterText: ''),
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              obscureText: true,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            // The owner passes this MPIN on, so a typo they can't see locks the
+            // new admin out.
+            StatefulBuilder(
+              builder: (_, setField) => TextField(
+                controller: mpinCtrl,
+                decoration: InputDecoration(
+                  labelText: '6-digit MPIN *',
+                  counterText: '',
+                  suffixIcon: IconButton(
+                    tooltip: hideMpin ? 'Show MPIN' : 'Hide MPIN',
+                    onPressed: () => setField(() => hideMpin = !hideMpin),
+                    icon: Icon(hideMpin
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined),
+                  ),
+                ),
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                obscureText: hideMpin,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              ),
             ),
           ],
         ),
@@ -363,11 +402,13 @@ class _SubmitDialog extends StatefulWidget {
   final Widget title;
   final Widget content;
   final Future<String?> Function() onSubmit;
+  final String submitLabel;
 
   const _SubmitDialog({
     required this.title,
     required this.content,
     required this.onSubmit,
+    this.submitLabel = 'Create',
   });
 
   @override
@@ -425,7 +466,7 @@ class _SubmitDialogState extends State<_SubmitDialog> {
           child: _busy
               ? const SizedBox(
                   width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Create'),
+              : Text(widget.submitLabel),
         ),
       ],
     );

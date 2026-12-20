@@ -81,6 +81,25 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('Back from the recovery codes asks first', (tester) async {
+      when(() => api.mfaConfirm(any())).thenAnswer((_) async => {
+            'enabled': true,
+            'recovery_codes': ['AAAA-BBBB-CCCC'],
+          });
+      await reachCodeEntry(tester);
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Have you saved your recovery codes?'), findsOneWidget);
+
+      await tester.tap(find.text('Go back'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('AAAA-BBBB-CCCC'), findsOneWidget);
+    });
+
     testWidgets('shows the recovery codes once on success', (tester) async {
       when(() => api.mfaConfirm(any())).thenAnswer((_) async => {
             'enabled': true,
@@ -263,6 +282,23 @@ void main() {
       verify(() => api.mfaDisable(
             mpin: '847362', code: '123456', recoveryCode: null)).called(1);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a blank entry is caught before it counts as a wrong try',
+        (tester) async {
+      await tester.pumpWidget(wrap());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Turn off two-factor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Turn off'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter your 6-digit MPIN and a code.'), findsOneWidget);
+      verifyNever(() => api.mfaDisable(
+            mpin: any(named: 'mpin'),
+            code: any(named: 'code'),
+            recoveryCode: any(named: 'recoveryCode'),
+          ));
     });
   });
 }

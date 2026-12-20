@@ -4476,3 +4476,17 @@ agree with the screens; the Close Year warning matches the pending fees total.
 
 Not tried in a browser: "Discard changes?" in edit question and old paper
 details; the owner's report list; the refund wording (unit test only).
+
+### 2026-12-20: owner's pages, own account, unsaved tests
+
+Driven in a browser at 1024x768 with a temporary owner, school, teacher and parent. No AI call.
+
+Fixed:
+- **Delete my account did nothing after an idle hour.** With an expired sign-in the app only signed the person out; the account was still there. It now refreshes the sign-in and deletes, and says so.
+- **One mistyped two-factor code locked the account.** The app re-sent a refused request in a loop, so one tap counted as five wrong tries. A refused request is now sent at most twice, and turning two-factor off answers 400, not 401.
+- **Recovery codes** were refused without their dashes, and Back on the only page that shows them lost them without asking.
+- **Test page:** Back threw away question edits; a class's typed offline marks were also lost by looking at the other tab. Both are kept, and Back asks. Saving a blank question now says why it can't.
+- A pop-up form cleared its screen's own "unsaved changes" check on closing.
+- **Owner:** a school's name and contact can be corrected and are shown; a bad email or phone is refused; the list stays in place while refreshing; the new admin's MPIN can be shown.
+
+Checked, fine: near-duplicate school names, weak MPINs, the parent deletion with one and two children, old paper details, problem reports with version.

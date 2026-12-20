@@ -25,7 +25,18 @@ class TestDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, UnsavedChangesGuard {
+  /// Marks typed on the Grades tab that aren't saved yet.
+  bool _marksTyped = false;
+
+  @override
+  bool get hasUnsavedChanges => _marksTyped || _questionsEdited();
+
+  @override
+  String get unsavedMessage => _marksTyped
+      ? "The marks you entered haven't been saved yet."
+      : "Your changes to the questions haven't been saved yet.";
+
   late final TabController _tabController;
 
   // Local mutable copy of questions (so edits are reflected immediately)
@@ -111,6 +122,7 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
   // ── Save edited questions ────────────────────────────────────────────────────
 
   Future<void> _saveQuestions() async {
+    if (_savingQuestions) return;
     setState(() => _savingQuestions = true);
     try {
       final updated = await ref
@@ -118,6 +130,7 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
           .updateTestQuestions(widget.test.id, _questions);
       ref.invalidate(teacherTestsProvider);
       ref.invalidate(teacherOfflineTestsProvider);
+      if (!mounted) return;
       final newQuestions = (updated['questions'] as List)
           .map((q) => Map<String, dynamic>.from(q as Map))
           .toList();
@@ -145,7 +158,10 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
 
   // ── Edit a single question ───────────────────────────────────────────────────
 
+  // Neither while saving: the server's reply replaces the questions, so a
+  // change made meanwhile would vanish under "Test saved!".
   Future<void> _editQuestion(int index) async {
+    if (_savingQuestions) return;
     final updated = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _EditQuestionDialog(question: _questions[index]),
@@ -160,6 +176,7 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
   // ── Delete a single question ─────────────────────────────────────────────────
 
   void _deleteQuestion(int index) {
+    if (_savingQuestions) return;
     setState(() {
       _questions.removeAt(index);
       // Re-number
@@ -207,7 +224,7 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
     final t = widget.test;
     final hasEdits = _questionsEdited();
 
-    return Scaffold(
+    return guardUnsaved(Scaffold(
       appBar: AppBar(
         title: Text(t.title, overflow: TextOverflow.ellipsis),
         actions: [
@@ -285,11 +302,12 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
                 : _OfflineGradeEntryTab(
                     test: t,
                     onMarksSaved: () => setState(() => _marksSaved = true),
+                    onTyped: (typed) => setState(() => _marksTyped = typed),
                   ),
           ],
         ),
       ),
-    );
+    ));
   }
 
   bool _questionsEdited() {
@@ -950,6 +968,7 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog>
   }
 
   String? _answerError;
+  String? _questionError;
 
   /// Why the MCQ can't be saved, or null. Mirrors the server's check
   /// (backend/app/core/mcq_key.py clean_edited_mcq): a typo like "E" was
@@ -1033,10 +1052,11 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog>
             TextField(
               controller: _questionCtrl,
               maxLines: 4,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Question Text',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
+                errorText: _questionError,
               ),
             ),
             const SizedBox(height: 12),
@@ -1123,7 +1143,11 @@ class _EditQuestionDialogState extends State<_EditQuestionDialog>
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
-                      if (_questionCtrl.text.trim().isEmpty) return;
+                      // Save did nothing at all here, without saying why.
+                      final blank = _questionCtrl.text.trim().isEmpty;
+                      setState(() => _questionError =
+                          blank ? "The question can't be empty." : null);
+                      if (blank) return;
                       if (isMcq) {
                         final problem = _mcqProblem();
                         setState(() => _answerError = problem);
@@ -1363,7 +1387,9 @@ class _SubmissionTile extends StatelessWidget {
 class _OfflineGradeEntryTab extends ConsumerStatefulWidget {
   final TestModel test;
   final VoidCallback? onMarksSaved;
-  const _OfflineGradeEntryTab({required this.test, this.onMarksSaved});
+  final ValueChanged<bool> onTyped;
+  const _OfflineGradeEntryTab(
+      {required this.test, this.onMarksSaved, required this.onTyped});
 
   @override
   ConsumerState<_OfflineGradeEntryTab> createState() =>
@@ -1371,9 +1397,22 @@ class _OfflineGradeEntryTab extends ConsumerStatefulWidget {
 }
 
 class _OfflineGradeEntryTabState
-    extends ConsumerState<_OfflineGradeEntryTab> {
+    extends ConsumerState<_OfflineGradeEntryTab>
+    with AutomaticKeepAliveClientMixin {
   final Map<int, TextEditingController> _marksCtrls = {};
   bool _saving = false;
+  bool _typed = false;
+
+  // Looking at the questions on the other tab threw the typed marks away.
+  @override
+  bool get wantKeepAlive => true;
+
+  void _checkTyped() {
+    final typed = _marksCtrls.values.any((c) => c.text.isNotEmpty);
+    if (typed == _typed) return;
+    _typed = typed;
+    widget.onTyped(typed);
+  }
 
   @override
   void dispose() {
@@ -1385,6 +1424,7 @@ class _OfflineGradeEntryTabState
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final studentsAsync =
         ref.watch(studentsForTestProvider(
             (grade: widget.test.grade, subject: widget.test.subject)));
@@ -1403,7 +1443,8 @@ class _OfflineGradeEntryTabState
             (grade: widget.test.grade, subject: widget.test.subject)))),
         data: (students) {
           for (final s in students) {
-            _marksCtrls.putIfAbsent(s.id, () => TextEditingController());
+            _marksCtrls.putIfAbsent(
+                s.id, () => TextEditingController()..addListener(_checkTyped));
           }
 
           return ListView(
@@ -1464,10 +1505,15 @@ class _OfflineGradeEntryTabState
                       child: Text('No students found for this grade.')),
                 )
               else ...[
-                ...students.map((s) => _MarkEntryRow(
-                      student: s,
-                      controller: _marksCtrls[s.id]!,
-                      maxMarks: widget.test.totalMarks,
+                // Held still while saving: the save clears every box, also one
+                // typed into after it was sent.
+                ...students.map((s) => FrozenWhileSaving(
+                      saving: _saving,
+                      child: _MarkEntryRow(
+                        student: s,
+                        controller: _marksCtrls[s.id]!,
+                        maxMarks: widget.test.totalMarks,
+                      ),
                     )),
                 const SizedBox(height: 16),
                 // Posting grades is owner-only, like editing (#40).
@@ -1527,6 +1573,7 @@ class _OfflineGradeEntryTabState
           .read(apiClientProvider)
           .saveOfflineGrades(widget.test.id, entries);
       ref.invalidate(testGradesProvider(widget.test.id));
+      if (!mounted) return;
       if ((result['saved'] as num? ?? 0) > 0) widget.onMarksSaved?.call();
       for (final c in _marksCtrls.values) {
         c.clear();

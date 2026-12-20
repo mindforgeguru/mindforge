@@ -48,6 +48,9 @@ class _ExpiredTokenServer implements HttpClientAdapter {
               {'access_token': 'at-new', 'refresh_token': 'rt-new'}, 200);
       }
     }
+    if (options.path.contains('/always-401')) {
+      return _json({'detail': 'Not this one.'}, 401);
+    }
     if (options.headers['Authorization'] == 'Bearer at-new') {
       return _json({'ok': true}, 200);
     }
@@ -83,6 +86,36 @@ void main() {
     expect(res.data, {'ok': true});
     expect(rig.server.refreshCalls, 1);
     expect(rig.client.cachedToken, 'at-new');
+    expect(rig.loggedOut, isEmpty);
+  });
+
+  // One mistyped two-factor code was sent five times (refresh, re-send, refresh…)
+  // and locked the account (QA 2026-12-20).
+  test('a request refused again after the refresh is not sent a third time',
+      () async {
+    final rig = _rig();
+
+    await expectLater(rig.client.dio.post('/always-401', data: {'a': 1}),
+        throwsA(isA<DioException>()));
+
+    expect(
+        rig.server.requests.where((r) => r.path.contains('/always-401')).length,
+        2);
+    expect(rig.server.refreshCalls, 1);
+    expect(rig.loggedOut, isEmpty);
+  });
+
+  // After an idle hour "Delete my account" only signed the user out; the account
+  // was still there (QA 2026-12-20).
+  test('deleting the account with an expired token still deletes it', () async {
+    final rig = _rig();
+
+    await rig.client.deleteMyAccount();
+
+    final sent =
+        rig.server.requests.where((r) => r.path == '/auth/account').toList();
+    expect(sent.length, 2);
+    expect(sent.last.headers['Authorization'], 'Bearer at-new');
     expect(rig.loggedOut, isEmpty);
   });
 

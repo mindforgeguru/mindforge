@@ -1168,9 +1168,12 @@ async def mfa_disable(
     if not current_user.mfa_enabled:
         return {"enabled": False}
 
+    # 400, not 401: the app reads 401 as an expired session, refreshes it and
+    # sends the request again, so one typo counted as several wrong tries and
+    # locked the account (QA 2026-12-20).
     if not await mpin_matches(current_user, payload.mpin, request):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect MPIN.",
+            status_code=status.HTTP_400_BAD_REQUEST, detail="That MPIN is incorrect.",
         )
 
     # Same rules as the code at sign-in (QA 2026-12-12): here a wrong code
@@ -1195,8 +1198,9 @@ async def mfa_disable(
         # Counts towards the lockout, which mpin_matches enforces above.
         await redis_manager.record_failed_login(current_user.id, client_ip(request))
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="A valid authentication code or recovery code is required.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That code wasn't accepted. Enter the current code from your "
+                   "authenticator app, or an unused recovery code.",
         )
 
     current_user.mfa_enabled = False
