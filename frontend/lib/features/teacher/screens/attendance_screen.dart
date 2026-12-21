@@ -9,7 +9,7 @@ import '../../../core/providers/school_grades_provider.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/attendance.dart';
 import '../../../core/models/user.dart';
-import '../../../core/models/timetable.dart';
+import '../utils/your_class.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
@@ -380,29 +380,6 @@ class _LegendDot extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The class attendance should open on: the teacher's period on now, else her
-/// latest one already started today, else her first today. Null when she has
-/// no class today. It opened on the school's first grade and period 1, so a
-/// Grade 9 teacher got "No students to mark" and picked her class by hand
-/// every time (QA 2026-12-21).
-({int grade, int period})? yourPeriodNow(
-    List<TimetableSlotModel> mine, DateTime now) {
-  final today = DateFormat('yyyy-MM-dd').format(now);
-  final slots = mine
-      .where((s) => s.slotDate == today && !s.isHoliday)
-      .toList()
-    ..sort((a, b) => a.periodNumber.compareTo(b.periodNumber));
-  if (slots.isEmpty) return null;
-  final clock =
-      '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-  var pick = slots.first;
-  for (final s in slots) {
-    final start = s.startTime;
-    if (start != null && start.compareTo(clock) <= 0) pick = s;
-  }
-  return (grade: pick.grade, period: pick.periodNumber);
 }
 
 class TeacherAttendanceScreen extends ConsumerStatefulWidget {

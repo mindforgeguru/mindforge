@@ -4575,3 +4575,18 @@ Driven in the web app at 375 px wide, on a temporary school (a Grade 9 teacher, 
 - **Found and fixed: the teacher's marks list didn't say whose mark it was.** The name only showed with a grade chosen, because the app looked it up in that grade's student list. With "All Grades", the default, there was no list, so every card was an anonymous "12.5/80 marks". The server now sends the student's username with each mark (a left join, so a removed student's marks keep showing), and the app falls back to it. A long name is cut off with "…". Live: every card shows its student. `test_teacher_grades_names.py` (fails on the old route) and 2 cases in `teacher_all_grades_test.dart`.
 - **Fine:** teacher home and Tests; the student's home (current period highlighted), Grades (class high and low) and Fees (₹1,25,000 / paid ₹25,000 / due ₹1,00,000).
 - Backend 1,662 (plus the known `test_prod_guard` error); frontend 577, analyze 34.
+
+### 2026-12-21 (9): parent screens; teacher Homework and Timetable at phone width (one fix, three screens)
+
+Driven in the web app at 375 px wide, on a temporary school (a parent with two Grade 9 children, a Grade 9 teacher). No AI credit used.
+
+- **Found and fixed: Homework, "Enter Offline Marks" and the timetable editor opened on the school's first grade.** These are the same as Attendance last round. Homework opened from the teacher's own "Gr. 9" workflow row showed Grade 8 and "No homework assigned yet", and the timetable editor showed Grade 8 with every period "None".
+  - The rule now lives in `teacher/utils/your_class.dart`, shared with Attendance. `yourGrade` gives her class today, else the grade she teaches most this year, else the school's first. Her own pick always wins.
+  - The editor reads it once when the tab opens, so a timetable that loads late can't switch the grade under her edits.
+  - Live: Homework opened on Grade 9 with her four pieces of homework; the editor opened on Grade 9 with her periods filled in.
+  - Tests: `starting_grade_test.dart` gained a Homework case, which fails on the old code (asks for Grade 8); `attendance_opens_on_your_class_test.dart` gained `yourGrade` cases.
+- **Fine, parent:** the child switcher; Fees, Attendance and Grades all follow the chosen child.
+  - Second child: ₹37,500 paid of ₹1,25,000.
+  - Attendance: 1 present day, 7 partial, 85.4% of periods. The database agrees: 41 of 48 periods.
+- **Fine, teacher:** My Timetable (her 3 periods today) and Full Timetable (every grade, "No classes scheduled" for Grade 8).
+- Frontend 579, analyze 34. No backend change.

@@ -16,6 +16,7 @@ import 'package:mindforge/core/theme/app_theme.dart';
 import 'package:mindforge/core/utils/school_time.dart';
 import 'package:mindforge/features/teacher/providers/teacher_provider.dart';
 import 'package:mindforge/features/teacher/screens/attendance_screen.dart';
+import 'package:mindforge/features/teacher/utils/your_class.dart';
 
 class _Api extends Fake implements ApiClient {
   @override
@@ -103,5 +104,12 @@ void main() {
     expect(asked.last.period, 4);
     expect(find.text('Grade 9'), findsWidgets);
     expect(find.text('P4'), findsWidgets);
+  });
+
+  test('her grade: today\'s class, else the one she teaches most', () {
+    expect(yourGrade(mine, now), 10); // P3 of Grade 10 is on now
+    final noClassToday = DateTime(2026, 12, 23, 10);
+    expect(yourGrade(mine, noClassToday), 9); // 2 periods of 9, 1 each else
+    expect(yourGrade(const [], now), isNull);
   });
 }

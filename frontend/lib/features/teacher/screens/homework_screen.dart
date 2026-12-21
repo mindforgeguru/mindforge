@@ -13,6 +13,7 @@ import '../../../core/utils/constants.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../../../core/api/api_client.dart';
+import '../utils/your_class.dart';
 import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
@@ -79,10 +80,14 @@ class _HomeworkTab extends ConsumerStatefulWidget {
 }
 
 class _HomeworkTabState extends ConsumerState<_HomeworkTab> {
-  // null until the teacher picks one; until then the school's first grade.
+  // null until the teacher picks one; until then her own grade (her class
+  // today, else the one she teaches most), or the school's first.
   int? _gradeChoice;
-  int get _selectedGrade =>
-      startingGrade(ref.read(schoolGradesProvider), _gradeChoice);
+  int get _selectedGrade => startingGrade(
+      ref.read(schoolGradesProvider),
+      _gradeChoice ??
+          yourGrade(ref.read(myTimetableProvider).valueOrNull ?? const [],
+              schoolNow()));
   _HwFilter _filter = _HwFilter.all;
 
   @override
@@ -91,6 +96,7 @@ class _HomeworkTabState extends ConsumerState<_HomeworkTab> {
     final sw = mq.size.width;
     final hPad = _s(context, 14, min: 10, max: 20);
     ref.watch(schoolGradesProvider); // _selectedGrade follows it
+    ref.watch(myTimetableProvider); // and her timetable, once loaded
     final hwAsync = ref.watch(teacherHomeworkProvider(_selectedGrade));
 
     return Column(

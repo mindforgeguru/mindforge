@@ -13,6 +13,7 @@ import 'package:mindforge/core/providers/badge_provider.dart';
 import 'package:mindforge/core/providers/school_grades_provider.dart';
 import 'package:mindforge/core/providers/school_logo_provider.dart';
 import 'package:mindforge/features/teacher/providers/teacher_provider.dart';
+import 'package:mindforge/core/models/timetable.dart';
 import 'package:mindforge/features/teacher/screens/homework_screen.dart';
 
 void main() {
@@ -55,6 +56,44 @@ void main() {
     expect(find.text('Grade 9'), findsOneWidget);
     expect(asked, isNot(contains(8)));
     expect(asked, contains(9));
+  });
+
+  // QA 2026-12-21: a Grade 9 teacher opened Homework, from her Grade 9
+  // workflow row, on Grade 8: "No homework assigned yet".
+  testWidgets("Homework opens on the teacher's own grade", (tester) async {
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final asked = <int?>[];
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        teacherHomeworkProvider.overrideWith((ref, grade) async {
+          asked.add(grade);
+          return [];
+        }),
+        schoolGradesProvider.overrideWithValue(const [8, 9, 10]),
+        currentSchoolLogoProvider.overrideWith((ref) async => null),
+        myTimetableProvider.overrideWith((ref) async => const [
+              TimetableSlotModel(
+                  id: 1,
+                  grade: 9,
+                  slotDate: '2026-04-06',
+                  periodNumber: 1,
+                  isHoliday: false),
+            ]),
+      ],
+      child: MaterialApp.router(
+        routerConfig: GoRouter(routes: [
+          GoRoute(
+              path: '/', builder: (_, __) => const TeacherHomeworkScreen()),
+        ]),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(asked.last, 9);
   });
 
   test('no screen hard-codes Grade 8 as its starting grade', () {

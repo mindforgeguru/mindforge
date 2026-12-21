@@ -13,6 +13,8 @@ import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/responsive.dart';
+import '../utils/your_class.dart';
+import '../../../core/utils/school_time.dart';
 import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
@@ -442,10 +444,14 @@ class _EnterOfflineMarksTab extends ConsumerStatefulWidget {
 }
 
 class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
-  // null until the teacher picks one; until then the school's first grade.
+  // null until the teacher picks one; until then her own grade (her class
+  // today, else the one she teaches most), or the school's first.
   int? _gradeChoice;
-  int get _selectedGrade =>
-      startingGrade(ref.read(schoolGradesProvider), _gradeChoice);
+  int get _selectedGrade => startingGrade(
+      ref.read(schoolGradesProvider),
+      _gradeChoice ??
+          yourGrade(ref.read(myTimetableProvider).valueOrNull ?? const [],
+              schoolNow()));
 
   void _openGradeEntry(TestModel test) {
     showModalBottomSheet(
@@ -462,6 +468,7 @@ class _EnterOfflineMarksTabState extends ConsumerState<_EnterOfflineMarksTab> {
   @override
   Widget build(BuildContext context) {
     ref.watch(schoolGradesProvider); // _selectedGrade follows it
+    ref.watch(myTimetableProvider); // and her timetable, once loaded
     final testsAsync = ref.watch(teacherOfflineTestsProvider(_selectedGrade));
 
     return Column(

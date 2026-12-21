@@ -14,6 +14,7 @@ import '../../../core/widgets/holiday_banner.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/responsive.dart';
+import '../utils/your_class.dart';
 import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
@@ -104,8 +105,14 @@ class _TeacherTimetableScreenState
           _ViewTab(onEditTimetable: _editTimetable),
           _CreateTab(
             key: ValueKey(_createKey),
-            initialGrade:
-                startingGrade(ref.watch(schoolGradesProvider), _createGrade),
+            // Read once when the tab opens, so a timetable loading late
+            // can't switch the grade under her edits.
+            initialGrade: startingGrade(
+                ref.watch(schoolGradesProvider),
+                _createGrade ??
+                    yourGrade(
+                        ref.watch(myTimetableProvider).valueOrNull ?? const [],
+                        schoolNow())),
             initialDate: _createDate,
           ),
           _FullTimetableTab(onEditTimetable: _editTimetable),
