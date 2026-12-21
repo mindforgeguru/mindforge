@@ -2038,6 +2038,59 @@ async def get_test_submissions(
     ]
 
 
+@router.get("/tests/{test_id}/submissions/{submission_id}")
+async def get_submission_answers(
+    test_id: int,
+    submission_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_teacher: User = Depends(get_current_teacher),
+):
+    """One student's answers on an online test, read-only, as the student's
+    review shows them: their option order, their answers, the key and the
+    server's verdict per question. Teachers saw only the score, so a right
+    answer marked wrong ("Ganges" for Ganga) went unnoticed (QA 2026-12-21).
+    The key is always shown: the teacher has it anyway."""
+    from app.routers.student import _personalize_questions_for_review, _question_results
+
+    row = (await db.execute(
+        select(TestSubmission, Test, User)
+        .join(Test, Test.id == TestSubmission.test_id)
+        .join(User, User.id == TestSubmission.student_id)
+        .where(
+            TestSubmission.id == submission_id,
+            TestSubmission.test_id == test_id,
+            Test.school_id == current_teacher.school_id,
+        )
+    )).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Submission not found.")
+    sub, test, student = row
+    # Answers being typed are the student's own until they submit.
+    if not sub.is_finalized:
+        raise HTTPException(status_code=409, detail="This student is still taking the test.")
+    answers = sub.answers or {}
+    return {
+        "test_id": test.id,
+        "title": test.title,
+        "subject": test.subject,
+        "total_marks": test.total_marks,
+        "score": sub.score,
+        "student_name": student.username,
+        "auto_submitted": bool(sub.auto_submitted),
+        "questions": _personalize_questions_for_review(
+            test.questions or [], student_id=sub.student_id, test_id=test.id),
+        "student_answers": answers,
+        "correct": _question_results(
+            test, answers, student_id=sub.student_id, test_id=test.id),
+        "answers_available_at": None,
+        "missed": is_missed(
+            auto_submitted=sub.auto_submitted,
+            started_at=sub.started_at,
+            attempt_expires_at=sub.attempt_expires_at,
+        ),
+    }
+
+
 @router.get("/tests/{test_id}/grades")
 async def get_test_grades(
     test_id: int,

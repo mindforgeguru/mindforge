@@ -10,6 +10,7 @@ import '../../../core/models/test.dart';
 import '../../../core/models/user.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../student/screens/test_review_screen.dart';
 import '../providers/teacher_provider.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
@@ -1281,6 +1282,7 @@ class _OnlineGradesTab extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               ...submissions.map((s) => _SubmissionTile(
+                    testId: test.id,
                     submission: s,
                     totalMarks: test.totalMarks,
                   )),
@@ -1328,10 +1330,13 @@ class _StatItem extends StatelessWidget {
 }
 
 class _SubmissionTile extends StatelessWidget {
+  final int testId;
   final Map<String, dynamic> submission;
   final double totalMarks;
   const _SubmissionTile(
-      {required this.submission, required this.totalMarks});
+      {required this.testId,
+      required this.submission,
+      required this.totalMarks});
 
   @override
   Widget build(BuildContext context) {
@@ -1349,7 +1354,21 @@ class _SubmissionTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: mindForgeCardDecoration(),
-      child: ListTile(
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+        // Each student's answers, read-only: the score alone hid a right
+        // answer marked wrong (QA 2026-12-21).
+        onTap: submission['id'] is int
+            ? () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => TestReviewScreen(
+                          testId: testId,
+                          submissionId: submission['id'] as int)),
+                )
+            : null,
         leading: CircleAvatar(
           backgroundColor: pctColor.withValues(alpha: 0.15),
           child: Text(
@@ -1367,16 +1386,23 @@ class _SubmissionTile extends StatelessWidget {
             : submission['auto_submitted'] == true
                 ? 'Auto-submitted'
                 : 'Submitted'),
-        trailing: score != null
-            ? Text(
-                '${fmtMarks(score)} / ${fmtMarks(totalMarks)}',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: pctColor,
-                    fontSize: 14),
-              )
-            : const Text('—',
-                style: TextStyle(color: AppColors.textMuted)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            score != null
+                ? Text(
+                    '${fmtMarks(score)} / ${fmtMarks(totalMarks)}',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: pctColor,
+                        fontSize: 14),
+                  )
+                : const Text('—',
+                    style: TextStyle(color: AppColors.textMuted)),
+            const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          ],
+        ),
+      ),
       ),
     );
   }

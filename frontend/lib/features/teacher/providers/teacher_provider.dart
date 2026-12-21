@@ -251,3 +251,10 @@ final teacherTodayWorkflowProvider =
   await _waitForAuthToken(api);
   return api.getTeacherTodayWorkflow();
 });
+
+/// One student's answers on an online test, read-only (the test's Grades tab).
+final submissionAnswersProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, (int, int)>((ref, ids) async {
+  final api = ref.watch(apiClientProvider);
+  return api.getSubmissionAnswers(ids.$1, ids.$2);
+});

@@ -4607,3 +4607,21 @@ On a temporary school at 375 px wide, the 8-question online test was put straigh
   - "The Ganges"/"Ganges" for Ganga, "river ganga", and "Tagore" or "R. N. Tagore" for Rabindranath Tagore are marked wrong. "NA" for Na and a lowercase name are accepted.
   - A teacher can't see what a student answered on an online test. The Grades tab shows only scores, so an unfair verdict like "Ganges" goes unnoticed. A read-only "see answers" view is a possible feature.
 - Frontend 580, analyze 34. No backend change.
+
+### 2026-12-21 (11): teachers can see a student's online answers (built on the owner's yes)
+
+On an online test's Grades tab, each student now has a ">" and opens their answers, read-only:
+- The question and option order the student saw.
+- The student's answer next to the correct one, with the server's own Correct/Incorrect for each question (the same verdicts that set the score).
+- The key is always shown, even while the test is open, because the teacher has it anyway.
+
+Route: `GET /teacher/tests/{id}/submissions/{submission_id}`.
+- 409 "This student is still taking the test" until they submit.
+- 404 for another school's teacher or a mismatched test (checked live).
+- 403 for a student.
+
+Live at phone width: a student wrote "The Ganges". On their row (7 / 8 >), the teacher saw "Student's answer: The Ganges", "Correct answer: Ganga", Incorrect.
+
+The app test for the account-switch reset caught that the new answers needed clearing on a switch; that is added. Tests: `backend/tests/test_teacher_sees_answers.py` (3) and `frontend/test/widget/teacher_sees_answers_test.dart` (2). The tile also got a transparent Material, so its tap ripple shows.
+
+Backend 1,665 (plus the known prod_guard error), frontend 582, analyze 34. A teacher still can't change a score (pending decision).

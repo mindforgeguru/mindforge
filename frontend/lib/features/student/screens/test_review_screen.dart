@@ -6,17 +6,30 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/error_view.dart';
 import '../providers/student_provider.dart';
+import '../../teacher/providers/teacher_provider.dart';
 import '../../../core/utils/marks.dart';
 import '../../../core/utils/answer_text.dart';
 import '../../../core/utils/numeric_answer.dart';
 
 class TestReviewScreen extends ConsumerWidget {
   final int testId;
-  const TestReviewScreen({super.key, required this.testId});
+
+  /// Set when a teacher opens one student's answers from the test's Grades
+  /// tab: the same review, the student's order and the key, read-only
+  /// (QA 2026-12-21: teachers saw only scores).
+  final int? submissionId;
+  const TestReviewScreen({super.key, required this.testId, this.submissionId});
+
+  bool get _forTeacher => submissionId != null;
+
+  AutoDisposeFutureProvider<Map<String, dynamic>> get _review =>
+      _forTeacher
+          ? submissionAnswersProvider((testId, submissionId!))
+          : testReviewProvider(testId);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reviewAsync = ref.watch(testReviewProvider(testId));
+    final reviewAsync = ref.watch(_review);
 
     return Scaffold(
       appBar: AppBar(
@@ -24,9 +37,13 @@ class TestReviewScreen extends ConsumerWidget {
           data: (d) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(d['title'] as String, style: const TextStyle(fontSize: 15)),
               Text(
-                '${d['subject']}  ·  Score: ${fmtMarks(d['score'] as num)} / ${fmtMarks(d['total_marks'] as num)}',
+                  _forTeacher
+                      ? (d['student_name'] as String? ?? 'Student')
+                      : d['title'] as String,
+                  style: const TextStyle(fontSize: 15)),
+              Text(
+                '${_forTeacher ? d['title'] : d['subject']}  ·  Score: ${fmtMarks(d['score'] as num)} / ${fmtMarks(d['total_marks'] as num)}',
                 // On the app bar's dark ground.
                 style: TextStyle(
                     fontSize: 11, color: Colors.white.withValues(alpha: 0.85)),
@@ -43,7 +60,7 @@ class TestReviewScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorView(
           error: e,
-          onRetry: () => ref.invalidate(testReviewProvider(testId)),
+          onRetry: () => ref.invalidate(_review),
         ),
         data: (data) {
           final questions =
@@ -73,7 +90,7 @@ class TestReviewScreen extends ConsumerWidget {
                   : AppColors.error;
 
           return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(testReviewProvider(testId)),
+            onRefresh: () async => ref.invalidate(_review),
             child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
@@ -111,7 +128,9 @@ class TestReviewScreen extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Text(
                             missed
-                                ? "You didn't take this test before it closed."
+                                ? (_forTeacher
+                                    ? "Didn't take this test before it closed."
+                                    : "You didn't take this test before it closed.")
                                 : pct >= 75
                                     ? 'Excellent!'
                                     : pct >= 50
@@ -167,6 +186,7 @@ class TestReviewScreen extends ConsumerWidget {
                 correctAnswer: correctAnswer,
                 studentAnswer: studentAnswer,
                 isCorrect: isCorrect,
+                forTeacher: _forTeacher,
               );
             },
           ),
@@ -214,6 +234,9 @@ class _QuestionReviewCard extends StatelessWidget {
   /// No key yet: show the student's own answers, mark nothing.
   final bool answersHidden;
 
+  /// A teacher reading a student's answers: "Student's answer".
+  final bool forTeacher;
+
   const _QuestionReviewCard({
     required this.index,
     required this.question,
@@ -222,6 +245,7 @@ class _QuestionReviewCard extends StatelessWidget {
     required this.studentAnswer,
     required this.isCorrect,
     this.answersHidden = false,
+    this.forTeacher = false,
   });
 
   @override
@@ -324,7 +348,7 @@ class _QuestionReviewCard extends StatelessWidget {
                 else ...[
                   // Text-based questions
                   _AnswerRow(
-                    label: 'Your answer',
+                    label: forTeacher ? "Student's answer" : 'Your answer',
                     text: studentAnswer.isEmpty ? '(not answered)' : studentAnswer,
                     color: studentAnswer.isEmpty
                         ? AppColors.textMuted

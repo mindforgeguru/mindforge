@@ -861,6 +861,14 @@ class ApiClient {
     return res.data as List<dynamic>;
   }
 
+  /// One student's answers on an online test, as their review shows them.
+  Future<Map<String, dynamic>> getSubmissionAnswers(
+      int testId, int submissionId) async {
+    final res =
+        await _dio.get('/teacher/tests/$testId/submissions/$submissionId');
+    return res.data as Map<String, dynamic>;
+  }
+
   Future<List<dynamic>> getTestGrades(int testId) async {
     final res = await _dio.get('/teacher/tests/$testId/grades');
     return res.data as List<dynamic>;
