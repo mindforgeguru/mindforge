@@ -24,6 +24,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import '../../../core/widgets/squash_switch.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 class TeacherTestScreen extends ConsumerStatefulWidget {
   /// Opens on Offline Tests, for the link from Enter Offline Marks.
@@ -1269,10 +1270,9 @@ class _TestTileState extends ConsumerState<_TestTile> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),

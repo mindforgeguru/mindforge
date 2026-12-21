@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'brand_palette.dart';
+import '../widgets/pill_tab_indicator.dart';
 
 /// MIND FORGE color palette.
 ///
@@ -206,6 +207,13 @@ class AppTheme {
         labelColor: AppColors.primary,
         unselectedLabelColor: AppColors.textMuted,
         indicatorColor: AppColors.primary,
+        // "Tab Pill Glide" (2026-12-21): a pill behind the chosen tab that
+        // stretches as it glides. Every tab bar sits on the dark header,
+        // and this wins over each bar's own underline colour.
+        indicator: const PillTabIndicator(),
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicatorAnimation: TabIndicatorAnimation.elastic,
+        dividerColor: Colors.transparent,
         labelStyle: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 11),
         unselectedLabelStyle: GoogleFonts.poppins(fontSize: 11),
       ),

@@ -16,6 +16,7 @@ import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
 import '../../../core/utils/marks.dart';
 import 'package:mindforge/core/utils/unsaved_guard.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 class TestDetailScreen extends ConsumerStatefulWidget {
   final TestModel test;
@@ -94,10 +95,9 @@ class _TestDetailScreenState extends ConsumerState<TestDetailScreen>
           TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),

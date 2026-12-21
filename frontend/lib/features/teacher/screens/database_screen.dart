@@ -16,6 +16,7 @@ import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 
 /// Narrower than this, the Knowledge Base tab labels scroll instead of
@@ -1273,10 +1274,9 @@ class _PresentationsTabState extends ConsumerState<_PresentationsTab> {
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(ctx, true),
           ),
         ],
       ),
@@ -1664,10 +1664,9 @@ Future<bool> confirmKnowledgeDelete(BuildContext context, String label) async {
           onPressed: () => Navigator.pop(ctx, false),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
+        HoldToConfirmButton(
+          label: 'Delete',
+          onConfirmed: () => Navigator.pop(ctx, true),
         ),
       ],
     ),

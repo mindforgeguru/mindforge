@@ -13,6 +13,7 @@ import 'package:mindforge/core/providers/school_logo_provider.dart';
 import 'package:mindforge/features/admin/providers/admin_provider.dart';
 import 'package:mindforge/features/admin/screens/teachers_screen.dart';
 import 'package:mindforge/features/admin/screens/users_screen.dart';
+import '../helpers/hold.dart';
 
 class _Api implements ApiClient {
   final edits = <(int, Map<String, dynamic>)>[];
@@ -172,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('has paid ₹1,00,000 and owes ₹25,000'),
         findsOneWidget);
-    await tester.tap(find.text('Revoke'));
+    await holdToConfirm(tester, 'Revoke');
     await tester.pumpAndSettle();
     expect(find.textContaining("Couldn't remove"), findsOneWidget);
   });

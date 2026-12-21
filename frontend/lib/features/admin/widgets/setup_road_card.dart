@@ -74,6 +74,7 @@ class SetupRoadCard extends ConsumerWidget {
           '${warning != null ? 'Before you close:\n$warning\n\n' : ''}'
           'This cannot be undone. Continue?',
       confirmLabel: 'Close Year',
+      holdToConfirm: true,
     );
     if (!ok || !context.mounted) return;
     final container = ProviderScope.containerOf(context, listen: false);

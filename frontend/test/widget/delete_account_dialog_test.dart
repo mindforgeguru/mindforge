@@ -9,6 +9,7 @@ import 'package:mindforge/core/api/websocket_client.dart';
 import 'package:mindforge/core/utils/constants.dart';
 import 'package:mindforge/core/widgets/privacy_data_section.dart';
 import 'package:mindforge/features/auth/providers/auth_provider.dart';
+import 'package:mindforge/core/widgets/hold_to_confirm_button.dart';
 
 // Seen on the iPhone 17 Pro simulator, 2026-10-10: the parent's "Delete
 // account?" dialog autofocuses its field, the keyboard opens, and the content
@@ -103,17 +104,17 @@ void main() {
         keyboard: 336,
         warning: PrivacyDataSection.parentCascadeWarning);
 
-    FilledButton delete() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Delete'));
-    expect(delete().onPressed, isNull);
+    HoldToConfirmButton delete() =>
+        tester.widget<HoldToConfirmButton>(find.byType(HoldToConfirmButton));
+    expect(delete().onConfirmed, isNull);
 
     await tester.enterText(find.byType(TextField), 'dummy8');
     await tester.pump();
-    expect(delete().onPressed, isNull);
+    expect(delete().onConfirmed, isNull);
 
     await tester.enterText(find.byType(TextField), 'dummy8_dad');
     await tester.pump();
-    expect(delete().onPressed, isNotNull);
+    expect(delete().onConfirmed, isNotNull);
   });
 
   // Also seen on the simulator: Cancel put the framework's red error screen up

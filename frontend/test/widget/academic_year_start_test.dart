@@ -11,6 +11,7 @@ import 'package:mindforge/core/providers/school_logo_provider.dart';
 import 'package:mindforge/core/theme/app_theme.dart';
 import 'package:mindforge/features/admin/providers/admin_provider.dart';
 import 'package:mindforge/features/admin/screens/academic_year_screen.dart';
+import '../helpers/hold.dart';
 
 class _Api extends Fake implements ApiClient {
   final reply = Completer<Map<String, dynamic>>();
@@ -69,7 +70,7 @@ void main() {
     final api = await _open(tester, current: () async => _year);
     await tester.tap(find.text('Start New Academic Year'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Yes, Start New Year'));
+    await holdToConfirm(tester, 'Start New Year');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Starting the new year…'), findsOneWidget);

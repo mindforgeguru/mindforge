@@ -22,6 +22,7 @@ import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import 'package:mindforge/core/utils/unsaved_guard.dart';
 import '../../../core/widgets/squash_switch.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key});
@@ -89,10 +90,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
           TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete all'),
+          HoldToConfirmButton(
+            label: 'Delete all',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),
@@ -373,11 +373,9 @@ class _PendingUserTileState extends ConsumerState<_PendingUserTile> {
           TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel')),
-          ElevatedButton(
-            style:
-                ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),
@@ -1582,11 +1580,9 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
           TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel')),
-          ElevatedButton(
-            style:
-                ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Revoke'),
+          HoldToConfirmButton(
+            label: 'Revoke',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),

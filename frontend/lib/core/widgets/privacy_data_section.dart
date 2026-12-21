@@ -7,6 +7,7 @@ import '../utils/api_error.dart';
 import '../utils/constants.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import 'app_about_section.dart';
+import 'hold_to_confirm_button.dart';
 
 /// Drop-in "Privacy & Data" section for the Profile screens of every
 /// non-admin role. Provides:
@@ -209,10 +210,9 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
           onPressed: () => Navigator.of(context).pop(false),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Colors.red),
-          onPressed: _matches ? () => Navigator.of(context).pop(true) : null,
-          child: const Text('Delete'),
+        HoldToConfirmButton(
+          label: 'Delete',
+          onConfirmed: _matches ? () => Navigator.of(context).pop(true) : null,
         ),
       ],
     );

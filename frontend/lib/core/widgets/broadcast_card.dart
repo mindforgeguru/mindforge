@@ -6,6 +6,7 @@ import '../models/homework.dart';
 import '../theme/app_theme.dart';
 import '../utils/api_error.dart';
 import 'package:mindforge/core/widgets/link_text.dart';
+import 'hold_to_confirm_button.dart';
 
 double _s(BuildContext ctx, double base, {double min = 0, double max = double.infinity}) {
   final w = MediaQuery.of(ctx).size.width;
@@ -35,10 +36,9 @@ Future<void> confirmDeleteBroadcast(
         TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
+        HoldToConfirmButton(
+          label: 'Delete',
+          onConfirmed: () => Navigator.pop(ctx, true),
         ),
       ],
     ),

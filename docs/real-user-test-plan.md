@@ -4649,3 +4649,30 @@ It behaves like Flutter's own switch:
 Live at phone width on the attendance roster, with the page clock slowed 15 times: mid-slide the knob was a wide pill and the track was fading from green to red. It landed round on the left, the student showed "Absent", and the counts read 7 present and 1 absent.
 
 Frontend 589, analyze 34. No backend change.
+
+### 2026-12-21 (13): Hold to Confirm and Tab Pill Glide (owner's request)
+
+**Hold to Confirm** (`frontend/lib/core/widgets/hold_to_confirm_button.dart`): actions that can't be undone now need a 1-second press, while a red fill sweeps across a "Hold to delete" button.
+- The pop-ups and their warnings stay. Only the confirm button changed.
+- Let go early and the fill drains back, and the button says "Keep holding…". A quick tap does nothing.
+- Screen readers and keyboards confirm with a normal activation.
+
+It covers 19 places:
+- **Delete:** tests (on the list and on the test's page), homework, broadcasts, fee structures, payments, timetables (two places), admin timetable items, presentations, library items (two places), pending sign-ups and "Delete all", and the delete-my-account pop-up (still disabled until the name is typed).
+- **Other:** revoking a user, "Remove periods", taking a presentation off the dashboard, closing the academic year, and starting a new one (which removes every user).
+- **Left as a tap**, because they can be undone: deactivate, unpublish, mark holiday, and the first start of a year (which removes nothing).
+
+A real bug was found and fixed: on a small phone the label was 65 px too wide for the pop-up, so the words now wrap.
+
+**Tab Pill Glide** (`pill_tab_indicator.dart`, set once in `app_theme.dart`): all 18 tab bars now show a soft pill behind the chosen tab instead of the underline.
+- The pill is edged in the school's own accent colour, and white words stay readable on it for any school's colours.
+- It stretches as it glides between tabs (Flutter's elastic tab animation).
+
+Tests: `hold_to_confirm_test.dart` (6) and `pill_tab_indicator_test.dart` (2). Both fail without their feature: without the theme setting, and with a straight slide instead of the stretch. Four older tests now hold the button, via `test/helpers/hold.dart`.
+
+Live at phone width, on a temporary school:
+- The pill sat behind "Online Tests". With the clock slowed 15 times, it stretched across both tabs mid-glide and settled on "Offline Tests".
+- On a test's Delete pop-up, a quick tap showed "Keep holding…" and deleted nothing. Mid-hold, the fill was halfway with white words. After the full hold, the test was gone from the list.
+- One synthetic press with mismatched pointer IDs closed the pop-up without deleting. A clean retry behaved normally; a real finger can't send that.
+
+Frontend 597, analyze 34. No backend change.

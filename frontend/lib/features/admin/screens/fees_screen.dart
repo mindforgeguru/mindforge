@@ -28,6 +28,7 @@ import '../../../core/utils/menu_value.dart';
 import '../../../core/utils/unsaved_guard.dart';
 import '../../../core/utils/year_options.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 class AdminFeesScreen extends ConsumerStatefulWidget {
   /// Tab to open on first build: 0 = Fee Structures, 1 = Payments,
@@ -1514,10 +1515,9 @@ class _FeeStructureTileState extends ConsumerState<_FeeStructureTile> {
           TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),
@@ -1738,10 +1738,9 @@ class _PaymentLogTileState extends ConsumerState<_PaymentLogTile> {
           TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),

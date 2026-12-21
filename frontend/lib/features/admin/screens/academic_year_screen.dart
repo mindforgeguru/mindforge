@@ -10,6 +10,7 @@ import '../widgets/close_year_warning.dart';
 import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 class AdminAcademicYearScreen extends ConsumerStatefulWidget {
   const AdminAcademicYearScreen({super.key});
@@ -177,12 +178,19 @@ class _AdminAcademicYearScreenState
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: isFirst ? AppColors.success : AppColors.error),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(isFirst ? 'Start' : 'Yes, Start New Year'),
-          ),
+          // Starting a new year removes every student, teacher and parent:
+          // hold to confirm. The very first start removes nothing.
+          if (isFirst)
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Start'),
+            )
+          else
+            HoldToConfirmButton(
+              label: 'Start New Year',
+              onConfirmed: () => Navigator.pop(ctx, true),
+            ),
         ],
       ),
     );

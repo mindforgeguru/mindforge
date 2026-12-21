@@ -14,6 +14,7 @@ import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/widgets/squash_switch.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 /// The timing pre-filled for a period that follows one ending at
 /// [previousEnd], or for the first period of the day when there is none.
@@ -144,9 +145,9 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
         content: Text('This will permanently delete $label. Continue?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: AppColors.error)),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(ctx, true),
           ),
         ],
       ),
@@ -215,9 +216,9 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
               'Past days are kept.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Remove periods', style: TextStyle(color: AppColors.error)),
+            HoldToConfirmButton(
+              label: 'Remove periods',
+              onConfirmed: () => Navigator.pop(ctx, true),
             ),
           ],
         ),

@@ -18,6 +18,7 @@ import '../providers/presentation_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 // ── Grade colour palette ─────────────────────────────────────────────────────
 // Same hues the dashboard's Today's Workflow card uses for grade pills, so
@@ -111,10 +112,9 @@ class _AutoPresentationViewScreenState
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(ctx, true),
           ),
         ],
       ),
@@ -1889,10 +1889,9 @@ Future<void> _unadoptThisDeck(
           onPressed: () => Navigator.pop(ctx, false),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-          child: const Text('Remove'),
+        HoldToConfirmButton(
+          label: 'Remove',
+          onConfirmed: () => Navigator.pop(ctx, true),
         ),
       ],
     ),

@@ -23,6 +23,7 @@ import '../../../core/utils/a11y.dart';
 import '../../../core/utils/unassigned_classes.dart';
 import '../../../core/utils/unsaved_guard.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import '../../../core/widgets/hold_to_confirm_button.dart';
 
 class TeacherTimetableScreen extends ConsumerStatefulWidget {
   const TeacherTimetableScreen({super.key});
@@ -911,10 +912,9 @@ class _CreateTabState extends ConsumerState<_CreateTab>
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),
@@ -1237,10 +1237,9 @@ class _GradeSectionState extends ConsumerState<_GradeSection> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+          HoldToConfirmButton(
+            label: 'Delete',
+            onConfirmed: () => Navigator.pop(context, true),
           ),
         ],
       ),

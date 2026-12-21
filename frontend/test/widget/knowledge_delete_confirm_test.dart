@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindforge/features/teacher/screens/database_screen.dart';
+import '../helpers/hold.dart';
 
 Future<bool?> _ask(WidgetTester tester, String button) async {
   bool? result;
@@ -22,7 +23,11 @@ Future<bool?> _ask(WidgetTester tester, String button) async {
   await tester.pumpAndSettle();
   expect(find.textContaining('"Friction" will be permanently deleted'),
       findsOneWidget);
-  await tester.tap(find.text(button));
+  if (button == 'Delete') {
+    await holdToConfirm(tester, button);
+  } else {
+    await tester.tap(find.text(button));
+  }
   await tester.pumpAndSettle();
   return result;
 }
