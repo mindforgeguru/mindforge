@@ -4543,3 +4543,13 @@ More review of this branch's unpushed commits. No AI credit used; no code change
 - **Unstorable characters:** only NUL and half-emoji characters are dropped from answers and AI replies. A 422 that echoes such a character back no longer turns into a 500.
 - **Photos:** all eight camera orientations, as JPEG, PNG and WebP, come out upright with the right size, both when stored and when sent to Claude. Unusual image types (see-through, palette, greyscale, CMYK, 16-bit, black-and-white) wider than 3,000 px convert without errors.
 - **Unsaved-changes guard:** a closed screen removes its check once, even after "Discard". A pop-up's check is asked before the screen's.
+
+### 2026-12-21 (6): question cap, restart sweep, suspension, timetable clear, duplicate deck upload (no bugs)
+
+More review of this branch's unpushed commits. No AI credit used; no code changed.
+
+- **40-question cap:** the form's total is refused above 40, and Claude's instructions say "never more than 40" for a paper described only in the special instructions. The result is cut to 40, plus the spares of "attempt any 8 of 10" and the two "Include Numericals" questions. The question editor can't add questions; the API allows at most 200.
+- **Restart sweep:** it fails only the jobs it saw unfinished at startup. Such a job can't be retried until it is failed, so the sweep can't hit a running retry.
+- **Suspended school:** the live connection's 30-second recheck refuses a suspended school; the owner (no school) is never shut out.
+- **Clearing one timetable period:** keeps the period and answers 409 if someone else changed it meanwhile. Attendance already taken for it is kept, as when a whole day is cleared (the class did happen).
+- **Same chapter PDF uploaded twice within a minute:** the second is refused before the paid call, and the key is released if the first fails.
