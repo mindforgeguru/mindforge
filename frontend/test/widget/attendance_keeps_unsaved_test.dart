@@ -14,6 +14,7 @@ import 'package:mindforge/core/providers/school_logo_provider.dart';
 import 'package:mindforge/core/theme/app_theme.dart';
 import 'package:mindforge/features/teacher/providers/teacher_provider.dart';
 import 'package:mindforge/features/teacher/screens/attendance_screen.dart';
+import 'package:mindforge/core/widgets/squash_switch.dart';
 
 class _Api extends Fake implements ApiClient {
   Completer<void>? reply;
@@ -85,14 +86,14 @@ Future<(_Api, ProviderContainer)> _open(WidgetTester tester) async {
 }
 
 List<bool> _present(WidgetTester tester) =>
-    tester.widgetList<Switch>(find.byType(Switch)).map((s) => s.value).toList();
+    tester.widgetList<SquashSwitch>(find.byType(SquashSwitch)).map((s) => s.value).toList();
 
 void main() {
   // QA 2026-12-19: a colleague submitting any class reset these to Present.
   testWidgets("another teacher's submit keeps marks not submitted yet",
       (tester) async {
     final (_, container) = await _open(tester);
-    await tester.tap(find.byType(Switch).at(0));
+    await tester.tap(find.byType(SquashSwitch).at(0));
     await tester.pumpAndSettle();
     expect(_present(tester), [false, true]);
 
@@ -129,11 +130,11 @@ void main() {
       (tester) async {
     final (api, _) = await _open(tester);
     api.reply = Completer<void>();
-    await tester.tap(find.byType(Switch).at(0));
+    await tester.tap(find.byType(SquashSwitch).at(0));
     await tester.pump();
     await tester.tap(find.text('Submit Attendance'));
     await tester.pump();
-    await tester.tap(find.byType(Switch).at(1), warnIfMissed: false);
+    await tester.tap(find.byType(SquashSwitch).at(1), warnIfMissed: false);
     await tester.pump();
     expect(_present(tester), [false, true]);
     expect(api.sent!.map((r) => r['status']), ['absent', 'present']);

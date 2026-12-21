@@ -21,6 +21,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import 'package:mindforge/core/utils/unsaved_guard.dart';
+import '../../../core/widgets/squash_switch.dart';
 
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key});
@@ -1716,9 +1717,9 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
                 else
                   Transform.scale(
                     scale: 0.85,
-                    child: Switch.adaptive(
+                    child: SquashSwitch(
                       value: _isActive,
-                      activeThumbColor: AppColors.success,
+                      activeColor: AppColors.success,
                       inactiveTrackColor:
                           AppColors.error.withValues(alpha: 0.3),
                       onChanged: _toggling ? null : _toggleActive,

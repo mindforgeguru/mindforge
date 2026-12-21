@@ -19,6 +19,7 @@ import '../widgets/teacher_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/utils/a11y.dart';
+import '../../../core/widgets/squash_switch.dart';
 
 // Responsive scale helper — base ref width 390 px
 double _s(BuildContext ctx, double base, {double min = 0, double max = double.infinity}) {
@@ -1061,9 +1062,9 @@ class _StudentTile extends StatelessWidget {
             ),
           ),
           SizedBox(width: R.sp(context, 4, min: 2, max: 8)),
-          Switch.adaptive(
+          SquashSwitch(
             value: isPresent,
-            activeThumbColor: AppColors.success,
+            activeColor: AppColors.success,
             inactiveTrackColor: AppColors.error.withValues(alpha: 0.3),
             onChanged: onChanged,
           ),

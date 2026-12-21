@@ -14,6 +14,7 @@ import '../../../core/widgets/shimmer_list.dart';
 import '../providers/teacher_provider.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
+import '../../../core/widgets/squash_switch.dart';
 
 double _s(BuildContext ctx, double base,
     {double min = 0, double max = double.infinity}) {
@@ -29,7 +30,7 @@ double _fs(BuildContext ctx, double base,
     _s(ctx, base, min: min, max: max);
 
 /// Teacher screen for marking which students completed a piece of homework.
-/// Mirrors the per-period attendance flow: roster + Switch.adaptive toggles
+/// Mirrors the per-period attendance flow: roster + squash switches
 /// + summary strip + Submit/Update bottom action.
 class TeacherHomeworkCompletionScreen extends ConsumerStatefulWidget {
   final int homeworkId;
@@ -566,9 +567,9 @@ class _StudentTile extends StatelessWidget {
               ),
             ),
             SizedBox(width: R.sp(context, 4, min: 2, max: 8)),
-            Switch.adaptive(
+            SquashSwitch(
               value: completed && !isLocked,
-              activeThumbColor: AppColors.success,
+              activeColor: AppColors.success,
               inactiveTrackColor: AppColors.error.withValues(alpha: 0.3),
               // null disables the switch — Flutter renders it greyed out.
               onChanged: onChanged,

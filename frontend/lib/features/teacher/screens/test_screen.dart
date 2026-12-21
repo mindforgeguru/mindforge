@@ -23,6 +23,7 @@ import 'test_detail_screen.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
+import '../../../core/widgets/squash_switch.dart';
 
 class TeacherTestScreen extends ConsumerStatefulWidget {
   /// Opens on Offline Tests, for the link from Enter Offline Marks.
@@ -406,7 +407,7 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
           // Its own Material, or the card's color hides the tap ripple.
           Material(
             type: MaterialType.transparency,
-            child: SwitchListTile(
+            child: SquashSwitchListTile(
               value: _includeNumericals,
               title: const Text('Include Numericals'),
               onChanged: (v) => setState(() => _includeNumericals = v),

@@ -13,6 +13,7 @@ import '../providers/admin_provider.dart';
 import '../widgets/admin_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
+import '../../../core/widgets/squash_switch.dart';
 
 /// The timing pre-filled for a period that follows one ending at
 /// [previousEnd], or for the first period of the day when there is none.
@@ -365,7 +366,7 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
                       // splash — Flutter asserts on exactly this in debug.
                       Material(
                         type: MaterialType.transparency,
-                        child: SwitchListTile(
+                        child: SquashSwitchListTile(
                           value: _enableWeekends,
                           title: const Text('Sunday Classes'),
                           subtitle: const Text(

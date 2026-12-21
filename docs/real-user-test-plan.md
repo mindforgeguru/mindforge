@@ -4625,3 +4625,27 @@ Live at phone width: a student wrote "The Ganges". On their row (7 / 8 >), the t
 The app test for the account-switch reset caught that the new answers needed clearing on a switch; that is added. Tests: `backend/tests/test_teacher_sees_answers.py` (3) and `frontend/test/widget/teacher_sees_answers_test.dart` (2). The tile also got a transparent Material, so its tap ripple shows.
 
 Backend 1,665 (plus the known prod_guard error), frontend 582, analyze 34. A teacher still can't change a score (pending decision).
+
+### 2026-12-21 (12): "Toggle Squash" switches (owner's request)
+
+Every on/off switch in the app is now `SquashSwitch` (`frontend/lib/core/widgets/squash_switch.dart`). The knob widens when pressed, stretches into a pill as it slides, and springs back round with a small bounce when it lands. It replaces the switches in five places:
+- the attendance roster;
+- homework completion;
+- the admin's active/inactive switch on users;
+- "Sunday Classes" on the timetable set-up;
+- "Include Numericals" on test generation.
+
+It behaves like Flutter's own switch:
+- Screen readers hear on/off and disabled.
+- Space or Enter toggles it when focused.
+- It can be dragged, and a short drag springs back.
+- It greys out when disabled.
+- The tap target is 48 px tall.
+- It works right to left.
+- With the device's reduce-motion setting it jumps, with no squash.
+
+`squash_switch_test.dart` has 7 tests. The attendance test now finds the new switch.
+
+Live at phone width on the attendance roster, with the page clock slowed 15 times: mid-slide the knob was a wide pill and the track was fading from green to red. It landed round on the left, the student showed "Absent", and the counts read 7 present and 1 absent.
+
+Frontend 589, analyze 34. No backend change.
