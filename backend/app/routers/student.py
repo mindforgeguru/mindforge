@@ -5,6 +5,7 @@ Student router — all endpoints require student role.
 import hashlib
 import random
 import re
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -537,10 +538,34 @@ def _quantity_verdict(q_type: str, student: str, key: str) -> Optional[bool]:
     return False
 
 
+# Counting words and ordinals, so "Newton's first law" isn't half of "Newton's
+# second law" (QA 2026-12-21). "1st", "2nd" are read by their digits.
+_NUMBER_WORDS = {
+    w: str(n) for n, group in enumerate([
+        (), ("one", "first", "i"), ("two", "second", "ii"), ("three", "third", "iii"),
+        ("four", "fourth", "iv"), ("five", "fifth"), ("six", "sixth"),
+        ("seven", "seventh"), ("eight", "eighth"), ("nine", "ninth"),
+        ("ten", "tenth"), ("eleven", "eleventh"), ("twelve", "twelfth"),
+    ]) for w in group
+}
+
+
+def _numbers_in(text: str) -> Counter:
+    """Each number and how often: "Fifth Five Year Plan" holds 5 twice, so
+    "sixth five year plan" (6 and 5) is another plan."""
+    text = clean(text)
+    found = Counter(re.findall(r"\d+(?:\.\d+)?", text))
+    found.update(_NUMBER_WORDS[w] for w in re.findall(r"[a-z]+", text)
+                 # A lone "i" is the pronoun; "Part II" still counts.
+                 if w in _NUMBER_WORDS and w != "i")
+    return found
+
+
 def _other_number(student: str, key: str) -> bool:
-    """"Article 14" for "Article 21", "26 January 1947" for "26 January 1950":
-    the words match, but one of the key's numbers is replaced by another."""
-    want, got = (set(re.findall(r"\d+(?:\.\d+)?", clean(t))) for t in (key, student))
+    """"Article 14" for "Article 21", "26 January 1947" for "26 January 1950",
+    "first law" for "second law": the words match, but one of the key's
+    numbers is replaced by another."""
+    want, got = _numbers_in(key), _numbers_in(student)
     return bool(want - got and got - want)
 
 

@@ -4516,3 +4516,12 @@ Read-through plus live probes on two temporary schools (both removed). No AI cre
   - A child can't be left pointing at a deleted parent: admins delete only pending accounts, and a parent deleting their own account takes the child's with it.
 - **For the user:** the login page lists "Fee management & receipts", but there's no receipt feature (noted on 2026-12-12 too).
 - Tests: backend 1,649 passed (plus the expected `test_prod_guard` error). No app code changed.
+
+### 2026-12-21 (3): online marking against 96 everyday answers (one fix; eight questions for the user)
+
+A review of this branch's unpushed marking changes. 96 key/answer pairs a Grade 8–10 student might type (units, money, dates, roots, coordinates, inequalities, spellings, ordinals) were run through the marker that sets the score and the review ticks.
+
+- **Fixed: "Newton's first law" scored for "Newton's second law".** A short answer is right when half the key's words match and no number in it is swapped for another. Digits were checked ("Article 14" for "Article 21"), but counting words and ordinals weren't, so first/second matched as "Newton's … law". Now one to twelve, first to twelfth and I–IV count as numbers, and repeats count too ("sixth five year plan" isn't the Fifth). "World War II" still matches "Second World War", and "Newton's 3rd law" matches "third law".
+- **For the user (marking rules, added to the pending marking decisions):** these are marked wrong today, though a teacher might accept them: √2 → 1.414; 100 °C → 373 K; 60 km/h → 16.67 m/s; mitochondria → "mitochondrion" or the misspelling "Mitocondria"; oxygen → "O2"; Delhi → "New Delhi"; "increases" → "increase" in a blank.
+- The other 88 matched a teacher's marking, including the swaps that must be wrong: x < 5 for x > 5, (2, 3) for (2, −3), one root of two, ₹12,500 for ₹1,250, and 26 January 1947 for 1950.
+- Tests: backend 1,657 passed (plus the expected `test_prod_guard` error). No app code changed.

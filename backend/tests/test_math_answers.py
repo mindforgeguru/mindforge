@@ -66,3 +66,21 @@ def test_an_unfactorised_answer_is_not_marked_right():
 def test_odd_input_never_fails(junk):
     for key in ("x = 5", "(2, 3)", "2:3", "√2", junk):
         right(key, junk)
+
+
+# QA 2026-12-21: two of three words matched, so the wrong law scored.
+@pytest.mark.parametrize("key, typed, right", [
+    ("Newton's second law", "newton's first law", False),
+    ("Newton's third law", "Newton's 3rd law", True),
+    ("Second World War", "World War II", True),
+    ("Second World War", "first world war", False),
+    ("Fifth Five Year Plan", "sixth five year plan", False),
+    ("Fifth Five Year Plan", "fifth five year plan", True),
+    ("Part III", "Part IV", False),
+    ("first law of thermodynamics", "first law", True),
+])
+def test_ordinals_and_number_words_count_as_numbers(key, typed, right):
+    from types import SimpleNamespace
+    from app.routers.student import _question_results
+    test = SimpleNamespace(questions=[{"id": 1, "type": "vsa", "answer": key}], choices=None)
+    assert _question_results(test, {"1": typed}, student_id=1, test_id=1)["1"] is right
