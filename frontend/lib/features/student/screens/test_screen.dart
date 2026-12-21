@@ -198,8 +198,10 @@ class _OnlineTestCard extends StatelessWidget {
                       Icon(Icons.computer, color: AppColors.secondary, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
+                  // Two lines: titles like "General knowledge check before
+                  // the winter break" lost their point at one (QA 2026-12-21).
                   child: Text(test.title, style: Theme.of(context).textTheme.titleMedium,
-                      overflow: TextOverflow.ellipsis),
+                      maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
                 if (isUrgent) const Icon(Icons.warning_amber, color: AppColors.error, size: 20),
               ],
@@ -316,8 +318,10 @@ class _OfflineTestCard extends StatelessWidget {
                       Icon(Icons.print_outlined, color: AppColors.accent, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
+                  // Two lines: titles like "General knowledge check before
+                  // the winter break" lost their point at one (QA 2026-12-21).
                   child: Text(test.title, style: Theme.of(context).textTheme.titleMedium,
-                      overflow: TextOverflow.ellipsis),
+                      maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -449,7 +453,7 @@ class _CompletedTestCard extends StatelessWidget {
                 children: [
                   Text(test.title,
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      overflow: TextOverflow.ellipsis),
+                      maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
                   Text('${test.subject} · ${fmtMarks(test.totalMarks)} marks',
                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),

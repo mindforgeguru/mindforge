@@ -4590,3 +4590,20 @@ Driven in the web app at 375 px wide, on a temporary school (a parent with two G
   - Attendance: 1 present day, 7 partial, 85.4% of periods. The database agrees: 41 of 48 periods.
 - **Fine, teacher:** My Timetable (her 3 periods today) and Full Timetable (every grade, "No classes scheduled" for Grade 8).
 - Frontend 579, analyze 34. No backend change.
+
+### 2026-12-21 (10): an online test taken start to finish on a phone (one small fix, two questions for the owner)
+
+On a temporary school at 375 px wide, the 8-question online test was put straight into the database, so no AI was called. It had 3 MCQs (one with "Both A and B"), 2 true/false, 1 fill-in-the-blank and 2 one-word answers. The Grade 9 student took it with everyday spellings, one wrong answer on purpose and one left blank.
+
+- **Fine:**
+  - The "Before you begin" notice. Its 20-minute clock starts under it, which costs a few seconds.
+  - Questions are shuffled, and so are the options. "Both A and B" keeps A and B in place.
+  - The progress chips, the "1 question unanswered. Submit anyway?" check, and the result (63%, 5 / 8).
+  - The answers are stored with the letters the student saw and marked through the shuffle.
+  - The student's review keeps the correct answers hidden until the test closes and shows the student's own option order.
+  - The teacher's test page says "Students have started this test, so the questions can no longer be changed". Its Grades tab shows 1 taken, 63% average, 5 / 8.
+- **Fixed:** the student's test cards cut the title to one line ("General knowledge check before the winter …"). They now wrap to two, on the Online, Offline and Completed tabs. `student_test_title_test.dart` fails on the old card.
+- **For the owner (added to the pending marking list):**
+  - "The Ganges"/"Ganges" for Ganga, "river ganga", and "Tagore" or "R. N. Tagore" for Rabindranath Tagore are marked wrong. "NA" for Na and a lowercase name are accepted.
+  - A teacher can't see what a student answered on an online test. The Grades tab shows only scores, so an unfair verdict like "Ganges" goes unnoticed. A read-only "see answers" view is a possible feature.
+- Frontend 580, analyze 34. No backend change.
