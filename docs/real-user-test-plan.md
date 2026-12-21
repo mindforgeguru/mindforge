@@ -4534,3 +4534,12 @@ A review of this branch's unpushed shuffle and size-cap changes. No AI credit us
   - **Kept safe for tests already taken:** online tests rebuild each student's order when marking, from a rule number stored on each question. The old rule (2) is kept exactly as it was, so saved attempts are marked against the order they were shown. New questions, and questions edited before anyone starts, get rule 3.
 - **Checked, no bug:** "Both A and B", "(a) only", "all the above", "None of the above", Hindi "उपरोक्त सभी" and statement options ("1 and 2 only") behave as intended. The request size cap refuses oversized requests by their declared size and cuts off undeclared (chunked) ones at the same limit.
 - Tests: backend 1,661 passed (plus the expected `test_prod_guard` error). No app code changed.
+
+### 2026-12-21 (5): year labels, unstorable characters, photo orientation, unsaved-changes guard (no bugs)
+
+More review of this branch's unpushed commits. No AI credit used; no code changed.
+
+- **School-year labels:** every place that names a year uses the April–March rule on India's date (`school_today`), on the server and in the app. The calendar-year uses left are month pickers, which is right. No hard-coded labels.
+- **Unstorable characters:** only NUL and half-emoji characters are dropped from answers and AI replies. A 422 that echoes such a character back no longer turns into a 500.
+- **Photos:** all eight camera orientations, as JPEG, PNG and WebP, come out upright with the right size, both when stored and when sent to Claude. Unusual image types (see-through, palette, greyscale, CMYK, 16-bit, black-and-white) wider than 3,000 px convert without errors.
+- **Unsaved-changes guard:** a closed screen removes its check once, even after "Discard". A pop-up's check is asked before the screen's.
