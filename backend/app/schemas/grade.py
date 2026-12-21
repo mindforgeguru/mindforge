@@ -53,6 +53,10 @@ class GradeResponse(BaseModel):
     class_low: Optional[float] = None
     # An online test the student never opened, zeroed after its deadline.
     missed: bool = False
+    # Whose mark it is, on the teacher's list. With "All Grades" chosen the
+    # app had no names to show, so every card was an anonymous score (QA
+    # 2026-12-21).
+    student_username: Optional[str] = None
 
     model_config = {"from_attributes": True}
 

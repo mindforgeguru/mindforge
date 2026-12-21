@@ -308,7 +308,10 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
                     final pcts = subjectPcts[g.subject]!;
                     return _GradeTile(
                       grade: g,
-                      studentName: studentMap[g.studentId],
+                      // The roster loads only with a grade chosen; the
+                      // server names the student either way.
+                      studentName:
+                          studentMap[g.studentId] ?? g.studentUsername,
                       classHigh:
                           pcts.reduce((a, b) => a > b ? a : b),
                       classLow:
@@ -389,8 +392,12 @@ class _GradeTile extends StatelessWidget {
                     children: [
                       const Icon(Icons.person_outline, size: 12, color: AppColors.textMuted),
                       const SizedBox(width: 3),
-                      Text(studentName!,
-                          style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                      Flexible(
+                        child: Text(studentName!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                      ),
                     ],
                   ),
                 ],

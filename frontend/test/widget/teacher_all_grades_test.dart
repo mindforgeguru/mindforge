@@ -31,6 +31,7 @@ void main() {
       percentage: 80,
       gradeType: 'offline',
       createdAt: DateTime.now(),
+      studentUsername: 'ishita_chattopadhyay',
     );
     final container = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
@@ -58,5 +59,18 @@ void main() {
 
     expect(find.text('No grade records found.'), findsNothing);
     expect(find.textContaining('QA SE marks'), findsWidgets);
+    // With "All Grades" no roster is loaded; the card still says whose it is
+    // (QA 2026-12-21: every card was an anonymous score).
+    expect(find.text('ishita_chattopadhyay'), findsOneWidget);
+  });
+
+  test('the name comes from the server', () {
+    final g = GradeModel.fromJson({
+      'id': 1, 'student_id': 2, 'subject': 'Maths', 'chapter': 'c',
+      'marks_obtained': 1, 'max_marks': 2, 'percentage': 50,
+      'grade_type': 'offline', 'created_at': '2026-12-21T00:00:00Z',
+      'student_username': 'kabir_singh',
+    });
+    expect(g.studentUsername, 'kabir_singh');
   });
 }

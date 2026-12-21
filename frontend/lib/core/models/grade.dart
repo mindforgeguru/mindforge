@@ -18,6 +18,8 @@ class GradeModel {
   // An online test the student never opened, zeroed after its deadline. The
   // cards say "Missed" instead of a 0.0% that reads like a bad score.
   final bool missed;
+  // Whose mark it is; sent on the teacher's list only.
+  final String? studentUsername;
 
   const GradeModel({
     required this.id,
@@ -34,6 +36,7 @@ class GradeModel {
     this.classHigh,
     this.classLow,
     this.missed = false,
+    this.studentUsername,
   });
 
   factory GradeModel.fromJson(Map<String, dynamic> json) => GradeModel(
@@ -51,5 +54,6 @@ class GradeModel {
         classHigh: (json['class_high'] as num?)?.toDouble(),
         classLow: (json['class_low'] as num?)?.toDouble(),
         missed: json['missed'] == true,
+        studentUsername: json['student_username'] as String?,
       );
 }

@@ -1019,8 +1019,15 @@ async def get_grades(
         query = query.where(Grade.subject == subject)
     if student_id:
         query = query.where(Grade.student_id == student_id)
-    result = await db.execute(query.order_by(Grade.created_at.desc()).offset(skip).limit(limit))
-    return result.scalars().all()
+    rows = (await db.execute(
+        query.add_columns(User.username)
+        .outerjoin(User, User.id == Grade.student_id)
+        .order_by(Grade.created_at.desc()).offset(skip).limit(limit)
+    )).all()
+    return [
+        GradeResponse.model_validate(g).model_copy(update={"student_username": name})
+        for g, name in rows
+    ]
 
 
 @router.post("/grades", response_model=GradeResponse, status_code=status.HTTP_201_CREATED)

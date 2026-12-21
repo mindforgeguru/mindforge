@@ -4566,3 +4566,12 @@ Driven in the web app at 375 px wide, on a temporary school with long Indian nam
   - Reports at phone width.
   - The pending-fees PDF lists every student with the same balances and the same ₹4,50,000 total as the app; long names fit.
 - Frontend: 571 tests pass, analyze 34.
+
+### 2026-12-21 (8): teacher and student screens at phone width (two fixes)
+
+Driven in the web app at 375 px wide, on a temporary school (a Grade 9 teacher, eight students, marks, fees). No AI credit used.
+
+- **Found and fixed: Attendance opened on the wrong class.** It always started on the school's first grade and period 1. The Grade 9 teacher saw Grade 8 and "No students to mark for this period", and had to pick her class by hand every time. It now opens on her period on now; between classes, her latest one already started today; before school, her first. A holiday or a day without classes keeps the old start, and anything she picks herself wins. Live: it opened on Grade 9, P5 (13:00–13:45) with her eight students. `attendance_opens_on_your_class_test.dart` has 5 tests: 4 on the rule, and 1 on the screen, which fails on the old code (Grade 8).
+- **Found and fixed: the teacher's marks list didn't say whose mark it was.** The name only showed with a grade chosen, because the app looked it up in that grade's student list. With "All Grades", the default, there was no list, so every card was an anonymous "12.5/80 marks". The server now sends the student's username with each mark (a left join, so a removed student's marks keep showing), and the app falls back to it. A long name is cut off with "…". Live: every card shows its student. `test_teacher_grades_names.py` (fails on the old route) and 2 cases in `teacher_all_grades_test.dart`.
+- **Fine:** teacher home and Tests; the student's home (current period highlighted), Grades (class high and low) and Fees (₹1,25,000 / paid ₹25,000 / due ₹1,00,000).
+- Backend 1,662 (plus the known `test_prod_guard` error); frontend 577, analyze 34.
