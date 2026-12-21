@@ -58,8 +58,9 @@ final _asha = _user(1, 'asha', 'student', {
   'additional_subjects': ['economics', 'ai'],
 });
 
-Future<void> _pump(WidgetTester tester, _Api api, List<UserModel> users) async {
-  tester.view.physicalSize = const Size(375, 900);
+Future<void> _pump(WidgetTester tester, _Api api, List<UserModel> users,
+    {double width = 375}) async {
+  tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
@@ -122,5 +123,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('asha approved!'), findsOneWidget);
     expect(api.approved.length, 1);
+  });
+
+  // QA 2026-12-21: on a phone the buttons beside the details left the name a
+  // third of the card, so a long username broke over four lines.
+  testWidgets('on a phone the buttons go under the details', (tester) async {
+    const long = 'venkatasubramanian_ramakrishnan';
+    await _pump(tester, _Api(false), [_user(4, long, 'student', {'grade': 8})]);
+    final name = tester.getRect(find.text(long));
+    final approve = tester.getRect(find.text('Approve'));
+    expect(name.width, greaterThan(220));
+    expect(approve.top, greaterThan(name.bottom));
+  });
+
+  testWidgets('on a tablet the buttons stay beside the details',
+      (tester) async {
+    await _pump(tester, _Api(false), [_asha], width: 800);
+    final name = tester.getRect(find.text('asha'));
+    final approve = tester.getRect(find.text('Approve'));
+    expect(approve.left, greaterThan(name.right));
   });
 }

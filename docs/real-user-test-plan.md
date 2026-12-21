@@ -4553,3 +4553,16 @@ More review of this branch's unpushed commits. No AI credit used; no code change
 - **Suspended school:** the live connection's 30-second recheck refuses a suspended school; the owner (no school) is never shut out.
 - **Clearing one timetable period:** keeps the period and answers 409 if someone else changed it meanwhile. Attendance already taken for it is kept, as when a whole day is cleared (the class did happen).
 - **Same chapter PDF uploaded twice within a minute:** the second is refused before the paid call, and the key is released if the first fails.
+
+### 2026-12-21 (7): admin screens at phone width (one fix)
+
+Driven in the web app at 375 px wide, on a temporary school with long Indian names. No AI credit used.
+
+- **Found and fixed: the pending sign-up cards squeezed the name.** The Approve button and bin sat beside the details and took about half the card. "venkatasubramanian_ramakrishnan" broke over four lines, the parent's name over three, and only four requests fit on the screen. Below 500 px wide the buttons now go under the details. Each name then takes one or two lines, and wider screens are unchanged. `pending_signup_card_test.dart` has 2 new tests (phone: buttons below, name wider than 220 px, which fails on the old layout; tablet: buttons beside).
+- **Fine:**
+  - Active users cut long names off with "…".
+  - Fee structures, and the Payments summary (₹10,00,000 due / ₹5,50,000 collected / ₹4,50,000 balance).
+  - A payment of ₹80,000 against a ₹75,000 balance is refused: "Enter ₹75,000.00 or less".
+  - Reports at phone width.
+  - The pending-fees PDF lists every student with the same balances and the same ₹4,50,000 total as the app; long names fit.
+- Frontend: 571 tests pass, analyze 34.

@@ -271,6 +271,31 @@ class _PendingUserTileState extends ConsumerState<_PendingUserTile> {
   @override
   Widget build(BuildContext context) {
     final user = widget.user;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.success,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+          onPressed: _approving ? null : () => _approveUser(user),
+          child: const Text('Approve', style: TextStyle(fontSize: 12)),
+        ),
+        const SizedBox(width: 6),
+        IconButton(
+          tooltip: 'Reject & delete',
+          icon: const Icon(Icons.delete_outline),
+          color: AppColors.error,
+          visualDensity: VisualDensity.compact,
+          onPressed: _approving ? null : () => _rejectUser(context, ref, user),
+        ),
+      ],
+    );
+    // On a phone the buttons beside the details left the name a third of the
+    // card: "venkatasubramanian_ramakrishnan" broke over four lines and four
+    // requests filled the screen (QA 2026-12-21). There they go underneath.
+    final narrow = MediaQuery.sizeOf(context).width < 500;
     return Container(
       decoration: mindForgeCardDecoration(
           color: AppColors.warning.withValues(alpha: 0.04)),
@@ -297,31 +322,10 @@ class _PendingUserTileState extends ConsumerState<_PendingUserTile> {
               Text(line, style: const TextStyle(fontSize: 12)),
             Text('Registered: ${DateFormat('dd MMM yyyy').format(user.createdAt)}',
                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+            if (narrow) ...[const SizedBox(height: 8), actions],
           ],
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.success,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              ),
-              onPressed: _approving ? null : () => _approveUser(user),
-              child: const Text('Approve', style: TextStyle(fontSize: 12)),
-            ),
-            const SizedBox(width: 6),
-            IconButton(
-              tooltip: 'Reject & delete',
-              icon: const Icon(Icons.delete_outline),
-              color: AppColors.error,
-              visualDensity: VisualDensity.compact,
-              onPressed:
-                  _approving ? null : () => _rejectUser(context, ref, user),
-            ),
-          ],
-        ),
+        trailing: narrow ? null : actions,
       ),
     );
   }
