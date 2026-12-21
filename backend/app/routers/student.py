@@ -1000,7 +1000,7 @@ def _mcq_display_order(
     ORDER_RULE keeps "all of the above" last."""
     keys, last = list(original_keys), []
     if question and question.get(ORDER_RULE):
-        keys, last = split_options(question["options"])
+        keys, last = split_options(question["options"], int(question[ORDER_RULE]))
     random.Random(_seed_int(student_id, test_id, q_id, "opts")).shuffle(keys)
     return keys + last
 

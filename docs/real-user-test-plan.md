@@ -4525,3 +4525,12 @@ A review of this branch's unpushed marking changes. 96 key/answer pairs a Grade 
 - **For the user (marking rules, added to the pending marking decisions):** these are marked wrong today, though a teacher might accept them: √2 → 1.414; 100 °C → 373 K; 60 km/h → 16.67 m/s; mitochondria → "mitochondrion" or the misspelling "Mitocondria"; oxygen → "O2"; Delhi → "New Delhi"; "increases" → "increase" in a blank.
 - The other 88 matched a teacher's marking, including the swaps that must be wrong: x < 5 for x > 5, (2, 3) for (2, −3), one root of two, ₹12,500 for ₹1,250, and 26 January 1947 for 1950.
 - Tests: backend 1,657 passed (plus the expected `test_prod_guard` error). No app code changed.
+
+### 2026-12-21 (4): option shuffling on tricky MCQs; request size caps (one fix)
+
+A review of this branch's unpushed shuffle and size-cap changes. No AI credit used.
+
+- **Fixed: Assertion–Reason options were shuffled, and "Both of them" could come first.** CBSE papers give Assertion–Reason questions four options in one standard order ("Both A and R are true and R is the correct explanation of A", …), and students learn that order. The shuffle mixed them up on printed papers and in online tests. "Both of them" / "Neither of them" were also shuffled into first place. Marking was never wrong (the answer letter moves with its option), but the paper read badly. Both now stay put.
+  - **Kept safe for tests already taken:** online tests rebuild each student's order when marking, from a rule number stored on each question. The old rule (2) is kept exactly as it was, so saved attempts are marked against the order they were shown. New questions, and questions edited before anyone starts, get rule 3.
+- **Checked, no bug:** "Both A and B", "(a) only", "all the above", "None of the above", Hindi "उपरोक्त सभी" and statement options ("1 and 2 only") behave as intended. The request size cap refuses oversized requests by their declared size and cuts off undeclared (chunked) ones at the same limit.
+- Tests: backend 1,661 passed (plus the expected `test_prod_guard` error). No app code changed.

@@ -11,18 +11,39 @@ from typing import Any, Dict, List, Optional, Tuple
 
 # "All of the above", "none of these": only makes sense after the others. A
 # real paper printed "a) all above are true" first (QA 2026-12-18).
+_LAST_TAIL = r"|उपरोक्त|उपर्युक्त|इनमें से|वरील|यापैकी"
 _LAST = re.compile(
+    r"^\W*([a-d]\W+)?(all|none|any|both|neither)\b.*\b(above|these|those|them)\b|^\W*none\W*$"
+    + _LAST_TAIL, re.IGNORECASE)
+# Rule 2, frozen: online attempts saved under it must rebuild the same order.
+_LAST_V2 = re.compile(
     r"^\W*([a-d]\W+)?(all|none|any|both|neither)\b.*\b(above|these|those)\b|^\W*none\W*$"
-    r"|उपरोक्त|उपर्युक्त|इनमें से|वरील|यापैकी", re.IGNORECASE)
+    + _LAST_TAIL, re.IGNORECASE)
 # "Both (a) and (c)": names other options by letter, so nothing may move.
 _LETTERS = re.compile(
     r"(?<!\w)\(?[a-d]\)?\s*(,|and|or|nor|&)\s*\(?[a-d]\)?(?!\w)", re.IGNORECASE)
 
 
-def split_options(options: Dict[str, Any]) -> Tuple[List[str], List[str]]:
-    """(keys that may be shuffled, keys that must stay last in order)."""
+# Assertion–Reason options ("Both A and R are true…") come in one standard
+# order that students learn; shuffled, a paper read out of order (QA 2026-12-21).
+_ASSERTION = re.compile(r"(?<!\w)A(?!\w).*(?<!\w)R(?!\w)|(?<!\w)R(?!\w).*(?<!\w)A(?!\w)")
+
+
+def split_options(options: Dict[str, Any], rule: int = 3) -> Tuple[List[str], List[str]]:
+    """(keys that may be shuffled, keys that must stay last in order).
+
+    `rule` is the version stored on an online question (ORDER_RULE). Each
+    student's order is rebuilt from it when marking, so an older version must
+    keep giving the order its attempts were shown. 3 (2026-12-21) also keeps
+    Assertion–Reason options in order and "both/neither of them" last."""
     keys = list(options)
-    if any(_LETTERS.search(str(options[k])) for k in keys):
+    if rule < 3:
+        if any(_LETTERS.search(str(options[k])) for k in keys):
+            return [], keys
+        last = [k for k in keys if _LAST_V2.search(str(options[k]))]
+        return [k for k in keys if k not in last], last
+    if any(_LETTERS.search(str(options[k])) or _ASSERTION.search(str(options[k]))
+           for k in keys):
         return [], keys
     last = [k for k in keys if _LAST.search(str(options[k]))]
     return [k for k in keys if k not in last], last
@@ -37,7 +58,7 @@ ORDER_RULE = "option_order"
 def mark_option_order(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     for q in questions or []:
         if str(q.get("type", "")).lower() == "mcq":
-            q[ORDER_RULE] = 2
+            q[ORDER_RULE] = 3  # see split_options
     return questions
 
 
