@@ -4502,3 +4502,17 @@ Web build at iPad size (1024 px), temporary school, no AI credit used (the sylla
 - **Checked, no bug:** chapter PDF upload and its list; a 76-slide .pptx uploaded through "Upload Slides" with the subject typed as "maths" (stored as Mathematics, 10 periods at 8 a period); adopting it. The auto-quiz retry keeps the old quiz until a new one is made. The lock on editing an offline paper's questions after marks are entered is by design and explained on the page.
 - **Not tried:** "Log this period" (it starts a paid auto-quiz), the syllabus and old-paper uploads in the browser (paid scan). The syllabus fix was checked through the server with the AI key blank.
 - Tests: backend 1,648 passed (plus the expected `test_prod_guard` error); app 569 passed; analyzer unchanged at 34.
+
+### 2026-12-21 (2): shared decks, old-paper details, period logs, cached profiles (one fix)
+
+Read-through plus live probes on two temporary schools (both removed). No AI credit used.
+
+- **Fixed: a child linked to a parent from the parent's account kept showing no parent for up to five minutes.** The admin can link or unlink a child while editing the parent. Only the edited account's cached profile was cleared, so the child's own cached profile (five minutes) still had the old parent. Reproduced against the live server: before, the child's profile still said no parent right after the link; after the fix it names the parent at once. Unlinking from the parent's account is cleared the same way.
+- **Checked, no bug:**
+  - Deleting a shared deck: the Knowledge Base delete already warns how many teachers use it. The other Delete button only appears on a deck that failed to build. Auto-quizzes made from a deleted deck keep their marks (the link is just cleared).
+  - Old-paper details typed by the teacher aren't overwritten by a scan that finishes later.
+  - Editing a period log checks the same limits as logging one, and never starts a paid quiz.
+  - The other server caches (school active, timetable settings, academic year) are cleared where they change. Only the admin's editor changes a student's grade, subjects or parent.
+  - A child can't be left pointing at a deleted parent: admins delete only pending accounts, and a parent deleting their own account takes the child's with it.
+- **For the user:** the login page lists "Fee management & receipts", but there's no receipt feature (noted on 2026-12-12 too).
+- Tests: backend 1,649 passed (plus the expected `test_prod_guard` error). No app code changed.

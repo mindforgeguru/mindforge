@@ -420,6 +420,7 @@ async def edit_user(
     current_admin: User = Depends(get_current_admin),
 ):
     """Edit a user's username, role, grade (students), or reset their MPIN."""
+    relinked_children: List[int] = []  # students linked/unlinked via a parent
     result = await db.execute(
         select(User).where(
             User.id == user_id,
@@ -612,6 +613,7 @@ async def edit_user(
                     )
                 for sp, _ in linked:
                     sp.parent_user_id = None
+                    relinked_children.append(sp.user_id)
             else:
                 # Find the student by username and set their parent_user_id
                 matches = await find_by_username(
@@ -634,6 +636,7 @@ async def edit_user(
                 student_profile = student_profile_res.scalar_one_or_none()
                 if student_profile:
                     student_profile.parent_user_id = user_id
+                    relinked_children.append(student_profile.user_id)
 
         # No role change — update teachable_subjects if teacher
         elif user.role == UserRole.teacher and payload.teachable_subjects is not None:
@@ -662,10 +665,14 @@ async def edit_user(
     await db.commit()
     await db.refresh(user)
 
-    # Invalidate student profile cache if the edited user is/was a student
+    # Invalidate student profile cache if the edited user is/was a student,
+    # and for a child linked or unlinked from this parent's account: their
+    # profile showed the old parent until the cache aged out (QA 2026-12-21).
+    from app.core.cache import invalidate_student_profile
     if old_role == UserRole.student or user.role == UserRole.student:
-        from app.core.cache import invalidate_student_profile
         await invalidate_student_profile(user_id)
+    for child_id in relinked_children:
+        await invalidate_student_profile(child_id)
 
     # Fetch final student profile + parent username for response
     final_profile = None
