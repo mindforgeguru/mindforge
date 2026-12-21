@@ -748,12 +748,15 @@ class _SyllabusTabState extends ConsumerState<_SyllabusTab> {
           await MultipartFile.fromFile(f.path!, filename: f.name),
         ));
       }
-      await ref.read(apiClientProvider).uploadSyllabus(formData);
+      final saved =
+          await ref.read(apiClientProvider).uploadSyllabus(formData);
       ref.invalidate(syllabusProvider);
+      final found = (saved['chapters'] as List?)?.length ?? 0;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Syllabus uploaded. AI extracted the chapter list.'),
+          SnackBar(
+            content: Text('Syllabus saved: $found '
+                '${found == 1 ? 'chapter' : 'chapters'} found.'),
             backgroundColor: AppColors.success,
           ),
         );

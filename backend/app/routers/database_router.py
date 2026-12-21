@@ -451,11 +451,23 @@ async def list_chapter_names(
     syllabus_chapters = set(syl.chapters or []) if syl else set()
 
     # Merge and annotate
-    all_names = pdf_chapters | syllabus_chapters
+    # One entry per chapter however it was typed: "Polynomials" in the
+    # syllabus and an upload named "polynomials " were listed as two chapters,
+    # one of them without its file (QA 2026-12-21). Generation already matches
+    # names this way (core/chapter_match.py). The syllabus spelling wins.
+    def norm(name: str) -> str:
+        return " ".join(name.split()).lower()
+
+    with_pdf = {norm(n) for n in pdf_chapters}
+    names: dict[str, str] = {}
+    for name in sorted(pdf_chapters):
+        names.setdefault(norm(name), name)
+    for name in sorted(syllabus_chapters):
+        names[norm(name)] = name
     return sorted([
-        {"name": name, "has_pdf": name in pdf_chapters}
-        for name in all_names
-    ], key=lambda x: x["name"])
+        {"name": name, "has_pdf": key in with_pdf}
+        for key, name in names.items() if key
+    ], key=lambda x: x["name"].lower())
 
 
 @router.get("/chapters")
@@ -513,6 +525,13 @@ def _chapter_dict(r: ChapterDocument) -> dict:
 # SYLLABUS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+SYLLABUS_UNREAD = (
+    "No chapter list could be read from that file, so your syllabus wasn't "
+    "changed. Check it's the syllabus for this grade and subject, or try "
+    "again in a few minutes."
+)
+
+
 @router.post("/syllabus/upload")
 async def upload_syllabus(
     file: UploadFile = File(...),
@@ -553,6 +572,15 @@ async def upload_syllabus(
     except Exception as e:
         logger.warning(f"Syllabus AI scan failed: {e}")
         chapter_list = []
+    # An empty scan (Claude down, or a file with no chapter list) used to
+    # replace the teacher's working syllabus with an empty one, and the app
+    # said the chapters were extracted (QA 2026-12-21). Keep the old one.
+    if not chapter_list:
+        try:
+            await storage_service.delete_file(BUCKET, key)
+        except Exception:
+            logger.warning("Unread syllabus file not removed from storage: %s", key)
+        raise HTTPException(status_code=422, detail=SYLLABUS_UNREAD)
 
     # Upsert: delete old entries for same grade+subject, then insert new.
     # Taken after the AI scan, so the lock is short. Two uploads at once both
@@ -568,13 +596,12 @@ async def upload_syllabus(
             SyllabusEntry.subject == subject,
         )
     )
+    # The replaced files go only once the new row is saved: deleted first, a
+    # failed save left the old row pointing at a file that was gone.
+    replaced_keys = []
     for old in existing.scalars().all():
-        # Delete old MinIO file if present
         if old.file_key:
-            try:
-                await storage_service.delete_file(BUCKET, old.file_key)
-            except Exception:
-                pass
+            replaced_keys.append(old.file_key)
         await db.delete(old)
     await db.flush()  # the old row goes before the new one meets the unique rule
 
@@ -590,6 +617,11 @@ async def upload_syllabus(
     db.add(record)
     await db.commit()
     await db.refresh(record)
+    for old_key in replaced_keys:
+        try:
+            await storage_service.delete_file(BUCKET, old_key)
+        except Exception:
+            logger.warning("Replaced syllabus file not removed from storage: %s", old_key)
     return _syllabus_dict(record)
 
 

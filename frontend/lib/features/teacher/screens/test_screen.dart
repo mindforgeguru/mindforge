@@ -1408,18 +1408,18 @@ class _TestTileState extends ConsumerState<_TestTile> {
                   )
                 else if (!isOnline)
                   Text(
+                    // Marks are in, but the paper itself is still hidden
+                    // from students: "Completed" alone hid that.
                     test.isGraded
-                        ? 'Completed'
+                        ? (test.isPublished ? 'Completed' : 'Marked • draft')
                         : test.isPublished
                             ? 'Published'
                             : 'Draft',
                     style: TextStyle(
                       fontSize: 11,
-                      color: test.isGraded
+                      color: test.isPublished
                           ? AppColors.success
-                          : test.isPublished
-                              ? AppColors.success
-                              : AppColors.warning,
+                          : AppColors.warning,
                     ),
                   ),
 

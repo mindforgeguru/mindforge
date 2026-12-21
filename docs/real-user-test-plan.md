@@ -4490,3 +4490,15 @@ Fixed:
 - **Owner:** a school's name and contact can be corrected and are shown; a bad email or phone is refused; the list stays in place while refreshing; the new admin's MPIN can be shown.
 
 Checked, fine: near-duplicate school names, weak MPINs, the parent deletion with one and two children, old paper details, problem reports with version.
+
+### 2026-12-21: syllabus, chapters, slide decks, offline paper labels (two fixes, two small ones)
+
+Web build at iPad size (1024 px), temporary school, no AI credit used (the syllabus scan was run with the AI key blank; no Generate, Log this period or old-paper upload was pressed).
+
+- **Fixed: a failed syllabus scan wiped the teacher's syllabus.** If Claude was down, or the file had no chapter list, the scan came back empty. The upload then deleted the saved syllabus (two chapters, in the probe) and saved an empty one, answered 200, and the app said "AI extracted the chapter list". Now an empty scan changes nothing: the new file is removed, the old syllabus stays, and the teacher sees "No chapter list could be read from that file, so your syllabus wasn't changed…" (422). On success the app now says how many chapters were found.
+- **Fixed: a replaced syllabus file was deleted before the new one was saved.** If that save failed, the old syllabus pointed at a file that was gone. The old file now goes after the save, as the logo, photo and payment-QR uploads already did (checked: all of them do).
+- **Fixed: the same chapter typed two ways showed twice in the test form's chapter list.** "Polynomials" (from the syllabus or one upload) and "polynomials " (another upload) were two entries, one marked as having no file. Generation already matched them as one chapter. The list now merges names regardless of case and spacing, and keeps the syllabus spelling. Several files per chapter stay allowed (photos of pages).
+- **Small: an offline paper with marks entered but never published said "Completed".** It now says "Marked • draft" in orange, so the teacher can see the paper itself is still hidden from students.
+- **Checked, no bug:** chapter PDF upload and its list; a 76-slide .pptx uploaded through "Upload Slides" with the subject typed as "maths" (stored as Mathematics, 10 periods at 8 a period); adopting it. The auto-quiz retry keeps the old quiz until a new one is made. The lock on editing an offline paper's questions after marks are entered is by design and explained on the page.
+- **Not tried:** "Log this period" (it starts a paid auto-quiz), the syllabus and old-paper uploads in the browser (paid scan). The syllabus fix was checked through the server with the AI key blank.
+- Tests: backend 1,648 passed (plus the expected `test_prod_guard` error); app 569 passed; analyzer unchanged at 34.
