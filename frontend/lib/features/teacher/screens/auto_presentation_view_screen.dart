@@ -97,7 +97,7 @@ class _AutoPresentationViewScreenState
     _processingPoll = null;
   }
 
-  /// Delete this presentation (uploader/admin only on the backend) and return
+  /// Delete this presentation (only a failed one of the teacher's own) and return
   /// to the dashboard list. Used to clear out a deck whose generation failed.
   Future<void> _deletePresentation(String? chapter) async {
     final confirmed = await showDialog<bool>(
@@ -244,8 +244,9 @@ class _AutoPresentationViewScreenState
               reason: data['failure_reason']?.toString(),
               onRetry: () => ref.invalidate(
                   presentationDetailProvider(widget.presentationId)),
-              onDelete: () =>
-                  _deletePresentation(data['chapter_name']?.toString()),
+              onDelete: data['can_delete'] == true
+                  ? () => _deletePresentation(data['chapter_name']?.toString())
+                  : null,
             );
           }
           return RefreshIndicator(
@@ -304,7 +305,7 @@ class _ProcessingView extends StatelessWidget {
 class _FailedView extends StatelessWidget {
   final String? reason;
   final VoidCallback onRetry;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
   const _FailedView({
     required this.reason,
     required this.onRetry,
@@ -347,8 +348,8 @@ class _FailedView extends StatelessWidget {
                   label: const Text('Refresh'),
                   onPressed: onRetry,
                 ),
-                const SizedBox(width: 10),
-                OutlinedButton.icon(
+                if (onDelete != null) const SizedBox(width: 10),
+                if (onDelete != null) OutlinedButton.icon(
                   icon: const Icon(Icons.delete_outline),
                   label: const Text('Delete'),
                   style: OutlinedButton.styleFrom(

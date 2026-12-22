@@ -1172,7 +1172,7 @@ class _PresentationsTabState extends ConsumerState<_PresentationsTab> {
                         padding: const EdgeInsets.symmetric(horizontal: 32),
                         child: Text(
                           rows.isEmpty
-                              ? 'When a teacher uploads a chapter PDF and the slides are generated, it shows up here for everyone to adopt.'
+                              ? 'When a teacher uploads a chapter PDF and the slides are generated, it stays here for every teacher to use, year after year.'
                               : 'Try a wider grade or subject filter.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
@@ -1234,7 +1234,9 @@ class _PresentationsTabState extends ConsumerState<_PresentationsTab> {
                         submitting: _adoptingPresentationId ==
                             r['presentation_id'],
                         onOpen: () => _openOrAdopt(r),
-                        onDelete: () => _confirmAndDelete(r),
+                        onDelete: r['can_delete'] == true
+                            ? () => _confirmAndDelete(r)
+                            : null,
                       ),
                     ));
                   }
@@ -1372,7 +1374,9 @@ class _LibraryRow extends StatelessWidget {
   final Map<String, dynamic> data;
   final bool submitting;
   final VoidCallback onOpen;
-  final VoidCallback onDelete;
+
+  /// Null when only the admin may delete it: decks are kept every year.
+  final VoidCallback? onDelete;
 
   const _LibraryRow({
     required this.data,
@@ -1535,7 +1539,7 @@ class _LibraryRow extends StatelessWidget {
                                 : isProcessing
                                     ? 'Generating…'
                                     : isFailed
-                                        ? 'Failed — delete?'
+                                        ? 'Could not be made'
                                         : 'Adopt for my class',
                     style: const TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w600),
@@ -1549,7 +1553,7 @@ class _LibraryRow extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton(
+              if (onDelete != null) IconButton(
                 icon: const Icon(Icons.delete_outline,
                     size: 18, color: AppColors.error),
                 onPressed: submitting ? null : onDelete,

@@ -62,7 +62,7 @@ class PresentationListItem(BaseModel):
     total_slides: int
     recommended_periods: int
     default_slides_per_period: int
-    created_by_teacher_id: int
+    created_by_teacher_id: Optional[int] = None  # maker's account is gone
     created_by_username: str
     created_at: datetime
 
@@ -90,7 +90,7 @@ class PresentationDetail(BaseModel):
     total_slides: int
     recommended_periods: int
     default_slides_per_period: int
-    created_by_teacher_id: int
+    created_by_teacher_id: Optional[int] = None  # maker's account is gone
     created_by_username: str
     created_at: datetime
     last_edited_by_username: Optional[str] = None
@@ -105,11 +105,26 @@ class PresentationDetail(BaseModel):
     # haven't added it to my dashboard yet". The progress numbers below are
     # only meaningful when my_adopted is true.
     my_adopted: bool = False
+    can_delete: bool = False
     my_current_slide_index: int = 0
     my_periods_used: int = 0
     my_slides_left: int = 0
     my_periods_left: int = 0
     my_slides_per_period_suggested: int = 0
+
+
+class ExistingPresentation(BaseModel):
+    """The deck a chapter already has, for "use it or create a new one"."""
+    presentation_id: int
+    status: str
+    grade: int
+    subject: str
+    chapter_name: str
+    total_slides: int
+    created_by_username: str
+    created_at: datetime
+    # Teachers part-way through it this school year; a new deck restarts them.
+    teaching_count: int = 0
 
 
 class PresentationCreateResponse(BaseModel):
@@ -179,18 +194,20 @@ class PresentationPeriodLogPatch(BaseModel):
 
 
 class AvailableChapter(BaseModel):
-    """One row in the school-wide chapter database, with a hint about
-    whether an auto-presentation already exists for it."""
-    chapter_document_id: int
-    teacher_id: int
-    teacher_username: str
+    """One chapter of the school's database and the presentation it already
+    has. A deck whose chapter PDF isn't in the database is listed too, with no
+    chapter_document_id: it can be used, but not made again from here."""
+    chapter_document_id: Optional[int] = None
+    teacher_id: Optional[int] = None
+    teacher_username: Optional[str] = None
     grade: int
     subject: str
     chapter_name: str
-    original_filename: str
+    original_filename: Optional[str] = None
     created_at: datetime
     existing_presentation_id: Optional[int] = None
     existing_presentation_status: Optional[str] = None
+    existing: Optional[ExistingPresentation] = None
 
 
 class FromChapterRequest(BaseModel):
@@ -198,6 +215,8 @@ class FromChapterRequest(BaseModel):
     # Frontend may want to override the display name (e.g. typo fix) without
     # editing the original chapter doc. NULL → inherit from the chapter doc.
     chapter_name_override: Optional[Text(300)] = None
+    # Make a new deck even though the chapter has one; it replaces the old one.
+    replace: bool = False
 
 
 # ── Library (school-wide presentation browser) ───────────────────────────────
@@ -237,3 +256,4 @@ class LibraryPresentation(BaseModel):
     #   READY + adopters > completed → "ONGOING"
     #   READY + adopters == completed > 0 → "COMPLETED"
     lifecycle_state: str = "PENDING"
+    can_delete: bool = False

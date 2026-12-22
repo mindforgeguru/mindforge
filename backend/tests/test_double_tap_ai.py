@@ -115,6 +115,10 @@ def _upload(monkeypatch, files, broken_storage=False):
 
     monkeypatch.setattr(presentations, "require_grade_offered", offered)
     monkeypatch.setattr(presentations, "require_subject", _listed)
+
+    async def _free(*a):  # the one-deck-per-chapter check has its own tests
+        return None
+    monkeypatch.setattr(presentations, "require_free_chapter", _free)
     monkeypatch.setattr(presentations, "ChapterPresentation",
                         lambda **k: SimpleNamespace(**k))
     monkeypatch.setattr(presentations, "PresentationStatus", SimpleNamespace(

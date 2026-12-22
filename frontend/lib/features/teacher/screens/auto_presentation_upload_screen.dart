@@ -7,11 +7,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../providers/presentation_provider.dart';
+import '../widgets/existing_presentation.dart';
 import '../widgets/teacher_scaffold.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
@@ -70,7 +72,7 @@ class _PickFromDatabaseTab extends ConsumerStatefulWidget {
 class _PickFromDatabaseTabState extends ConsumerState<_PickFromDatabaseTab> {
   int? _gradeFilter;
   String _subjectFilter = '';
-  int? _submittingChapterId;
+  int? _submittingRow;
 
   @override
   Widget build(BuildContext context) {
@@ -148,21 +150,27 @@ class _PickFromDatabaseTabState extends ConsumerState<_PickFromDatabaseTab> {
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (_, i) {
                     final c = filtered[i];
-                    final chapterId = c['chapter_document_id'] as int;
-                    final existingId =
-                        c['existing_presentation_id'] as int?;
-                    final existingStatus =
-                        c['existing_presentation_status'] as String?;
+                    final chapterId = c['chapter_document_id'] as int?;
+                    final existing = c['existing'] as Map<String, dynamic>?;
+                    final existingId = c['existing_presentation_id'] as int?;
+                    // One row is one chapter; a deck with no chapter PDF in
+                    // the database is told apart by the deck's own id.
+                    final rowKey = chapterId ?? -existingId!;
                     return _ChapterRow(
                       data: c,
-                      submitting: _submittingChapterId == chapterId,
-                      existingPresentationId: existingId,
-                      existingPresentationStatus: existingStatus,
-                      onGenerate: () => _generate(chapterId),
-                      onOpenExisting: existingId == null
+                      existing: existing,
+                      submitting: _submittingRow == rowKey,
+                      onUse: existingId == null
+                          ? null
+                          : () => _run(rowKey,
+                              () => adoptAndOpen(context, ref, existingId)),
+                      onOpen: existingId == null
                           ? null
                           : () => context.go(
                               '${RouteNames.teacherDashboard}/presentations/$existingId'),
+                      onGenerate: chapterId == null
+                          ? null
+                          : () => _generate(chapterId, existing),
                     );
                   },
                 );
@@ -174,29 +182,43 @@ class _PickFromDatabaseTabState extends ConsumerState<_PickFromDatabaseTab> {
     );
   }
 
-  Future<void> _generate(int chapterDocumentId) async {
-    if (_submittingChapterId != null) return;
-    setState(() => _submittingChapterId = chapterDocumentId);
-    try {
-      final api = ref.read(apiClientProvider);
-      final result = await api.createPresentationFromChapter(
-        chapterDocumentId: chapterDocumentId,
-      );
-      final id = result['presentation_id'] as int;
+  Future<void> _generate(
+      int chapterDocumentId, Map<String, dynamic>? existing) async {
+    var replace = false;
+    if (existing != null && existing['status'] == 'READY') {
+      final choice = await askOldOrNew(context, existing);
+      if (choice == null || !mounted) return;
+      if (choice == DeckChoice.useOld) {
+        return _run(
+            chapterDocumentId,
+            () => adoptAndOpen(
+                context, ref, existing['presentation_id'] as int));
+      }
+      replace = true;
+    }
+    await _run(chapterDocumentId, () async {
+      final result = await ref
+          .read(apiClientProvider)
+          .createPresentationFromChapter(
+              chapterDocumentId: chapterDocumentId, replace: replace);
       ref.invalidate(availableChaptersProvider);
       ref.invalidate(presentationListProvider);
-      if (mounted) {
-        context.go('${RouteNames.teacherDashboard}/presentations/$id');
-      }
-    } on DioException catch (e) {
-      _showError(e.response?.data is Map &&
-              e.response!.data['detail'] is String
-          ? e.response!.data['detail'] as String
-          : apiErrorMessage(e));
+      ref.invalidate(presentationLibraryProvider);
+      if (!mounted) return;
+      context.go('${RouteNames.teacherDashboard}/presentations/'
+          '${result['presentation_id']}');
+    });
+  }
+
+  Future<void> _run(int rowKey, Future<void> Function() job) async {
+    if (_submittingRow != null) return;
+    setState(() => _submittingRow = rowKey);
+    try {
+      await job();
     } catch (e) {
-      _showError('Failed: ${apiErrorMessage(e)}');
+      _showError(apiErrorMessage(e));
     } finally {
-      if (mounted) setState(() => _submittingChapterId = null);
+      if (mounted) setState(() => _submittingRow = null);
     }
   }
 
@@ -210,27 +232,57 @@ class _PickFromDatabaseTabState extends ConsumerState<_PickFromDatabaseTab> {
 
 class _ChapterRow extends StatelessWidget {
   final Map<String, dynamic> data;
+  final Map<String, dynamic>? existing;
   final bool submitting;
-  final int? existingPresentationId;
-  final String? existingPresentationStatus;
-  final VoidCallback onGenerate;
-  final VoidCallback? onOpenExisting;
+  final VoidCallback? onUse;
+  final VoidCallback? onOpen;
+  final VoidCallback? onGenerate;
 
   const _ChapterRow({
     required this.data,
+    required this.existing,
     required this.submitting,
-    required this.existingPresentationId,
-    required this.existingPresentationStatus,
+    required this.onUse,
+    required this.onOpen,
     required this.onGenerate,
-    required this.onOpenExisting,
   });
+
+  Widget _button(String label, IconData icon, VoidCallback? onTap,
+      {bool filled = false}) {
+    final child = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(label,
+          style: GoogleFonts.poppins(
+              fontSize: 12, fontWeight: FontWeight.w600)),
+    );
+    return Expanded(
+      child: filled
+          ? FilledButton.icon(
+              onPressed: submitting ? null : onTap,
+              icon: submitting
+                  ? const SizedBox(
+                      height: 14, width: 14,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : Icon(icon, size: 16),
+              label: child,
+              style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
+            )
+          : OutlinedButton.icon(
+              onPressed: submitting ? null : onTap,
+              icon: Icon(icon, size: 16),
+              label: child,
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final hasExisting = existingPresentationId != null;
-    final isReady = existingPresentationStatus == 'READY';
-    final isProcessing = existingPresentationStatus == 'PROCESSING';
-    final isFailed = existingPresentationStatus == 'FAILED';
+    final deckStatus = existing?['status'] as String?;
+    final hasExisting = existing != null;
+    final isReady = deckStatus == 'READY';
+    final isProcessing = deckStatus == 'PROCESSING';
     final created = DateTime.tryParse(data['created_at']?.toString() ?? '')?.toLocal();
 
     return Container(
@@ -298,8 +350,12 @@ class _ChapterRow extends StatelessWidget {
             ),
           ),
           Text(
-            'uploaded by ${data['teacher_username']}'
-            '${created != null ? '  ·  ${DateFormat('d MMM').format(created)}' : ''}',
+            isReady
+                ? deckSummary(existing!)
+                : data['teacher_username'] == null
+                    ? 'Being made now'
+                    : 'Chapter uploaded by ${data['teacher_username']}'
+                        '${created != null ? '  ·  ${DateFormat('d MMM').format(created)}' : ''}',
             style: GoogleFonts.poppins(
               fontSize: 11, color: AppColors.textMuted,
             ),
@@ -307,60 +363,21 @@ class _ChapterRow extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              if (hasExisting) ...[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: submitting ? null : onOpenExisting,
-                    icon: const Icon(Icons.open_in_new, size: 16),
-                    label: Text(
-                      'Open existing',
-                      style: GoogleFonts.poppins(
-                          fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-                if (isFailed) ...[
+              if (isReady) ...[
+                _button('Use this one', Icons.replay, onUse, filled: true),
+                if (onGenerate != null) ...[
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: submitting ? null : onGenerate,
-                      icon: submitting
-                          ? const SizedBox(
-                              height: 14, width: 14,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.refresh, size: 16),
-                      label: Text(
-                        submitting ? 'Starting…' : 'Try again',
-                        style: GoogleFonts.poppins(
-                            fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
+                  _button('Create new', Icons.auto_awesome, onGenerate),
                 ],
-              ] else ...[
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: submitting ? null : onGenerate,
-                    icon: submitting
-                        ? const SizedBox(
-                            height: 14, width: 14,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.auto_awesome, size: 16),
-                    label: Text(
-                      submitting ? 'Generating…' : 'Generate presentation',
-                      style: GoogleFonts.poppins(
-                          fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                    ),
-                  ),
-                ),
-              ],
+              ] else if (isProcessing)
+                _button('Open', Icons.open_in_new, onOpen)
+              else if (hasExisting) ...[
+                _button('See what failed', Icons.info_outline, onOpen),
+                const SizedBox(width: 8),
+                _button('Try again', Icons.refresh, onGenerate, filled: true),
+              ] else
+                _button('Generate presentation', Icons.auto_awesome,
+                    onGenerate, filled: true),
             ],
           ),
         ],
@@ -422,14 +439,13 @@ class _UploadNewTab extends ConsumerStatefulWidget {
 
 class _UploadNewTabState extends ConsumerState<_UploadNewTab> {
   int _grade = 9;
-  final _subjectCtrl = TextEditingController();
+  String? _subject;
   final _chapterCtrl = TextEditingController();
   PlatformFile? _picked;
   bool _submitting = false;
 
   @override
   void dispose() {
-    _subjectCtrl.dispose();
     _chapterCtrl.dispose();
     super.dispose();
   }
@@ -446,11 +462,11 @@ class _UploadNewTabState extends ConsumerState<_UploadNewTab> {
 
   Future<void> _submit() async {
     if (_submitting) return;
-    final subject = _subjectCtrl.text.trim();
+    final subject = _subject;
     final chapter = _chapterCtrl.text.trim();
-    if (subject.isEmpty || chapter.isEmpty || _picked == null) {
+    if (subject == null || chapter.isEmpty || _picked == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Fill subject, chapter, and pick a PDF.')),
+        const SnackBar(content: Text('Choose a subject, fill in the chapter, and pick a PDF.')),
       );
       return;
     }
@@ -464,12 +480,28 @@ class _UploadNewTabState extends ConsumerState<_UploadNewTab> {
     setState(() => _submitting = true);
     try {
       final api = ref.read(apiClientProvider);
+      // The chapter's own deck first: it is kept for every year.
+      final existing = await api.getExistingPresentation(
+          grade: _grade, subject: subject, chapterName: chapter);
+      if (!mounted) return;
+      var replace = false;
+      if (existing != null && existing['status'] == 'READY') {
+        final choice = await askOldOrNew(context, existing);
+        if (choice == null || !mounted) return;
+        if (choice == DeckChoice.useOld) {
+          await adoptAndOpen(
+              context, ref, existing['presentation_id'] as int);
+          return;
+        }
+        replace = true;
+      }
       final result = await api.uploadChapterPresentation(
         grade: _grade,
         subject: subject,
         chapterName: chapter,
         fileBytes: bytes,
         filename: _picked!.name,
+        replace: replace,
       );
       final id = result['presentation_id'] as int;
       ref.invalidate(presentationListProvider);
@@ -526,17 +558,30 @@ class _UploadNewTabState extends ConsumerState<_UploadNewTab> {
           ],
           onChanged: _submitting
               ? null
-              : (v) => setState(() => _grade = v ?? _grade),
+              : (v) => setState(() {
+                    _grade = v ?? _grade;
+                    _subject = subjectForGrade(
+                        ref.read(schoolSubjectsProvider), _subject, _grade);
+                  }),
         ),
         const SizedBox(height: 14),
-        TextField(
-          controller: _subjectCtrl,
-          enabled: !_submitting,
+        DropdownButtonFormField<String>(
+          key: ValueKey('subject-$_grade'),
+          initialValue: _subject,
+          isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'Subject',
-            hintText: 'e.g. Biology',
             prefixIcon: Icon(Icons.menu_book_outlined),
           ),
+          items: [
+            for (final s in pickableSubjects(
+                subjectNames(ref.watch(schoolSubjectsProvider), grade: _grade),
+                keep: _subject))
+              DropdownMenuItem(
+                  value: s, child: Text(s, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged:
+              _submitting ? null : (v) => setState(() => _subject = v),
         ),
         const SizedBox(height: 14),
         TextField(
@@ -622,8 +667,8 @@ class _UploadNewTabState extends ConsumerState<_UploadNewTab> {
         ),
         const SizedBox(height: 10),
         Text(
-          'Tip: if another teacher has already uploaded this chapter, '
-          'use the "Pick from Database" tab to avoid duplicate generations.',
+          'Presentations are kept for the school. If this chapter already has '
+          'one, you can use it instead of making it again.',
           style: GoogleFonts.poppins(
             fontSize: 11, color: AppColors.textMuted,
           ),
@@ -648,14 +693,13 @@ class _UploadDeckTabState extends ConsumerState<_UploadDeckTab> {
   static const int _slidesPerPeriod = 8;
 
   int _grade = 9;
-  final _subjectCtrl = TextEditingController();
+  String? _subject;
   final _chapterCtrl = TextEditingController();
   PlatformFile? _picked;
   bool _submitting = false;
 
   @override
   void dispose() {
-    _subjectCtrl.dispose();
     _chapterCtrl.dispose();
     super.dispose();
   }
@@ -672,12 +716,12 @@ class _UploadDeckTabState extends ConsumerState<_UploadDeckTab> {
 
   Future<void> _submit() async {
     if (_submitting) return;
-    final subject = _subjectCtrl.text.trim();
+    final subject = _subject;
     final chapter = _chapterCtrl.text.trim();
-    if (subject.isEmpty || chapter.isEmpty || _picked == null) {
+    if (subject == null || chapter.isEmpty || _picked == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Fill subject, chapter, and pick a .pptx file.')),
+            content: Text('Choose a subject, fill in the chapter, and pick a .pptx file.')),
       );
       return;
     }
@@ -691,12 +735,28 @@ class _UploadDeckTabState extends ConsumerState<_UploadDeckTab> {
     setState(() => _submitting = true);
     try {
       final api = ref.read(apiClientProvider);
+      // The chapter's own deck first: it is kept for every year.
+      final existing = await api.getExistingPresentation(
+          grade: _grade, subject: subject, chapterName: chapter);
+      if (!mounted) return;
+      var replace = false;
+      if (existing != null && existing['status'] == 'READY') {
+        final choice = await askOldOrNew(context, existing);
+        if (choice == null || !mounted) return;
+        if (choice == DeckChoice.useOld) {
+          await adoptAndOpen(
+              context, ref, existing['presentation_id'] as int);
+          return;
+        }
+        replace = true;
+      }
       final result = await api.uploadPresentationDeck(
         grade: _grade,
         subject: subject,
         chapterName: chapter,
         fileBytes: bytes,
         filename: _picked!.name,
+        replace: replace,
       );
       final id = result['presentation_id'] as int;
       ref.invalidate(presentationListProvider);
@@ -778,17 +838,30 @@ class _UploadDeckTabState extends ConsumerState<_UploadDeckTab> {
           ],
           onChanged: _submitting
               ? null
-              : (v) => setState(() => _grade = v ?? _grade),
+              : (v) => setState(() {
+                    _grade = v ?? _grade;
+                    _subject = subjectForGrade(
+                        ref.read(schoolSubjectsProvider), _subject, _grade);
+                  }),
         ),
         const SizedBox(height: 14),
-        TextField(
-          controller: _subjectCtrl,
-          enabled: !_submitting,
+        DropdownButtonFormField<String>(
+          key: ValueKey('subject-$_grade'),
+          initialValue: _subject,
+          isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'Subject',
-            hintText: 'e.g. Biology',
             prefixIcon: Icon(Icons.menu_book_outlined),
           ),
+          items: [
+            for (final s in pickableSubjects(
+                subjectNames(ref.watch(schoolSubjectsProvider), grade: _grade),
+                keep: _subject))
+              DropdownMenuItem(
+                  value: s, child: Text(s, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged:
+              _submitting ? null : (v) => setState(() => _subject = v),
         ),
         const SizedBox(height: 14),
         TextField(

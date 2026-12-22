@@ -53,6 +53,7 @@ import '../../features/admin/screens/feedback_screen.dart' as admin;
 import '../../features/admin/screens/broadcasts_screen.dart' as admin;
 import '../../features/admin/screens/academic_year_screen.dart';
 import '../../features/admin/screens/school_logo_screen.dart' as admin;
+import '../../features/admin/screens/presentations_screen.dart';
 import '../../features/admin/screens/reports_screen.dart';
 
 /// Shared page transition: fast fade+slide up (iOS-style feel on Android too).
@@ -454,6 +455,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: 'school-logo',
             pageBuilder: (_, __) =>
                 _slidePage(const admin.AdminSchoolLogoScreen()),
+          ),
+          GoRoute(
+            path: 'presentations',
+            pageBuilder: (_, __) =>
+                _slidePage(const AdminPresentationsScreen()),
           ),
           GoRoute(
             path: 'reports',

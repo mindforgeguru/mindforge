@@ -4713,3 +4713,21 @@ Live at phone width, on a temporary school (since removed): "maths" was refused 
 **Not tried on screen:** the sign-up form's subject chips and the grade, homework and database pickers (they use the same list and are covered by the server checks).
 
 Backend 1,695 (plus the known `test_prod_guard` error), frontend 612, analyze 34.
+
+## 2026-12-22: Presentations are kept every year
+
+One presentation is kept per chapter (school + grade + subject + chapter name, ignoring capitals and spacing). Rules are in `backend/app/core/chapter_decks.py`.
+- Picking a chapter that has one offers "Use this one" (free) or "Create new" (hold to confirm). Both upload tabs ask the same question before sending the file. The server refuses a second presentation unless told to replace.
+- A new one replaces the old one, slides and stored file, only once it is ready. If making it fails, the old one stays. Teachers part-way through the old one get the new one from its first slide.
+- It outlives its teacher: Close Year and removing a teacher never touched it, and erasing the account no longer deletes it (migration 050); the maker then shows as "a former teacher".
+- A new school year starts every teacher's progress and period log view fresh.
+- Only the admin deletes one, on a new Presentations screen (`/admin/presentations`). A teacher can still clear away their own failed attempt.
+- The two upload tabs now have a Subject dropdown; they still had a typed box after the subject-list change (the server already refused other subjects).
+- Old duplicates of a chapter stay until a new one is made for it or the admin deletes them.
+- **Not built:** deleting a school. The owner can only switch a school off, which keeps everything. When school deletion is built it must delete presentations too.
+
+Tests: `test_chapter_decks.py` (15) and `kept_presentations_test.dart` (4).
+
+Live on a temporary school (since removed), AI faked: reuse, refused duplicate, failed remake, replacement, two teachers at once (one paid job), new year, erased maker, admin delete. On screen at phone width: the chapter picker, the question, using the old one, the teacher's library with no delete button, and the admin's screen. **Not tried on screen:** the question on the two upload tabs, the admin home card, and a real (paid) remake.
+
+Backend 1,710 (plus the known `test_prod_guard` error), frontend 616, analyze 34.

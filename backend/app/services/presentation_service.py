@@ -15,11 +15,14 @@ import json
 import math
 import logging
 import re
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.academic_year import year_started_at
+from app.core.chapter_decks import replace_older_decks
 from app.core.ai_files import MAX_PDF_PAGES, page_count, too_long_message
 from app.core.cpu_pool import run_cpu
 from app.core.text_clean import drop_unstorable
@@ -489,7 +492,11 @@ async def run_generation(db: AsyncSession, presentation_id: int) -> None:
         row.default_slides_per_period = plan["slides_per_period"]
         row.status = PresentationStatus.READY
         row.failure_reason = None
+        # Only now, with the new slides saved, does the chapter's old deck go.
+        old_files = await replace_older_decks(db, row)
         await db.commit()
+        for key in old_files:
+            await delete_uploaded_source(db, key)
 
         try:
             # To the whole staff, not only the uploader: the deck has just
@@ -516,7 +523,38 @@ async def run_generation(db: AsyncSession, presentation_id: int) -> None:
             await db.rollback()
 
 
+async def delete_uploaded_source(db: AsyncSession, source_key: Optional[str]) -> None:
+    """Remove the PDF or deck this presentation's teacher uploaded.
+
+    Deleting a presentation left its upload (up to 50 MB) in storage for good
+    (QA 2026-12-17). Only files under `presentations/` belong to it; one made
+    from a database chapter points at the chapter's own file, which stays.
+    Best-effort: the presentation is already gone, so a storage hiccup only
+    logs.
+    """
+    from app.services import storage_service  # local import to avoid cycles
+
+    prefix = f"{settings.MINIO_BUCKET_PDFS}/presentations/"
+    if not source_key or not source_key.startswith(prefix):
+        return
+    still_used = (await db.execute(
+        select(ChapterPresentation.id)
+        .where(ChapterPresentation.source_pdf_key == source_key).limit(1)
+    )).scalar_one_or_none()
+    if still_used is not None:
+        return
+    bucket, _, key = source_key.partition("/")
+    try:
+        await storage_service.delete_file(bucket, key)
+    except Exception:
+        logger.warning("Could not delete an uploaded presentation file.", exc_info=True)
+
+
 # ── Progress + period log ────────────────────────────────────────────────────
+
+
+def is_last_years(progress, year_started) -> bool:
+    return year_started is not None and progress.updated_at < year_started
 
 
 async def get_or_create_progress(
@@ -532,6 +570,11 @@ async def get_or_create_progress(
         )
     )).scalar_one_or_none()
     if row is not None:
+        # Last year's pace: teaching the same deck to a new class starts over.
+        if is_last_years(row, await year_started_at(db, row.school_id)):
+            row.current_slide_index = 0
+            row.periods_used = 0
+            row.updated_at = datetime.now(timezone.utc)
         return row
     # Inherit the presentation's school so the progress row is tenant-scoped.
     school_id = (await db.execute(

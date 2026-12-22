@@ -36,8 +36,9 @@ class ChapterPresentation(TenantMixin, Base):
     __tablename__ = "chapter_presentations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    created_by_teacher_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    # The deck belongs to the school: it stays when its maker's account goes.
+    created_by_teacher_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     grade: Mapped[int] = mapped_column(Integer, nullable=False)
     subject: Mapped[str] = mapped_column(String(100), nullable=False)

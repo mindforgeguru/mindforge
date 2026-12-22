@@ -1663,11 +1663,13 @@ class ApiClient {
     required String chapterName,
     required List<int> fileBytes,
     required String filename,
+    bool replace = false,
   }) async {
     final formData = dio_pkg.FormData.fromMap({
       'grade': grade,
       'subject': subject,
       'chapter_name': chapterName,
+      'replace': replace,
       'file': dio_pkg.MultipartFile.fromBytes(fileBytes, filename: filename),
     });
     final res = await _dio.post(
@@ -1687,11 +1689,13 @@ class ApiClient {
     required String chapterName,
     required List<int> fileBytes,
     required String filename,
+    bool replace = false,
   }) async {
     final formData = dio_pkg.FormData.fromMap({
       'grade': grade,
       'subject': subject,
       'chapter_name': chapterName,
+      'replace': replace,
       'file': dio_pkg.MultipartFile.fromBytes(fileBytes, filename: filename),
     });
     final res = await _dio.post(
@@ -1745,14 +1749,32 @@ class ApiClient {
     return res.data as List<dynamic>;
   }
 
+  /// The presentation a chapter already has, or null. One is kept per chapter
+  /// for every year; a new one is only made with `replace: true`.
+  Future<Map<String, dynamic>?> getExistingPresentation({
+    required int grade,
+    required String subject,
+    required String chapterName,
+  }) async {
+    final res = await _dio.get('/presentations/existing', queryParameters: {
+      'grade': grade,
+      'subject': subject,
+      'chapter_name': chapterName,
+    });
+    final data = res.data;
+    return data is Map<String, dynamic> ? data : null;
+  }
+
   /// Find-or-create a presentation for an existing chapter document.
   /// Idempotent across teachers (the chapter doc is the dedupe key).
   Future<Map<String, dynamic>> createPresentationFromChapter({
     required int chapterDocumentId,
     String? chapterNameOverride,
+    bool replace = false,
   }) async {
     final res = await _dio.post('/presentations/from-chapter', data: {
       'chapter_document_id': chapterDocumentId,
+      'replace': replace,
       if (chapterNameOverride != null && chapterNameOverride.isNotEmpty)
         'chapter_name_override': chapterNameOverride,
     });

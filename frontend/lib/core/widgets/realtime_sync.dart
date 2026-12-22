@@ -285,6 +285,7 @@ class _RealtimeSyncState extends ConsumerState<RealtimeSync>
         ref.invalidate(presentationListProvider);
         ref.invalidate(presentationDetailProvider);
         ref.invalidate(presentationLibraryProvider);
+        ref.invalidate(availableChaptersProvider);
         break;
       // An uploaded old test paper finished its background AI classification.
       case 'old_test_papers_classified':

@@ -8,7 +8,7 @@ Auto-presentation HTTP endpoints.
   PATCH  /api/presentations/{id}/slides/{slide_id} — any teacher edits a slide
   POST   /api/presentations/{id}/period-log        — log a period taught
   PATCH  /api/presentations/{id}/period-log/{log_id}— edit a log (no new quiz)
-  DELETE /api/presentations/{id}                   — uploader (or admin) deletes
+  DELETE /api/presentations/{id}                   — admin deletes (a teacher: only their failed one)
 
 All endpoints require teacher or admin role. Visibility is school-wide so any
 teacher can read any presentation; only the period-log writer's own progress
@@ -42,6 +42,14 @@ from app.core.security import get_current_user
 from app.core.academic_year import since, year_started_at
 from app.core.grade_guard import require_grade_offered
 from app.core.school_subjects import require_subject
+from app.core.text_clean import clean_text
+from app.core.chapter_decks import (
+    chapter_key, decks_of_chapter, is_finished, pick_deck, replace_older_decks,
+    require_free_chapter, teaching_now,
+)
+from app.services.presentation_service import (
+    delete_uploaded_source as _delete_uploaded_source,
+)
 from app.core.upload_scope import checked_chapter
 from app.core.upload_utils import (
     reject_if_oversize,
@@ -65,6 +73,7 @@ from app.services.realtime_service import (
 )
 from app.schemas.presentation import (
     AvailableChapter,
+    ExistingPresentation,
     FromChapterRequest,
     LibraryPresentation,
     PresentationCreateResponse,
@@ -416,6 +425,7 @@ async def upload_chapter(
     grade: int = Form(...),
     subject: str = Form(...),
     chapter_name: str = Form(...),
+    replace: bool = Form(False),
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -434,6 +444,8 @@ async def upload_chapter(
     # app/core/upload_scope.py). Column limits: subject 100, chapter 300.
     subject = await require_subject(db, current_user.school_id, grade, subject)
     chapter_name = checked_chapter(chapter_name, 300)
+    await require_free_chapter(
+        db, current_user.school_id, grade, subject, chapter_name, replace)
 
     # Reject by declared size before buffering the whole PDF into memory; the
     # post-read length check below stays as the source of truth.
@@ -510,6 +522,7 @@ async def upload_deck(
     grade: int = Form(...),
     subject: str = Form(...),
     chapter_name: str = Form(...),
+    replace: bool = Form(False),
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -533,6 +546,8 @@ async def upload_deck(
     # app/core/upload_scope.py). Column limits: subject 100, chapter 300.
     subject = await require_subject(db, current_user.school_id, grade, subject)
     chapter_name = checked_chapter(chapter_name, 300)
+    await require_free_chapter(
+        db, current_user.school_id, grade, subject, chapter_name, replace)
 
     filename = (file.filename or "").lower()
     if filename.endswith(".ppt") and not filename.endswith(".pptx"):
@@ -629,7 +644,11 @@ async def upload_deck(
             speaker_notes=s["speaker_notes"],
             school_id=current_user.school_id,
         ))
+    await db.flush()
+    old_files = await replace_older_decks(db, row)
     await db.commit()
+    for old_key in old_files:
+        await _delete_uploaded_source(db, old_key)
     # Like /upload, no auto-adoption — the teacher hits "Adopt for my class"
     # to put it on their dashboard.
 
@@ -674,40 +693,36 @@ async def list_available_chapters(
     )
     chapters = (await db.execute(q)).scalars().all()
 
-    if not chapters:
-        return []
+    # The school's decks, matched by chapter name as well as by PDF: two
+    # teachers' copies of one chapter share its presentation.
+    dq = select(ChapterPresentation).where(
+        ChapterPresentation.school_id == current_user.school_id)
+    if grade is not None:
+        dq = dq.where(ChapterPresentation.grade == grade)
+    if subject:
+        dq = dq.where(func.lower(ChapterPresentation.subject) == subject.strip().lower())
+    decks = (await db.execute(dq)).scalars().all()
 
-    chapter_ids = [c.id for c in chapters]
-    teacher_ids = {c.teacher_id for c in chapters}
+    def _key(row):
+        return row.grade, row.subject.strip().lower(), chapter_key(row.chapter_name)
 
-    # One-shot lookup of any existing presentations for these chapter docs.
-    existing_rows = (await db.execute(
-        select(ChapterPresentation).where(
-            ChapterPresentation.source_chapter_document_id.in_(chapter_ids)
-        )
-    )).scalars().all()
-    existing_map: dict[int, ChapterPresentation] = {}
-    for p in existing_rows:
-        cid = p.source_chapter_document_id
-        if cid is None:
-            continue
-        # If there are somehow multiple presentations for the same chapter
-        # doc, prefer the READY one, else the most recent. (Shouldn't happen
-        # in steady state because find-or-create dedupes, but be defensive.)
-        prev = existing_map.get(cid)
-        if prev is None:
-            existing_map[cid] = p
-        elif (prev.status != PresentationStatus.READY
-              and p.status == PresentationStatus.READY):
-            existing_map[cid] = p
+    by_name: dict = {}
+    by_document: dict = {}
+    for d in decks:
+        by_name.setdefault(_key(d), []).append(d)
+        if d.source_chapter_document_id is not None:
+            by_document.setdefault(d.source_chapter_document_id, []).append(d)
 
-    username_rows = (await db.execute(
-        select(User.id, User.username).where(User.id.in_(teacher_ids))
-    )).all()
-    username_map = {uid: uname for uid, uname in username_rows}
+    info = await _existing_info(db, current_user.school_id, decks)
+    username_map = await _usernames(db, {c.teacher_id for c in chapters})
 
-    return [
-        AvailableChapter(
+    rows: List[AvailableChapter] = []
+    shown: set = set()
+    for c in chapters:
+        its_decks = by_name.get(_key(c), []) + by_document.get(c.id, [])
+        shown.update(d.id for d in its_decks)
+        deck = pick_deck(its_decks)
+        rows.append(AvailableChapter(
             chapter_document_id=c.id,
             teacher_id=c.teacher_id,
             teacher_username=username_map.get(c.teacher_id, "?"),
@@ -716,13 +731,66 @@ async def list_available_chapters(
             chapter_name=c.chapter_name,
             original_filename=c.original_filename,
             created_at=c.created_at,
-            existing_presentation_id=existing_map[c.id].id
-                if c.id in existing_map else None,
-            existing_presentation_status=existing_map[c.id].status.value
-                if c.id in existing_map else None,
-        )
-        for c in chapters
-    ]
+            existing_presentation_id=deck.id if deck else None,
+            existing_presentation_status=deck.status.value if deck else None,
+            existing=info[deck.id] if deck else None,
+        ))
+    # Decks made from an upload, or whose chapter PDF was deleted since.
+    for same in by_name.values():
+        deck = pick_deck(same)
+        if deck.id in shown or deck.status == PresentationStatus.FAILED:
+            continue
+        rows.append(AvailableChapter(
+            grade=deck.grade, subject=deck.subject, chapter_name=deck.chapter_name,
+            created_at=deck.created_at, existing_presentation_id=deck.id,
+            existing_presentation_status=deck.status.value, existing=info[deck.id],
+        ))
+    rows.sort(key=lambda x: (x.subject, x.grade))  # stable: newest first within
+    return rows
+
+
+_FORMER_TEACHER = "a former teacher"
+
+
+async def _usernames(db: AsyncSession, ids: set) -> dict:
+    ids = {i for i in ids if i is not None}
+    if not ids:
+        return {}
+    return {uid: name for uid, name in (await db.execute(
+        select(User.id, User.username).where(User.id.in_(ids)))).all()}
+
+
+async def _existing_info(db: AsyncSession, school_id: int, decks) -> dict:
+    names = await _usernames(db, {d.created_by_teacher_id for d in decks})
+    using = await teaching_now(db, school_id, decks)
+    return {d.id: ExistingPresentation(
+        presentation_id=d.id, status=d.status.value, grade=d.grade,
+        subject=d.subject, chapter_name=d.chapter_name, total_slides=d.total_slides,
+        created_by_username=names.get(d.created_by_teacher_id, _FORMER_TEACHER),
+        created_at=d.created_at, teaching_count=len(using.get(d.id, ())),
+    ) for d in decks}
+
+
+# ── GET /existing ────────────────────────────────────────────────────────────
+
+
+@router.get("/existing", response_model=Optional[ExistingPresentation])
+async def existing_presentation(
+    grade: int,
+    subject: str,
+    chapter_name: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Optional[ExistingPresentation]:
+    """The presentation this chapter already has, or null. The app asks before
+    an upload, so the teacher can use it instead of paying for a new one."""
+    _require_teacher_or_admin(current_user)
+    deck = pick_deck([d for d in await decks_of_chapter(
+        db, current_user.school_id, grade, subject, clean_text(chapter_name))
+        if d.status != PresentationStatus.FAILED])
+    if deck is None:
+        return None
+    return (await _existing_info(db, current_user.school_id, [deck]))[deck.id]
 
 
 # ── POST /from-chapter ───────────────────────────────────────────────────────
@@ -756,12 +824,15 @@ async def create_from_chapter(
     if chapter is None:
         raise HTTPException(status_code=404, detail="Chapter document not found.")
 
-    # Find-or-create the shared presentation row.
-    existing = (await db.execute(
-        select(ChapterPresentation).where(
-            ChapterPresentation.source_chapter_document_id == chapter.id
-        ).order_by(ChapterPresentation.id.desc())
-    )).scalars().first()
+    chapter_name = ((payload.chapter_name_override or "").strip()
+                    or chapter.chapter_name.strip())
+    # Find-or-create the shared presentation row. A failed deck made from some
+    # other file isn't retried here; the new deck clears it when it is ready.
+    existing = pick_deck([d for d in await decks_of_chapter(
+        db, current_user.school_id, chapter.grade, chapter.subject,
+        chapter_name, chapter.id, lock=True)
+        if d.status != PresentationStatus.FAILED
+        or d.source_chapter_document_id == chapter.id])
 
     if existing is not None and existing.status == PresentationStatus.FAILED:
         # A failed (or interrupted, see app/core/stuck_jobs.py) deck would
@@ -786,7 +857,8 @@ async def create_from_chapter(
             presentation_id=deck_id, status=PresentationStatus.PROCESSING.value
         )
 
-    if existing is not None:
+    if existing is not None and not (
+            payload.replace and existing.status == PresentationStatus.READY):
         # Idempotent — return the deck someone already generated for this
         # chapter doc. No auto-adopt: caller still has to POST /adopt to
         # put it on their dashboard.
@@ -794,7 +866,7 @@ async def create_from_chapter(
             presentation_id=existing.id, status=existing.status.value
         )
 
-    # No existing deck → this path kicks off a paid Claude generation, so
+    # No existing deck, or the teacher asked for a new one → this path kicks off a paid Claude generation, so
     # enforce the per-user quota here (cache-hit adoptions above are free and
     # intentionally not counted).
     await _enforce_ai_generation_quota(current_user)
@@ -804,8 +876,7 @@ async def create_from_chapter(
         created_by_teacher_id=current_user.id,
         grade=chapter.grade,
         subject=chapter.subject,
-        chapter_name=((payload.chapter_name_override or "").strip()
-                      or chapter.chapter_name.strip()),
+        chapter_name=chapter_name,
         source_pdf_key=f"{settings.MINIO_BUCKET_DATABASE}/{chapter.file_key}",
         source_chapter_document_id=chapter.id,
         status=PresentationStatus.PROCESSING,
@@ -868,7 +939,10 @@ async def list_library(
     # the caller's own progress.
     full_progress_rows = (await db.execute(
         select(PresentationTeacherProgress)
-        .where(PresentationTeacherProgress.presentation_id.in_(pres_ids))
+        .where(PresentationTeacherProgress.presentation_id.in_(pres_ids),
+               # A deck is reused every year; last year's classes don't count.
+               since(PresentationTeacherProgress.updated_at,
+                     await year_started_at(db, current_user.school_id)))
     )).scalars().all()
     adopters_by_pres: dict[int, set[int]] = {}
     completed_by_pres: dict[int, set[int]] = {}
@@ -880,15 +954,7 @@ async def list_library(
         adopters_by_pres.setdefault(pr.presentation_id, set()).add(pr.teacher_id)
         pres = pres_by_id.get(pr.presentation_id)
         if pres is not None:
-            slides_done = (
-                pres.total_slides > 0
-                and pr.current_slide_index >= pres.total_slides
-            )
-            periods_done = (
-                pres.recommended_periods > 0
-                and pr.periods_used >= pres.recommended_periods
-            )
-            if slides_done or periods_done:
+            if is_finished(pr, pres):
                 completed_by_pres.setdefault(pr.presentation_id, set()).add(
                     pr.teacher_id
                 )
@@ -899,10 +965,7 @@ async def list_library(
         if pr.teacher_id == current_user.id:
             my_progress_by_pres[pr.presentation_id] = pr
 
-    username_rows = (await db.execute(
-        select(User.id, User.username).where(User.id.in_(creator_ids))
-    )).all()
-    username_map = {uid: uname for uid, uname in username_rows}
+    username_map = await _usernames(db, creator_ids)
 
     def _lifecycle(p: ChapterPresentation) -> str:
         """Per-caller state — describes the current teacher's relationship
@@ -924,7 +987,7 @@ async def list_library(
             total_slides=p.total_slides,
             recommended_periods=p.recommended_periods,
             default_slides_per_period=p.default_slides_per_period,
-            created_by_username=username_map.get(p.created_by_teacher_id, "?"),
+            created_by_username=username_map.get(p.created_by_teacher_id, _FORMER_TEACHER),
             created_at=p.created_at,
             adopter_count=len(adopters_by_pres.get(p.id, set())),
             completed_count=len(completed_by_pres.get(p.id, set())),
@@ -936,6 +999,7 @@ async def list_library(
             ),
             last_completion_at=last_completion_by_pres.get(p.id),
             lifecycle_state=_lifecycle(p),
+            can_delete=_can_delete(current_user, p),
         )
         for p in presentations
     ]
@@ -1027,7 +1091,7 @@ async def in_progress_presentation_items(
             recommended_periods=pres.recommended_periods,
             default_slides_per_period=pres.default_slides_per_period,
             created_by_teacher_id=pres.created_by_teacher_id,
-            created_by_username=user_map.get(pres.created_by_teacher_id, "?"),
+            created_by_username=user_map.get(pres.created_by_teacher_id, _FORMER_TEACHER),
             created_at=pres.created_at,
             teacher_id=prog.teacher_id,
             teacher_username=user_map.get(prog.teacher_id, "?"),
@@ -1080,14 +1144,18 @@ async def get_presentation(
         .order_by(PresentationSlide.slide_index)
     )).scalars().all()
 
+    # Reused every year: show this year's classes, not last year's.
+    year_started = await year_started_at(db, current_user.school_id)
     progress_rows = (await db.execute(
         select(PresentationTeacherProgress)
-        .where(PresentationTeacherProgress.presentation_id == presentation_id)
+        .where(PresentationTeacherProgress.presentation_id == presentation_id,
+               since(PresentationTeacherProgress.updated_at, year_started))
     )).scalars().all()
 
     period_logs = (await db.execute(
         select(PresentationPeriodLog)
-        .where(PresentationPeriodLog.presentation_id == presentation_id)
+        .where(PresentationPeriodLog.presentation_id == presentation_id,
+               since(PresentationPeriodLog.created_at, year_started))
         .order_by(PresentationPeriodLog.period_date.desc(),
                   PresentationPeriodLog.created_at.desc())
     )).scalars().all()
@@ -1142,7 +1210,7 @@ async def get_presentation(
         recommended_periods=pres.recommended_periods,
         default_slides_per_period=pres.default_slides_per_period,
         created_by_teacher_id=pres.created_by_teacher_id,
-        created_by_username=user_map.get(pres.created_by_teacher_id, "?"),
+        created_by_username=user_map.get(pres.created_by_teacher_id, _FORMER_TEACHER),
         created_at=pres.created_at,
         last_edited_by_username=(
             user_map.get(pres.last_edited_by) if pres.last_edited_by else None
@@ -1182,6 +1250,7 @@ async def get_presentation(
             for log in period_logs
         ],
         my_adopted=my_adopted,
+        can_delete=_can_delete(current_user, pres),
         my_current_slide_index=(
             me_progress.current_slide_index if me_progress else 0
         ),
@@ -1434,7 +1503,8 @@ async def create_period_log(
             PresentationTeacherProgress.teacher_id == current_user.id,
         ).with_for_update()
     )).scalar_one_or_none()
-    if progress is None:
+    if progress is None or presentation_service.is_last_years(
+            progress, await year_started_at(db, current_user.school_id)):
         raise HTTPException(
             status_code=409,
             detail=(
@@ -1712,6 +1782,12 @@ async def retry_auto_quiz(
     return {"status": "generating"}
 
 
+def _can_delete(user: User, pres: ChapterPresentation) -> bool:
+    return user.role == UserRole.admin or (
+        pres.status == PresentationStatus.FAILED
+        and pres.created_by_teacher_id == user.id)
+
+
 # ── DELETE /{id} ─────────────────────────────────────────────────────────────
 
 
@@ -1721,7 +1797,8 @@ async def delete_presentation(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> None:
-    """Only the uploader or an admin can delete."""
+    """Presentations are kept for every year's classes, so only an admin
+    deletes one. A teacher can still clear away their own failed attempt."""
     _require_teacher_or_admin(current_user)
 
     pres = (await db.execute(
@@ -1729,11 +1806,10 @@ async def delete_presentation(
     )).scalar_one_or_none()
     if pres is None:
         raise HTTPException(status_code=404, detail="Presentation not found.")
-    if (current_user.role != UserRole.admin
-            and pres.created_by_teacher_id != current_user.id):
+    if not _can_delete(current_user, pres):
         raise HTTPException(
             status_code=403,
-            detail="Only the uploader or an admin can delete this presentation.",
+            detail="Presentations are kept for every year. Ask your admin to delete this one.",
         )
 
     source_key = pres.source_pdf_key
@@ -1742,28 +1818,3 @@ async def delete_presentation(
     await _delete_uploaded_source(db, source_key)
     await _announce_presentation_change(
         db, current_user.school_id, presentation_id, "deleted")
-
-
-async def _delete_uploaded_source(db: AsyncSession, source_key: Optional[str]) -> None:
-    """Remove the PDF or deck this presentation's teacher uploaded.
-
-    Deleting a presentation left its upload (up to 50 MB) in storage for good
-    (QA 2026-12-17). Only files under `presentations/` belong to it; one made
-    from a database chapter points at the chapter's own file, which stays.
-    Best-effort: the presentation is already gone, so a storage hiccup only
-    logs.
-    """
-    prefix = f"{settings.MINIO_BUCKET_PDFS}/presentations/"
-    if not source_key or not source_key.startswith(prefix):
-        return
-    still_used = (await db.execute(
-        select(ChapterPresentation.id)
-        .where(ChapterPresentation.source_pdf_key == source_key).limit(1)
-    )).scalar_one_or_none()
-    if still_used is not None:
-        return
-    bucket, _, key = source_key.partition("/")
-    try:
-        await storage_service.delete_file(bucket, key)
-    except Exception:
-        logger.warning("Could not delete an uploaded presentation file.", exc_info=True)
