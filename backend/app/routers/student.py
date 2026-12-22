@@ -1831,6 +1831,7 @@ async def get_my_fees(
 
     return StudentFeeSummary(
         student_id=current_student.id,
+        student_name=current_student.username,
         academic_year=academic_year,
         grade=profile.grade,
         total_fee=total_fee,

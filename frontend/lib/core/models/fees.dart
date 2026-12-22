@@ -105,6 +105,9 @@ class PaymentInfoModel {
 
 class StudentFeeSummaryModel {
   final int studentId;
+
+  /// Whose fees these are, for the payment note. Null from an older server.
+  final String? studentName;
   final String academicYear;
   final int grade;
   final double totalFee;
@@ -127,6 +130,7 @@ class StudentFeeSummaryModel {
 
   const StudentFeeSummaryModel({
     required this.studentId,
+    this.studentName,
     required this.academicYear,
     required this.grade,
     required this.totalFee,
@@ -145,6 +149,7 @@ class StudentFeeSummaryModel {
   factory StudentFeeSummaryModel.fromJson(Map<String, dynamic> json) =>
       StudentFeeSummaryModel(
         studentId: json['student_id'] as int,
+        studentName: json['student_name'] as String?,
         academicYear: json['academic_year'] as String,
         grade: json['grade'] as int,
         totalFee: (json['total_fee'] as num).toDouble(),

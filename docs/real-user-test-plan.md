@@ -4676,3 +4676,21 @@ Live at phone width, on a temporary school:
 - One synthetic press with mismatched pointer IDs closed the pop-up without deleting. A clean retry behaved normally; a real finger can't send that.
 
 Frontend 597, analyze 34. No backend change.
+
+## 2026-12-22: Pay button with the amount filled in
+
+The student and parent Pay tabs now have an amount box, a "Pay ₹25,000 with UPI" button and a QR code (`frontend/lib/core/widgets/upi_pay_card.dart`, link in `core/utils/upi_link.dart`). Both carry the school's UPI ID, the account holder's name, the amount and a note such as "Fees asha rao Grade 9 2026-27".
+- The amount starts at the balance and can be lowered to pay in parts. More than the balance, or under ₹1, is refused.
+- It shows only when the option has a UPI ID, the year's fee is set and something is owed.
+- On a computer there is no button, only the QR code. If no UPI app opens, the app says so and shows the QR code.
+- **Nothing is marked as paid.** UPI doesn't tell the app that money arrived, so the admin still checks the bank and records the payment. The card says this.
+- The school's own uploaded QR code stays, labelled "type the amount yourself".
+- The fee summary now returns `student_name`, so the note always belongs to the balance beside it, also for a parent with two children.
+
+Tests: `upi_pay_card_test.dart` (8) and one more in `test_fee_set_flag.py`.
+
+Live at phone width, on a temporary school (since removed): the QR code was read back with macOS's own decoder and gave the right link for a ₹10,000 part payment; Pay opened the same link; switching child changed the balance (₹9,000.50) and the name.
+
+**Not tested:** a real payment in a real UPI app. Some UPI apps may limit or refuse pre-filled links to a personal (non-merchant) UPI ID, so try ₹1 from a real phone first.
+
+Backend 1,666 (plus the known `test_prod_guard` error), frontend 605, analyze 34.

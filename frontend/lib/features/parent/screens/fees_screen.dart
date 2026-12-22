@@ -14,6 +14,7 @@ import '../widgets/parent_error_widget.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/security/screen_security.dart';
 import '../../../core/widgets/payment_detail_row.dart';
+import '../../../core/widgets/upi_pay_card.dart';
 
 class ParentFeesScreen extends ConsumerWidget {
   const ParentFeesScreen({super.key});
@@ -216,7 +217,7 @@ class _PayTab extends StatelessWidget {
           ],
           // One card per payment option
           for (int i = 0; i < options.length; i++) ...[
-            _PaymentOptionCard(info: options[i], context: context),
+            _PaymentOptionCard(fees: fees, info: options[i], context: context),
             if (i < options.length - 1) const SizedBox(height: 16),
           ],
         ],
@@ -227,9 +228,10 @@ class _PayTab extends StatelessWidget {
 }
 
 class _PaymentOptionCard extends StatelessWidget {
+  final StudentFeeSummaryModel fees;
   final PaymentInfoModel info;
   final BuildContext context;
-  const _PaymentOptionCard({required this.info, required this.context});
+  const _PaymentOptionCard({required this.fees, required this.info, required this.context});
 
   @override
   Widget build(BuildContext ctx) {
@@ -335,10 +337,18 @@ class _PaymentOptionCard extends StatelessWidget {
                         icon: Icons.qr_code,
                         label: 'UPI ID',
                         value: info.upiId!),
+                  if (UpiPayCard.canShow(fees, info)) ...[
+                    const SizedBox(height: 12),
+                    UpiPayCard(fees: fees, info: info),
+                  ],
                   if (info.qrCodeUrl != null) ...[
                     const SizedBox(height: 12),
-                    const Text('Scan to Pay',
-                        style: TextStyle(
+                    // Two codes on one card: say which has the amount in it.
+                    Text(
+                        UpiPayCard.canShow(fees, info)
+                            ? "School's own QR code (type the amount yourself)"
+                            : 'Scan to Pay',
+                        style: const TextStyle(
                             fontWeight: FontWeight.w600,
                             color: AppColors.textSecondary,
                             fontSize: 13)),

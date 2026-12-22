@@ -399,8 +399,13 @@ async def get_child_fees(
         if payable(option):
             payment_options.append(option)
 
+    student_name = (await db.execute(
+        select(User.username).where(User.id == profile.user_id)
+    )).scalar_one_or_none()
+
     return StudentFeeSummary(
         student_id=profile.user_id,
+        student_name=student_name,
         academic_year=academic_year,
         grade=profile.grade,
         total_fee=total_fee,

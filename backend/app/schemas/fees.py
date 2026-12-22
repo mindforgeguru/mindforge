@@ -167,6 +167,9 @@ class PaymentInfoResponse(BaseModel):
 class StudentFeeSummary(BaseModel):
     """Aggregated fee info for a specific student shown to parents."""
     student_id: int
+    # Whose fees these are, for the note on a UPI payment. From here, not the
+    # app's child switcher, so it always belongs to the balance beside it.
+    student_name: Optional[str] = None
     academic_year: str
     grade: int
     total_fee: float

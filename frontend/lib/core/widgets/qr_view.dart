@@ -8,13 +8,21 @@ import 'package:qr/qr.dart';
 /// the dependency surface was deliberately narrowed, so ~40 lines of painting
 /// beats pulling in a widget library for one screen.
 ///
-/// Only used for the two-factor enrolment code, which is short enough that the
-/// encoder never needs a high version.
+/// Used for the two-factor enrolment code and the UPI payment code, both short
+/// enough that the encoder never needs a high version.
 class QrView extends StatelessWidget {
   final String data;
   final double size;
 
-  const QrView({super.key, required this.data, this.size = 200});
+  /// What the code is for, read out by screen readers.
+  final String semanticLabel;
+
+  const QrView({
+    super.key,
+    required this.data,
+    this.size = 200,
+    this.semanticLabel = 'QR code for setting up two-factor authentication',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +43,7 @@ class QrView extends StatelessWidget {
         // A QR is meaningless to a screen reader, so describe what it is for
         // rather than leaving an unlabelled graphic.
         child: Semantics(
-          label: 'QR code for setting up two-factor authentication',
+          label: semanticLabel,
           image: true,
           child: const SizedBox.expand(),
         ),
