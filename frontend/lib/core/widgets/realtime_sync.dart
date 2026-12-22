@@ -14,6 +14,7 @@ import '../../features/student/providers/xp_provider.dart';
 import '../../features/teacher/providers/database_provider.dart';
 import '../../features/teacher/providers/presentation_provider.dart';
 import '../../features/teacher/providers/teacher_provider.dart';
+import '../providers/school_logo_provider.dart';
 
 /// Applies backend WebSocket events to Riverpod caches for the whole app.
 ///
@@ -160,6 +161,11 @@ class _RealtimeSyncState extends ConsumerState<RealtimeSync>
   }
 
   void _apply(String type) {
+    // The admin changed the subject list: every role's pickers follow it.
+    if (type == 'school_subjects_updated') {
+      ref.invalidate(currentSchoolProvider);
+      return;
+    }
     switch (ref.read(authProvider).role) {
       case 'student':
         _applyStudent(type);

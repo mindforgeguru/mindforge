@@ -12,7 +12,6 @@ import '../../../core/models/user.dart';
 import '../../../core/utils/unassigned_classes.dart';
 import '../../../core/utils/removal_warning.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/constants.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
 import '../providers/admin_provider.dart';
@@ -23,6 +22,7 @@ import 'package:mindforge/core/utils/text_limit.dart';
 import 'package:mindforge/core/utils/unsaved_guard.dart';
 import '../../../core/widgets/squash_switch.dart';
 import '../../../core/widgets/hold_to_confirm_button.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key});
@@ -425,8 +425,11 @@ class _EditUserSheet extends StatefulWidget {
   // The school's grades: the sheet listed a fixed 8, 9 and 10.
   final List<int> grades;
 
+  /// The school's subjects, to tick for a teacher.
+  final List<String> subjects;
+
   const _EditUserSheet(
-      {required this.user, required this.onSave, required this.grades});
+      {required this.user, required this.onSave, required this.grades, required this.subjects});
 
   @override
   State<_EditUserSheet> createState() => _EditUserSheetState();
@@ -801,9 +804,9 @@ class _EditUserSheetState extends State<_EditUserSheet>
                 // subjects were checked), so the admin can see and remove them
                 // rather than carrying them along unseen.
                 children: [
-                  ...AppConstants.subjects,
+                  ...widget.subjects,
                   ...(widget.user.teachableSubjects ?? const <String>[])
-                      .where((s) => !AppConstants.subjects.contains(s)),
+                      .where((s) => !widget.subjects.contains(s)),
                 ].map((s) {
                   final selected = _selectedTeachableSubjects.contains(s);
                   return FilterChip(
@@ -1412,6 +1415,7 @@ class _ActiveUserTileState extends ConsumerState<_ActiveUserTile> {
       builder: (_) => _EditUserSheet(
         user: widget.user,
         grades: ref.read(schoolGradesProvider),
+        subjects: subjectNames(ref.read(schoolSubjectsProvider)),
         onSave: (changes) async {
           // A copy: removing the parent's keys from the sheet's own map left
           // the message below saying "No changes made." after a rename.

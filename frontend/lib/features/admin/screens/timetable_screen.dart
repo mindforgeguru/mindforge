@@ -15,6 +15,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import '../../../core/widgets/squash_switch.dart';
 import '../../../core/widgets/hold_to_confirm_button.dart';
+import '../widgets/subjects_card.dart';
 
 /// The timing pre-filled for a period that follows one ending at
 /// [previousEnd], or for the first period of the day when there is none.
@@ -311,6 +312,8 @@ class _AdminTimetableScreenState extends ConsumerState<AdminTimetableScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _GradesTaughtCard(),
+                const SizedBox(height: 16),
+                const SubjectsCard(),
                 const SizedBox(height: 12),
                 const _BoardCard(),
                 const SizedBox(height: 16),

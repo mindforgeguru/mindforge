@@ -5,10 +5,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/providers/school_grades_provider.dart';
-import '../../../core/utils/constants.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 // ─── Sign-in palette & type ─────────────────────────────────────────────────────
 //
@@ -218,6 +218,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     return gradesOffered(null);
   }
 
+  /// The picked school's subjects; the app's own until a school is picked.
+  List<String> get _pickedSchoolSubjects {
+    final id = _selectedSchoolId;
+    for (final s in _schools) {
+      if (s['id'] == id) return subjectNames(subjectsOffered(s));
+    }
+    return subjectNames(subjectsOffered(null));
+  }
+
+  /// The teacher's ticks that the picked school teaches: one ticked before
+  /// changing school would be sent without being on screen.
+  List<String> get _teacherSubjects => [
+        for (final s in _pickedSchoolSubjects)
+          if (_selectedTeacherSubjects.contains(s)) s
+      ];
+
   /// The student's grade, moved to the picked school's first grade when the
   /// school doesn't teach the one chosen earlier.
   int get _effectiveGrade {
@@ -274,7 +290,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       final schools = await ref.read(apiClientProvider).getSchools();
       if (!mounted) return;
       String ids(List<Map<String, dynamic>> l) =>
-          l.map((s) => '${s['id']}:${s['grades_offered']}').join(',');
+          l.map((s) => '${s['id']}:${s['grades_offered']}:${s['subjects']}').join(',');
       if (!_schoolsLoading && ids(schools) == ids(_schools)) return;
       setState(() {
         _schoolsVersion++;
@@ -434,7 +450,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         return;
       }
       // The server now requires it too; say so here instead of after a round trip.
-      if (isTeacher && _selectedTeacherSubjects.isEmpty) {
+      if (isTeacher && _teacherSubjects.isEmpty) {
         _showSnack('Choose at least one subject you teach.');
         return;
       }
@@ -455,7 +471,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         parentMpin: isStudent ? parentMpinTrimmed : null,
         grade: isStudent ? _effectiveGrade : null,
         additionalSubjects: isStudent ? _selectedSubjects.toList() : null,
-        teachableSubjects: isTeacher ? _selectedTeacherSubjects.toList() : null,
+        teachableSubjects: isTeacher ? _teacherSubjects : null,
       );
       if (ok && mounted) {
         _showSnack('Registration submitted! Await admin approval.',
@@ -1130,7 +1146,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: AppConstants.subjects
+                children: _pickedSchoolSubjects
                     .map((s) => _chip(
                           label: s,
                           selected: _selectedTeacherSubjects.contains(s),

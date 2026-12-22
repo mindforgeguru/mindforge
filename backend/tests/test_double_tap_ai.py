@@ -12,6 +12,11 @@ from fastapi import HTTPException
 from app.routers import presentations, teacher
 
 
+async def _listed(db, school_id, grade, subject):
+    """Stands in for the check against the school's subject list."""
+    return subject
+
+
 class _Redis:
     def __init__(self):
         self.held = set()
@@ -50,6 +55,7 @@ def _run(monkeypatch, requests, gap=0.0):
         raise RuntimeError("stop here")  # → 503, the first request's own answer
 
     monkeypatch.setattr(teacher, "require_grade_offered", offered)
+    monkeypatch.setattr(teacher, "require_subject", _listed)
     monkeypatch.setattr(teacher, "school_board", board)
     monkeypatch.setattr(teacher, "redis_manager", _Redis())
     monkeypatch.setattr(teacher.ai_service, "generate_test_questions", slow_ai)
@@ -108,6 +114,7 @@ def _upload(monkeypatch, files, broken_storage=False):
         stored.append(key)
 
     monkeypatch.setattr(presentations, "require_grade_offered", offered)
+    monkeypatch.setattr(presentations, "require_subject", _listed)
     monkeypatch.setattr(presentations, "ChapterPresentation",
                         lambda **k: SimpleNamespace(**k))
     monkeypatch.setattr(presentations, "PresentationStatus", SimpleNamespace(

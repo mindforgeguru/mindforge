@@ -8,7 +8,6 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.core.subjects import normalize_subject
 from app.core.text_clean import clean_text
 from app.core.username_identity import clean_username
 from app.models.user import UserRole
@@ -29,29 +28,16 @@ def _check_additional_subjects(v: Optional[List[str]]) -> Optional[List[str]]:
     return v
 
 
-def _check_teachable_subjects(v: Optional[List[str]], keep=()) -> Optional[List[str]]:
-    # Was a pass-through: "Astrology" or the same subject 40 times was saved.
-    # Known subjects are normalised ("maths" -> "Mathematics") and de-duplicated.
-    # Names in `keep` (already on the profile) are allowed through unchanged.
+def _check_teachable_subjects(v: Optional[List[str]]) -> Optional[List[str]]:
+    # Only the shape here: which names are allowed depends on the school's own
+    # list, so the routers check them (core/school_subjects.checked_teachable).
     if v is None:
         return v
-    out: List[str] = []
-    for raw in v:
-        canon = normalize_subject(raw)
-        if canon is None:
-            if not isinstance(raw, str) or not raw.strip():
-                raise ValueError("A subject name is blank.")
-            if raw not in keep:
-                raise ValueError(f"Unknown subject: {raw}.")
-            canon = raw
-        if canon not in out:
-            out.append(canon)
-    return out
-
-
-def check_teachable_subjects_edit(v: List[str], current: Optional[List[str]]) -> List[str]:
-    """The admin editor's check: new names must be real subjects."""
-    return _check_teachable_subjects(v, keep=tuple(current or ()))
+    if any(not isinstance(raw, str) or not raw.strip() for raw in v):
+        raise ValueError("A subject name is blank.")
+    if len(v) > 100 or any(len(raw) > 200 for raw in v):
+        raise ValueError("That's too many subjects, or a name is too long.")
+    return v
 
 
 # ── MPIN strength ─────────────────────────────────────────────────────────────

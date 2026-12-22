@@ -10,7 +10,7 @@ def test_chapter_drops_invisible_characters():
     assert OldTestPaperDetails(grade=9, subject="Mathematics", chapter="​").chapter is None
 
 
-def test_subject_any_case():
-    assert OldTestPaperDetails(grade=9, subject="mathematics").subject == "Mathematics"
+def test_a_blank_subject_is_refused():
+    # Which names are allowed is the school's list: see test_school_subjects.
     with pytest.raises(ValidationError):
-        OldTestPaperDetails(grade=9, subject="Klingon")
+        OldTestPaperDetails(grade=9, subject=" ")

@@ -34,8 +34,16 @@ class SchoolPublic(BaseModel):
     grades_offered: List[int] = [8, 9, 10]
     # The exam board the AI writes for (ICSE or CBSE).
     board: str = "ICSE"
+    # What each subject picker lists; a teacher signing up needs it too.
+    subjects: List[dict] = []
 
     model_config = {"from_attributes": True}
+
+    @field_validator("subjects", mode="before")
+    @classmethod
+    def _or_the_apps_list(cls, v):
+        from app.core.school_subjects import school_subjects
+        return school_subjects(v)
 
 
 # ── Owner console ─────────────────────────────────────────────────────────────

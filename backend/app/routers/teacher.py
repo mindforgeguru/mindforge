@@ -45,7 +45,7 @@ from app.core.homework_review import locked_absent, review_day, reviewable
 from app.core.chapter_match import chapter_contains, exact_chapter
 from app.core.grade_guard import require_grade_offered
 from app.core.security import get_current_teacher
-from app.core.upload_scope import checked_subject
+from app.core.school_subjects import listed_name, require_subject, stored_subjects
 from app.core.ai_files import MAX_TEST_PAGES, fit_test_sources, page_count, too_long_message
 from app.core.upload_utils import PdfTooLong, reject_if_oversize, validate_and_strip_exif, validate_document
 from app.models.attendance import Attendance, AttendanceStatus
@@ -903,6 +903,23 @@ async def create_timetable_slot(
     # the editor loaded it — checked inside the same statement, so two teachers
     # saving the same period at once can't both pass. The loser gets 409 and
     # the current slot instead of being silently overwritten (J-21 / #39).
+    if payload.subject and not payload.is_holiday:
+        listed = listed_name(await stored_subjects(db, current_teacher.school_id),
+                             payload.subject, payload.grade)
+        if listed is not None:
+            payload.subject = listed
+        elif (await db.execute(
+            # The editor re-sends the whole day: a period already saved in a
+            # subject the admin has since removed may stay as it is.
+            select(TimetableSlot.subject).where(
+                TimetableSlot.school_id == current_teacher.school_id,
+                TimetableSlot.grade == payload.grade,
+                TimetableSlot.slot_date == payload.slot_date,
+                TimetableSlot.period_number == payload.period_number,
+            )
+        )).scalar_one_or_none() != payload.subject:
+            await require_subject(
+                db, current_teacher.school_id, payload.grade, payload.subject)
     was_holiday = await is_holiday(
         db, current_teacher.school_id, payload.grade, payload.slot_date)
     fields = payload.model_dump(exclude={"expected"})
@@ -1063,6 +1080,9 @@ async def create_grade(
     # 500, another school's earned its test XP. Online tests are marked by the
     # system, never by hand. The type is the server's, not the client's.
     grade_type = GradeType.manual
+    if payload.test_id is None:
+        payload.subject = await require_subject(
+            db, current_teacher.school_id, profile.grade, payload.subject)
     if payload.test_id is not None:
         test = (await db.execute(
             select(Test).where(
@@ -1353,7 +1373,7 @@ async def generate_test(
     # In the app's spelling before anything is charged ("maths" → "Mathematics"),
     # as homework and marks are (schemas/bounds.Subject); a blank subject is
     # refused here rather than after the quota.
-    subject = checked_subject(subject)
+    subject = await require_subject(db, current_teacher.school_id, grade, subject)
 
     # Uploaded chapter files are checked before the rate limit, storage or the
     # paid call (QA 2026-12-17). They had no type, size or count check: any
@@ -2495,6 +2515,8 @@ async def create_homework(
     before assigning the next day's work.
     """
     await require_grade_offered(db, current_teacher.school_id, payload.grade)
+    payload.subject = await require_subject(
+        db, current_teacher.school_id, payload.grade, payload.subject)
     today = school_today()
     if payload.due_date is not None and payload.due_date < today:
         raise HTTPException(

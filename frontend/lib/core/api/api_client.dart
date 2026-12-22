@@ -9,6 +9,7 @@ import 'package:meta/meta.dart';
 import '../security/ssl_pinning.dart';
 import '../services/notification_service.dart';
 import '../utils/constants.dart';
+import '../providers/school_subjects_provider.dart' show SchoolSubject;
 
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
 
@@ -1329,6 +1330,17 @@ class ApiClient {
     return [
       for (final g in (res.data as Map)['grades_offered'] as List) (g as num).toInt()
     ];
+  }
+
+  /// Set the subjects this school teaches. [expected] is the list the admin
+  /// was looking at: 409 when another admin changed it meanwhile. 422 with a
+  /// reason for a second copy of a subject, or a grade left with none.
+  Future<void> setSchoolSubjects(List<SchoolSubject> subjects,
+      {required List<SchoolSubject> expected}) async {
+    await _dio.put('/admin/school/subjects', data: {
+      'subjects': [for (final s in subjects) s.toJson()],
+      'expected': [for (final s in expected) s.toJson()],
+    });
   }
 
   /// Set the exam board the AI writes for: ICSE, CBSE or a typed name.

@@ -17,6 +17,7 @@ import '../../../core/widgets/school_logo.dart';
 import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import '../../../core/widgets/hold_to_confirm_button.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 
 /// Narrower than this, the Knowledge Base tab labels scroll instead of
@@ -194,6 +195,7 @@ class _OldTestsTabState extends ConsumerState<_OldTestsTab> {
       context: context,
       builder: (_) => OldPaperDetailsDialog(
         paperName: p.title ?? p.originalFilename,
+        subjects: ref.read(schoolSubjectsProvider),
         grade: p.grade,
         subject: p.subject,
         chapter: p.chapter,
@@ -558,7 +560,11 @@ class _ChaptersTabState extends ConsumerState<_ChaptersTab> {
                         items: pickableGrades(ref.watch(schoolGradesProvider), keep: _selectedGrade)
                             .map((g) => DropdownMenuItem(value: g, child: Text('Grade $g')))
                             .toList(),
-                        onChanged: (v) => setState(() => _selectedGrade = v),
+                        onChanged: (v) => setState(() {
+                          _selectedGrade = v;
+                          _selectedSubject = subjectForGrade(
+                              ref.read(schoolSubjectsProvider), _selectedSubject, v);
+                        }),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -568,7 +574,9 @@ class _ChaptersTabState extends ConsumerState<_ChaptersTab> {
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Subject', isDense: true),
                         hint: const Text('Subject'),
-                        items: AppConstants.subjects
+                        items: pickableSubjects(
+                                subjectNames(ref.watch(schoolSubjectsProvider), grade: _selectedGrade),
+                                keep: _selectedSubject)
                             .map((s) => DropdownMenuItem(
                                   value: s,
                                   child: Text(s, overflow: TextOverflow.ellipsis),
@@ -847,7 +855,11 @@ class _SyllabusTabState extends ConsumerState<_SyllabusTab> {
                         items: pickableGrades(ref.watch(schoolGradesProvider), keep: _selectedGrade)
                             .map((g) => DropdownMenuItem(value: g, child: Text('Grade $g')))
                             .toList(),
-                        onChanged: (v) => setState(() => _selectedGrade = v),
+                        onChanged: (v) => setState(() {
+                          _selectedGrade = v;
+                          _selectedSubject = subjectForGrade(
+                              ref.read(schoolSubjectsProvider), _selectedSubject, v);
+                        }),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -857,7 +869,9 @@ class _SyllabusTabState extends ConsumerState<_SyllabusTab> {
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Subject', isDense: true),
                         hint: const Text('Subject'),
-                        items: AppConstants.subjects
+                        items: pickableSubjects(
+                                subjectNames(ref.watch(schoolSubjectsProvider), grade: _selectedGrade),
+                                keep: _selectedSubject)
                             .map((s) => DropdownMenuItem(
                                   value: s,
                                   child: Text(s, overflow: TextOverflow.ellipsis),

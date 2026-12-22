@@ -12,7 +12,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/holiday_banner.dart';
 import '../../../core/widgets/shimmer_list.dart';
-import '../../../core/utils/constants.dart';
 import '../../../core/utils/responsive.dart';
 import '../utils/your_class.dart';
 import '../providers/teacher_provider.dart';
@@ -24,6 +23,7 @@ import '../../../core/utils/unassigned_classes.dart';
 import '../../../core/utils/unsaved_guard.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import '../../../core/widgets/hold_to_confirm_button.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 class TeacherTimetableScreen extends ConsumerStatefulWidget {
   const TeacherTimetableScreen({super.key});
@@ -607,11 +607,17 @@ class _CreateTabState extends ConsumerState<_CreateTab>
           data: (teachers) {
             _populateFromSlots(slots, teachers);
 
+            // This grade's subjects, narrowed to what the teacher teaches. A
+            // teacher who teaches none of them can still be given any.
+            final gradeSubjects = subjectNames(
+                ref.watch(schoolSubjectsProvider), grade: _selectedGrade);
             final teacherSubjectsMap = <int, List<String>>{
               for (final t in teachers)
-                if (t.teachableSubjects != null &&
-                    t.teachableSubjects!.isNotEmpty)
-                  t.id: t.teachableSubjects!,
+                if (gradeSubjects.any((t.teachableSubjects ?? const []).contains))
+                  t.id: [
+                    for (final s in gradeSubjects)
+                      if (t.teachableSubjects!.contains(s)) s
+                  ],
             };
 
             final actionButtons = Padding(
@@ -673,6 +679,7 @@ class _CreateTabState extends ConsumerState<_CreateTab>
               comments: _comments,
               busyByPeriod: busyByPeriod,
               teacherSubjectsMap: teacherSubjectsMap,
+              gradeSubjects: gradeSubjects,
               footer: actionButtons,
               onTeacherChanged: (p, id) => _edit(() {
                 _teacherIds[p] = id;
@@ -1491,6 +1498,7 @@ class _PeriodList extends StatelessWidget {
   final Map<int, String?> comments;
   final Map<int, Map<int, int>> busyByPeriod; // period → {teacherId: busyGrade}
   final Map<int, List<String>> teacherSubjectsMap;
+  final List<String> gradeSubjects;
   final Widget? footer;
   final void Function(int, int?) onTeacherChanged;
   final void Function(int, String?) onSubjectChanged;
@@ -1505,6 +1513,7 @@ class _PeriodList extends StatelessWidget {
     required this.comments,
     required this.busyByPeriod,
     required this.teacherSubjectsMap,
+    required this.gradeSubjects,
     this.footer,
     required this.onTeacherChanged,
     required this.onSubjectChanged,
@@ -1530,7 +1539,7 @@ class _PeriodList extends StatelessWidget {
             selectedTeacherId != null &&
                     teacherSubjectsMap.containsKey(selectedTeacherId)
                 ? teacherSubjectsMap[selectedTeacherId]!
-                : AppConstants.subjects;
+                : gradeSubjects;
         // A saved subject outside this teacher's list read "None".
         final current = subjects[period];
         return _PeriodRow(

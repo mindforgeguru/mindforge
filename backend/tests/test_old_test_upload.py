@@ -10,6 +10,7 @@ Everything outside the router is faked: storage, the AI scan, the database
 session and the realtime publish.
 """
 
+from types import SimpleNamespace
 import asyncio
 import io
 
@@ -51,6 +52,10 @@ class FakeDb:
     async def flush(self):
         for i, obj in enumerate(self.added, start=1):
             obj.id = obj.id or i
+
+    async def execute(self, _query):
+        # Only the school's subject list is read: never set.
+        return SimpleNamespace(scalar_one_or_none=lambda: None)
 
     async def commit(self):
         self.commits += 1

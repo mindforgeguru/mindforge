@@ -19,8 +19,11 @@ from pydantic import BaseModel, field_validator
 from app.core.database import get_db
 from app.core.security import get_current_teacher
 from app.core.grade_guard import require_grade_offered
-from app.core.upload_scope import checked_chapter, checked_subject
-from app.core.subjects import GRADES, SUBJECTS, normalize_grade, normalize_subject
+from app.core.school_subjects import (
+    listed_name, require_subject, school_subjects, stored_subjects,
+)
+from app.core.upload_scope import checked_chapter
+from app.core.subjects import GRADES, normalize_grade, normalize_subject
 from app.core.text_clean import clean_text
 from app.core.upload_utils import reject_if_oversize, validate_document
 from app.models.user import User
@@ -77,7 +80,7 @@ async def _checked_scope(db: AsyncSession, school_id, grade: int, subject: str,
     Returns the canonical subject and the trimmed chapter name.
     """
     await require_grade_offered(db, school_id, grade)
-    canonical = checked_subject(subject)
+    canonical = await require_subject(db, school_id, grade, subject)
     if chapter_name is not None:
         chapter_name = checked_chapter(chapter_name, 200)
     return canonical, chapter_name
@@ -201,6 +204,7 @@ async def upload_old_test_paper(
 
     background_tasks.add_task(
         classify_old_test_papers, teacher_id=current_user.id, items=to_classify,
+        subjects=await stored_subjects(db, current_user.school_id),
     )
     return [_paper_dict(r) for r in records]
 
@@ -209,6 +213,7 @@ async def classify_old_test_papers(
     teacher_id: int,
     items: List[tuple],
     session_factory=None,
+    subjects: Optional[list] = None,
 ) -> None:
     """Scan each uploaded paper and fill in its metadata.
 
@@ -224,7 +229,9 @@ async def classify_old_test_papers(
     for paper_id, key, ext in items:
         try:
             data = await storage_service.download_file(BUCKET, key)
-            meta = await ai_service.scan_document_metadata(data, ext) or {}
+            # The school's own subjects (Hindi, ...) once its admin has set them.
+            own = {"subjects": [s["name"] for s in school_subjects(subjects)]} if subjects else {}
+            meta = await ai_service.scan_document_metadata(data, ext, **own) or {}
         except Exception as e:
             logger.warning("Old test paper %s: AI scan failed: %s", paper_id, e)
             continue
@@ -239,7 +246,7 @@ async def classify_old_test_papers(
                 # Off-list values would look classified but never match the
                 # exact grade + subject filter test generation uses.
                 record.grade = normalize_grade(meta.get("grade"))
-                record.subject = normalize_subject(meta.get("subject"))
+                record.subject = listed_name(subjects, meta.get("subject"))
                 # Cut to the columns: an over-long AI answer failed the save,
                 # and the paper silently stayed unclassified.
                 record.chapter = _cut(meta.get("chapter"), 200)
@@ -316,9 +323,9 @@ class OldTestPaperDetails(BaseModel):
     @field_validator("subject")
     @classmethod
     def _subject(cls, v: str) -> str:
-        v = normalize_subject(v) or v
-        if v not in SUBJECTS:
-            raise ValueError("subject must be one of the app's subjects")
+        # Checked against the school's list in the route, which knows the school.
+        if not v.strip() or len(v) > 200:
+            raise ValueError("Choose a subject.")
         return v
 
     @field_validator("chapter")
@@ -351,6 +358,10 @@ async def update_old_test_paper(
     record = result.scalar_one_or_none()
     if not record:
         raise HTTPException(status_code=404, detail="Not found.")
+    # Fixing the chapter of a paper in a since-removed subject still works.
+    if (payload.grade, payload.subject) != (record.grade, record.subject):
+        payload.subject = await require_subject(
+            db, current_user.school_id, payload.grade, payload.subject)
     record.grade = payload.grade
     record.subject = payload.subject
     record.chapter = payload.chapter

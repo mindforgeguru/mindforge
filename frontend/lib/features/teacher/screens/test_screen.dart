@@ -14,7 +14,6 @@ import '../../../core/models/test.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
-import '../../../core/utils/constants.dart';
 import '../../../core/utils/responsive.dart';
 import '../providers/teacher_provider.dart';
 import '../providers/database_provider.dart';
@@ -25,6 +24,7 @@ import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import '../../../core/widgets/squash_switch.dart';
 import '../../../core/widgets/hold_to_confirm_button.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 class TeacherTestScreen extends ConsumerStatefulWidget {
   /// Opens on Offline Tests, for the link from Enter Offline Marks.
@@ -286,6 +286,8 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
                     .toList(),
                 onChanged: (v) => setState(() {
                   _selectedGrade = v;
+                  _selectedSubject = subjectForGrade(
+                      ref.read(schoolSubjectsProvider), _selectedSubject, v);
                   _selectedChapter = null; // reset chapter when grade changes
                 }),
               ),
@@ -297,7 +299,9 @@ class _TestsTabState extends ConsumerState<_TestsTab> {
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Subject'),
                 hint: const Text('Select Subject'),
-                items: AppConstants.subjects
+                items: pickableSubjects(
+                        subjectNames(ref.watch(schoolSubjectsProvider), grade: _selectedGrade),
+                        keep: _selectedSubject)
                     .map((s) => DropdownMenuItem(
                           value: s,
                           child: Text(s, overflow: TextOverflow.ellipsis),

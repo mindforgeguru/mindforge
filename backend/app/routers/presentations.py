@@ -41,7 +41,8 @@ from app.core.redis_client import redis_manager
 from app.core.security import get_current_user
 from app.core.academic_year import since, year_started_at
 from app.core.grade_guard import require_grade_offered
-from app.core.upload_scope import checked_chapter, checked_subject
+from app.core.school_subjects import require_subject
+from app.core.upload_scope import checked_chapter
 from app.core.upload_utils import (
     reject_if_oversize,
     reject_if_zip_bomb,
@@ -431,7 +432,7 @@ async def upload_chapter(
         raise HTTPException(status_code=422, detail="Grade must be 8, 9, or 10.")
     # Before the file is read, the quota charged or anything stored (see
     # app/core/upload_scope.py). Column limits: subject 100, chapter 300.
-    subject = checked_subject(subject)
+    subject = await require_subject(db, current_user.school_id, grade, subject)
     chapter_name = checked_chapter(chapter_name, 300)
 
     # Reject by declared size before buffering the whole PDF into memory; the
@@ -530,7 +531,7 @@ async def upload_deck(
         raise HTTPException(status_code=422, detail="Grade must be 8, 9, or 10.")
     # Before the file is read, the quota charged or anything stored (see
     # app/core/upload_scope.py). Column limits: subject 100, chapter 300.
-    subject = checked_subject(subject)
+    subject = await require_subject(db, current_user.school_id, grade, subject)
     chapter_name = checked_chapter(chapter_name, 300)
 
     filename = (file.filename or "").lower()

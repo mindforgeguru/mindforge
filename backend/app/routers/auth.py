@@ -44,6 +44,7 @@ from app.core.username_guard import username_taken
 from app.core.username_identity import clean_username, confusable_skeleton
 from app.core.mfa import consume_recovery_code
 from app.core.mpin_guard import client_ip, mpin_matches
+from app.core.school_subjects import checked_teachable
 from app.core.totp import (
     ALLOWED_DRIFT_STEPS, STEP_SECONDS, generate_secret, matched_step, provisioning_uri, verify_totp,
 )
@@ -284,6 +285,12 @@ async def _register(
             status_code=422,
             detail=f"{school.name} doesn't have a Grade {payload.grade}.",
         )
+    teachable: list = []
+    if payload.role == "teacher":
+        try:
+            teachable = checked_teachable(school.subjects, payload.teachable_subjects)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
 
     # Resolve the current academic year *for this school*. Without the
     # school_id filter this matches every school's current year, and
@@ -385,7 +392,7 @@ async def _register(
     if payload.role == "teacher":
         teacher_profile = TeacherProfile(
             user_id=user.id,
-            teachable_subjects=payload.teachable_subjects or [],
+            teachable_subjects=teachable,
             school_id=school.id,
         )
         db.add(teacher_profile)

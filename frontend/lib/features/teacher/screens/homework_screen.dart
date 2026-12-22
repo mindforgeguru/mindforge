@@ -20,6 +20,7 @@ import '../../../core/utils/api_error.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import 'package:mindforge/core/utils/unsaved_guard.dart';
 import '../../../core/widgets/hold_to_confirm_button.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 // ─── Responsive helpers (local) ───────────────────────────────────────────────
 // Scale a base value linearly with screen width (reference = 390 px).
@@ -442,7 +443,11 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog>
                             child: Text('Grade $g'),
                           ))
                       .toList(),
-                  onChanged: (v) => setState(() => _grade = v!),
+                  onChanged: (v) => setState(() {
+                    _grade = v!;
+                    _subject = subjectForGrade(
+                        ref.read(schoolSubjectsProvider), _subject, v);
+                  }),
                 ),
                 SizedBox(height: _s(context, 10, min: 8, max: 14)),
                 // Subject
@@ -451,7 +456,9 @@ class _CreateHomeworkDialogState extends ConsumerState<_CreateHomeworkDialog>
                   decoration: const InputDecoration(labelText: 'Subject'),
                   hint: const Text('Select Subject'),
                   isExpanded: true,
-                  items: AppConstants.subjects
+                  items: pickableSubjects(
+                          subjectNames(ref.watch(schoolSubjectsProvider), grade: _grade),
+                          keep: _subject)
                       .map((s) => DropdownMenuItem(
                             value: s,
                             child: Text(s, overflow: TextOverflow.ellipsis),

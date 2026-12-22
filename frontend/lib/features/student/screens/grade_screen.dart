@@ -20,6 +20,7 @@ import '../widgets/student_scaffold.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/security/screen_security.dart';
 import '../../../core/utils/marks.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 // File-level DateFormat cache — creating these objects is expensive;
 // sharing one instance per format pattern avoids repeated allocations.
@@ -481,7 +482,7 @@ class _AnalysisTabState extends ConsumerState<_AnalysisTab> {
                   items: [
                     const DropdownMenuItem(
                         value: null, child: Text('Select a subject…')),
-                    ...AppConstants.subjects.map((s) =>
+                    ...subjectNames(ref.watch(schoolSubjectsProvider)).map((s) =>
                         DropdownMenuItem(value: s, child: Text(s))),
                   ],
                   onChanged: (v) => setState(() => _subject = v),
@@ -1026,7 +1027,7 @@ class _RecentList extends StatelessWidget {
 
 // ─── Shared tab body ──────────────────────────────────────────────────────────
 
-class _GradesTabBody extends StatelessWidget {
+class _GradesTabBody extends ConsumerWidget {
   final AsyncValue<List<GradeModel>> gradesAsync;
   final String? filterSubject;
   final ValueChanged<String?> onSubjectChanged;
@@ -1093,7 +1094,7 @@ class _GradesTabBody extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final dropdown = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: DropdownButtonFormField<String?>(
@@ -1107,7 +1108,7 @@ class _GradesTabBody extends StatelessWidget {
         ),
         items: [
           const DropdownMenuItem(value: null, child: Text('All Subjects')),
-          ...AppConstants.subjects.map((s) => DropdownMenuItem(value: s, child: Text(s))),
+          ...subjectNames(ref.watch(schoolSubjectsProvider)).map((s) => DropdownMenuItem(value: s, child: Text(s))),
         ],
         onChanged: onSubjectChanged,
       ),

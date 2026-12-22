@@ -4694,3 +4694,22 @@ Live at phone width, on a temporary school (since removed): the QR code was read
 **Not tested:** a real payment in a real UPI app. Some UPI apps may limit or refuse pre-filled links to a personal (non-merchant) UPI ID, so try ₹1 from a real phone first.
 
 Backend 1,666 (plus the known `test_prod_guard` error), frontend 605, analyze 34.
+
+## 2026-12-22: The admin sets the school's subjects
+
+Timetable Configuration has a new Subjects card (`subjects_card.dart`). Each subject is on the list once, with the grades that study it. Teachers pick from that list everywhere and can't type a subject. Rules are in `backend/app/core/school_subjects.py`; the list is stored in `schools.subjects` (migration 049; empty = the app's 12 subjects for every grade).
+- A second copy is refused, also with other capitals or spacing, "and" for "&", or "Maths" for "Mathematics".
+- The server checks the list too: tests, homework, marks, timetable, chapters, slides, old papers and teacher sign-up refuse a subject that grade doesn't study.
+- Every grade needs at least one subject. Two admins editing at once: the second is told to try again.
+- Removing a subject only hides it from new work. Old marks, tests and timetable periods stay.
+- There is no rename: remove and add. Old records keep the old name.
+- Economics, Computer Applications and Artificial Intelligence are still the only optional subjects with their own fee. An added subject is for the whole grade.
+- In the timetable, a chosen teacher is offered only the subjects ticked on their profile, so a new subject must be ticked there first.
+
+Tests: `test_school_subjects.py` (29) and `school_subjects_test.dart` (7).
+
+Live at phone width, on a temporary school (since removed): "maths" was refused in the box; "hindi" was saved as "Hindi" for Grades 9 and 10; the teacher's new-test form offered it for Grade 9, and it cleared on switching to Grade 8. An open teacher screen followed the admin's change by itself. The server refused Hindi for Grade 8 and made-up subjects.
+
+**Not tried on screen:** the sign-up form's subject chips and the grade, homework and database pickers (they use the same list and are covered by the server checks).
+
+Backend 1,695 (plus the known `test_prod_guard` error), frontend 612, analyze 34.

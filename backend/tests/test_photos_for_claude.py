@@ -82,7 +82,7 @@ def test_generate_refuses_bad_type_and_subject_before_the_limit():
     src = inspect.getsource(teacher.generate_test)
     limit = src.index("rate_limit(")
     assert src.index("Choose an online or an offline test.") < limit
-    assert src.index("checked_subject(subject)") < limit
+    assert src.index("require_subject(") < limit
 
 
 @pytest.mark.parametrize("value", [0, 1.5, "09:00Z", "09:00+05:30"])

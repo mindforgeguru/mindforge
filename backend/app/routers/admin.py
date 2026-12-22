@@ -27,6 +27,9 @@ from app.core.username_guard import approved_lookalike, username_taken
 from app.core.username_identity import clean_username
 from app.core.holiday_attendance import holidays_among, not_on_holiday, sync_lifted
 from app.core.grade_guard import require_grade_offered
+from app.core.school_subjects import (
+    SchoolSubjectsError, checked_school_subjects, checked_teachable, school_subjects, stored_subjects,
+)
 from app.core.report_math import LOW_ATTENDANCE_PERCENT, attendance_rows, marks_rows
 from app.core.database import get_db
 from app.core.redis_client import redis_manager
@@ -219,6 +222,51 @@ async def update_school_grades(
                 db, school_id=current_admin.school_id, grade=g, include_staff=True,
                 payload={"event": "timetable_updated", "grade": g, "deleted": True})
     return {"grades_offered": grades}
+
+
+class SchoolSubject(BaseModel):
+    name: str = Field(..., max_length=200)
+    grades: List[int] = Field(..., max_length=10)
+
+
+class SchoolSubjectsUpdate(BaseModel):
+    subjects: List[SchoolSubject] = Field(..., max_length=100)
+    # The list the admin's screen was showing. Sent so that two admins
+    # editing at once can't quietly undo each other.
+    expected: Optional[List[SchoolSubject]] = Field(None, max_length=100)
+
+
+@router.put("/school/subjects")
+async def update_school_subjects(
+    payload: SchoolSubjectsUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    """Set the subjects this school teaches and in which grades. Each subject
+    is on the list once. Removing one keeps past homework, tests and marks."""
+    school = (await db.execute(
+        select(School).where(School.id == current_admin.school_id).with_for_update()
+    )).scalar_one()
+    before = school_subjects(school.subjects)
+    if payload.expected is not None and (
+            [(s.name, sorted(s.grades)) for s in payload.expected]
+            != [(s["name"], sorted(s["grades"])) for s in before]):
+        raise HTTPException(status_code=409, detail=(
+            "The subject list was changed on another device. "
+            "It has been refreshed; please try again."))
+    try:
+        subjects = checked_school_subjects(
+            [s.model_dump() for s in payload.subjects], school.grades_offered)
+    except SchoolSubjectsError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    school.subjects = subjects
+    await _audit(db, current_admin.id, "update_school_subjects", "school", school.id,
+                 {"before": before, "after": subjects})
+    await db.commit()
+    # Open apps reload their pickers.
+    await publish_to_school(db, school_id=current_admin.school_id,
+                            payload={"event": "school_subjects_updated"})
+    return {"subjects": subjects}
 
 
 @router.post("/school/logo", status_code=status.HTTP_200_OK)
@@ -514,9 +562,9 @@ async def edit_user(
             ))
         elif new_role == UserRole.teacher:
             # The subjects ticked in the same edit were dropped here before.
-            from app.schemas.user import check_teachable_subjects_edit
+            listed = await stored_subjects(db, current_admin.school_id)
             try:
-                subjects = check_teachable_subjects_edit(payload.teachable_subjects or [], [])
+                subjects = checked_teachable(listed, payload.teachable_subjects)
             except ValueError as e:
                 raise HTTPException(status_code=422, detail=str(e))
             db.add(TeacherProfile(
@@ -645,10 +693,10 @@ async def edit_user(
             )
             tp = tp_result.scalar_one_or_none()
             if tp:
-                from app.schemas.user import check_teachable_subjects_edit
+                listed = await stored_subjects(db, current_admin.school_id)
                 try:
-                    tp.teachable_subjects = check_teachable_subjects_edit(
-                        payload.teachable_subjects, tp.teachable_subjects)
+                    tp.teachable_subjects = checked_teachable(
+                        listed, payload.teachable_subjects, keep=tp.teachable_subjects or [])
                 except ValueError as e:
                     raise HTTPException(status_code=422, detail=str(e))
 

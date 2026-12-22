@@ -11,7 +11,6 @@ import '../../../core/models/user.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/shimmer_list.dart';
-import '../../../core/utils/constants.dart';
 import '../../../core/utils/responsive.dart';
 import '../utils/your_class.dart';
 import '../../../core/utils/school_time.dart';
@@ -23,6 +22,7 @@ import '../../../core/utils/api_error.dart';
 import '../../../core/utils/decimal_input.dart';
 import '../../../core/utils/menu_value.dart';
 import '../../../core/utils/marks.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 class TeacherGradeScreen extends ConsumerStatefulWidget {
   const TeacherGradeScreen({super.key});
@@ -209,7 +209,9 @@ class _AllGradesTabState extends ConsumerState<_AllGradesTab> {
                             value: null,
                             child: Text('All Subjects',
                                 overflow: TextOverflow.ellipsis)),
-                        ...AppConstants.subjects.map((s) =>
+                        ...pickableSubjects(
+                            subjectNames(ref.watch(schoolSubjectsProvider)),
+                            keep: _filterSubject).map((s) =>
                             DropdownMenuItem(
                                 value: s,
                                 child: Text(s,

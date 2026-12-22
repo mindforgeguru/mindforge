@@ -15,6 +15,11 @@ from fastapi import HTTPException, UploadFile
 from app.routers import teacher
 
 
+async def _listed(db, school_id, grade, subject):
+    """Stands in for the check against the school's subject list."""
+    return subject
+
+
 def _file(data: bytes, name: str) -> UploadFile:
     return UploadFile(file=io.BytesIO(data), filename=name, size=len(data))
 
@@ -31,6 +36,7 @@ def call(monkeypatch):
         raise AssertionError("nothing may be stored")
 
     monkeypatch.setattr(teacher, "require_grade_offered", offered)
+    monkeypatch.setattr(teacher, "require_subject", _listed)
     monkeypatch.setattr(teacher.ai_service, "generate_test_questions", no_ai)
     monkeypatch.setattr(teacher.storage_service, "upload_file", no_store)
 

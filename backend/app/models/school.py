@@ -11,7 +11,7 @@ from typing import Optional
 
 from typing import List
 
-from sqlalchemy import Boolean, DateTime, Integer, String, func, text
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -43,6 +43,9 @@ class School(Base):
     board: Mapped[str] = mapped_column(
         String(60), nullable=False, server_default="ICSE", default="ICSE"
     )
+    # The subjects taught, [{"name": "Hindi", "grades": [8, 9]}], set by the
+    # admin; NULL = the app's own list for every grade (core/school_subjects.py).
+    subjects: Mapped[Optional[list]] = mapped_column(JSON(none_as_null=True), nullable=True)
     # Billing/subscription state for selling access. Free-form for now; a proper
     # billing model can replace these later.
     subscription_status: Mapped[str] = mapped_column(

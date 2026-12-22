@@ -9,13 +9,13 @@ import '../../../core/api/api_client.dart';
 import '../../../core/models/grade.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
-import '../../../core/utils/constants.dart';
 import '../providers/parent_provider.dart';
 import '../widgets/parent_scaffold.dart';
 import '../widgets/parent_error_widget.dart';
 import '../../../core/widgets/school_logo.dart';
 import '../../../core/security/screen_security.dart';
 import '../../../core/utils/marks.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 class ParentGradeScreen extends StatelessWidget {
   const ParentGradeScreen({super.key});
@@ -307,7 +307,7 @@ class _AnalysisTabState extends ConsumerState<_AnalysisTab> {
                   items: [
                     const DropdownMenuItem(
                         value: null, child: Text('Select a subject…')),
-                    ...AppConstants.subjects.map((s) =>
+                    ...subjectNames(ref.watch(schoolSubjectsProvider)).map((s) =>
                         DropdownMenuItem(value: s, child: Text(s))),
                   ],
                   onChanged: (v) => setState(() => _subject = v),
@@ -830,7 +830,7 @@ class _RecentList extends StatelessWidget {
 
 // ─── Shared tab body ──────────────────────────────────────────────────────────
 
-class _GradesTabBody extends StatelessWidget {
+class _GradesTabBody extends ConsumerWidget {
   final AsyncValue<List<GradeModel>> gradesAsync;
   final String? filterSubject;
   final ValueChanged<String?> onSubjectChanged;
@@ -856,7 +856,7 @@ class _GradesTabBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       children: [
         Padding(
@@ -874,7 +874,7 @@ class _GradesTabBody extends StatelessWidget {
             items: [
               const DropdownMenuItem(
                   value: null, child: Text('All Subjects')),
-              ...AppConstants.subjects
+              ...subjectNames(ref.watch(schoolSubjectsProvider))
                   .map((s) => DropdownMenuItem(value: s, child: Text(s))),
             ],
             onChanged: onSubjectChanged,

@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/constants.dart';
 import 'package:mindforge/core/utils/text_limit.dart';
 import 'package:mindforge/core/utils/unsaved_guard.dart';
+import '../../../core/providers/school_subjects_provider.dart';
 
 /// Set an old test paper's grade, subject and chapter by hand — for a paper the
 /// AI couldn't classify, or got wrong.
@@ -18,8 +19,12 @@ class OldPaperDetailsDialog extends StatefulWidget {
   final String? chapter;
   final Future<void> Function(int grade, String subject, String? chapter) onSave;
 
+  /// The school's subjects; the app's own when not given.
+  final List<SchoolSubject>? subjects;
+
   const OldPaperDetailsDialog({
     super.key,
+    this.subjects,
     required this.paperName,
     this.grade,
     this.subject,
@@ -42,6 +47,7 @@ class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog>
   @override
   String get unsavedMessage => "This paper's details haven't been saved yet.";
 
+  late final List<SchoolSubject> _subjects = widget.subjects ?? subjectsOffered(null);
   int? _grade;
   String? _subject;
   late final TextEditingController _chapter;
@@ -54,8 +60,7 @@ class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog>
     // Values an older AI scan stored off-list ("Math", grade 12) can't be
     // pre-selected: the dropdown asserts on a value it has no item for.
     _grade = AppConstants.grades.contains(widget.grade) ? widget.grade : null;
-    _subject =
-        AppConstants.subjects.contains(widget.subject) ? widget.subject : null;
+    _subject = subjectForGrade(_subjects, widget.subject, _grade);
     _chapter = TextEditingController(text: widget.chapter ?? '');
   }
 
@@ -112,7 +117,10 @@ class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog>
               items: AppConstants.grades
                   .map((g) => DropdownMenuItem(value: g, child: Text('Grade $g')))
                   .toList(),
-              onChanged: _saving ? null : (v) => setState(() => _grade = v),
+              onChanged: _saving ? null : (v) => setState(() {
+                        _grade = v;
+                        _subject = subjectForGrade(_subjects, _subject, v);
+                      }),
             ),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
@@ -120,7 +128,7 @@ class _OldPaperDetailsDialogState extends State<OldPaperDetailsDialog>
               initialValue: _subject,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Subject', isDense: true),
-              items: AppConstants.subjects
+              items: subjectNames(_subjects, grade: _grade)
                   .map((s) => DropdownMenuItem(
                         value: s,
                         child: Text(s, overflow: TextOverflow.ellipsis),
